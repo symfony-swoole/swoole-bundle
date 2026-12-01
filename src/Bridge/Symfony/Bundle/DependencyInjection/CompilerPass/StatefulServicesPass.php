@@ -12,6 +12,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
     ClassModificationProcessor,
     CompileProcessor,
     Proxifier,
+    ResetMethods,
     Tags,
     UnmanagedFactoryProxifier,
 };
@@ -33,7 +34,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Twig\TwigProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\WebProfiler\WebProfilerProcessor;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\AbstractArgument;
-use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
+use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Contracts\Service\ResetInterface;
@@ -333,8 +334,11 @@ final class StatefulServicesPass implements CompilerPassInterface
         Proxifier $proxifier,
         array $resetters,
     ): void {
-        /** @var array<string, array<string, mixed>|null> $resettableStatefulServices */
-        $resettableStatefulServices = $container->findTaggedServiceIds('kernel.reset');
+        /** @var array<string, array<array<string, mixed>>> $resettableStatefulServices */
+        $resettableStatefulServices = array_filter(
+            $container->findTaggedServiceIds('kernel.reset'),
+            ResetMethods::tagsResetBetweenRequests(...),
+        );
         /** @var array<string, array<string, mixed>|null> $taggedStatefulServices */
         $taggedStatefulServices = $container->findTaggedServiceIds(ContainerConstants::TAG_STATEFUL_SERVICE);
         /** @var array<string> $configuredStatefulServices */
@@ -531,21 +535,35 @@ final class StatefulServicesPass implements CompilerPassInterface
     }
 
     /**
+     * The method each service listed by `services_resetter` is reset with between requests, "?"-prefixed
+     * when the service may not have it. A service whose methods all run only on shutdown is left out.
+     *
      * @return array<string, string>
      */
     private function getServiceResetters(ContainerBuilder $container): array
     {
         $resetterDef = $container->findDefinition('services_resetter');
-        /** @var array<string, list<string>> $resetters */
-        $resetters = $resetterDef->getArgument(1);
+        $resetMethods = $resetterDef->getArgument(1);
+        Assertion::isArray($resetMethods);
+        $resetters = [];
 
-        return array_map(static fn(array $r): string => $r[0], $resetters);
+        foreach ($resetMethods as $serviceId => $methods) {
+            $resetter = ResetMethods::betweenRequests((string) $serviceId, $methods);
+
+            if ($resetter === null) {
+                continue;
+            }
+
+            $resetters[(string) $serviceId] = $resetter;
+        }
+
+        return $resetters;
     }
 
     private function reduceServiceResetters(ContainerBuilder $container): void
     {
         $resetterDef = $container->findDefinition('services_resetter');
-        /** @var ServiceLocatorArgument $resetters */
+        /** @var IteratorArgument $resetters */
         $resetters = $resetterDef->getArgument(0);
         $resetMethods = $resetterDef->getArgument(1);
         Assertion::isArray($resetMethods);

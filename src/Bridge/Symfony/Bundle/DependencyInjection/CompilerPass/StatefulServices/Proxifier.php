@@ -314,9 +314,11 @@ final class Proxifier implements ServiceProxifier
         /** @var IteratorArgument $resetters */
         $resetters = $resetterDef->getArgument(0);
         $resetterValues = $resetters->getValues();
+        $resetMethods = $resetterDef->getArgument(1);
+        Assertion::isArray($resetMethods);
         $serviceClass = $serviceDef->getClass();
-        $isReset = isset($resetterValues[$serviceId])
-            || ($serviceClass !== null && isset($resetterValues[$serviceClass]));
+        $isReset = $this->isResetBetweenRequests($serviceId, $resetterValues, $resetMethods)
+            || ($serviceClass !== null && $this->isResetBetweenRequests($serviceClass, $resetterValues, $resetMethods));
         /** @var class-string $class */
         $class = $serviceDef->getClass();
         $tags = new Tags($class, $serviceDef->getTags());
@@ -339,6 +341,23 @@ final class Proxifier implements ServiceProxifier
         $factorySvc = $factory[0];
 
         return !$factorySvc instanceof Reference || (string) $factorySvc !== Instantiator::class;
+    }
+
+    /**
+     * Whether `services_resetter` resets the service between requests. Being listed is not enough from
+     * Symfony 8.2 on, which lists services whose only method runs on shutdown as well.
+     *
+     * @param array<mixed> $resetterValues
+     * @param array<mixed> $resetMethods
+     */
+    private function isResetBetweenRequests(string $serviceId, array $resetterValues, array $resetMethods): bool
+    {
+        if (!isset($resetterValues[$serviceId])) {
+            return false;
+        }
+
+        return !isset($resetMethods[$serviceId])
+            || ResetMethods::betweenRequests($serviceId, $resetMethods[$serviceId]) !== null;
     }
 
     private function registerProxifiedServicePoolEntryDefinition(
