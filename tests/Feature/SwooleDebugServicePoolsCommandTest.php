@@ -53,7 +53,6 @@ final class SwooleDebugServicePoolsCommandTest extends ServerTestCase
         $pooled = [
             'validator.email',
             'validator.not_compromised_password',
-            'http_client.transport',
             'form.listener.password_hasher',
         ];
 
@@ -64,6 +63,22 @@ final class SwooleDebugServicePoolsCommandTest extends ServerTestCase
                 sprintf('Expected %s to be pooled.', $serviceId),
             );
         }
+    }
+
+    /**
+     * The transport is pooled under whichever id it ends up with: its own up to Symfony 8.1, and from 8.2 on, with
+     * the recorder decorating it, `http_client.recorder.inner` - the id `http_client.transport` then belongs to
+     * the recorder, which is pooled as well.
+     */
+    public function testTheHttpClientTransportIsPooledWhateverItsDecoratorsMakeOfItsId(): void
+    {
+        $output = $this->runServicePoolsCommand(['--env=coroutines_security']);
+
+        self::assertMatchesRegularExpression(
+            '/^ \* http_client\.(transport|recorder\.inner)$/m',
+            $output,
+            'Expected the http client transport to be pooled.',
+        );
     }
 
     public function testFilterNarrowsTheListing(): void

@@ -92,7 +92,7 @@ final readonly class ContextualAccessForwarderGenerator implements ProxyGenerato
                     ProxiedMethodsFilter::getProxiedMethods($originalClass, $this->excludedMethods),
                 ),
                 [
-                    new StaticProxyConstructor($servicePoolProperty, Properties::fromReflectionClass($originalClass)),
+                    new StaticProxyConstructor($servicePoolProperty, $originalClass),
                     new GetWrappedServicePoolValue($servicePoolProperty),
                     new GetContextualObject($servicePoolProperty),
                     new MagicGet($originalClass, $servicePoolProperty, $isPublicProperty),

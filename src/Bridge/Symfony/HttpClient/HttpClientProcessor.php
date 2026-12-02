@@ -62,8 +62,6 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class HttpClientProcessor implements CompileProcessor
 {
-    private const string TRANSPORT_ID = 'http_client.transport';
-
     public function process(ContainerBuilder $container, ServiceProxifier $proxifier): void
     {
         foreach ($container->getDefinitions() as $definition) {
@@ -107,23 +105,31 @@ final class HttpClientProcessor implements CompileProcessor
      * The class is what HttpClient::create() returns in the PHP compiling the container, which is the PHP that
      * runs it: the choice depends only on which extensions are loaded. Only a transport defined exactly the
      * way FrameworkBundle defines it is touched; one the application configured itself keeps its own class.
+     *
+     * Where the `kernel.reset` tag that asks for it to be pooled is no longer on it, it is tagged here instead.
      */
     private function makeTheTransportPoolable(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(self::TRANSPORT_ID)) {
-            return;
+        // Found by how it is built rather than by its id. Symfony 8.2 decorates the transport with the
+        // recorder, and DecoratorServicePass then leaves the outer link of the chain with the id
+        // `http_client.transport` and the tags, and the transport itself under `http_client.recorder.inner`
+        // with none - so the one that has to be pooled is no longer the one carrying the name or the tag.
+        foreach ($container->getDefinitions() as $transport) {
+            if ($transport->getClass() !== HttpClientInterface::class) {
+                continue;
+            }
+
+            if ($transport->getFactory() !== [HttpClient::class, 'create']) {
+                continue;
+            }
+
+            $transport->setClass(HttpClient::create()::class);
+
+            if ($transport->hasTag('kernel.reset') || $transport->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE)) {
+                continue;
+            }
+
+            $transport->addTag(ContainerConstants::TAG_STATEFUL_SERVICE);
         }
-
-        $transport = $container->getDefinition(self::TRANSPORT_ID);
-
-        if ($transport->getClass() !== HttpClientInterface::class) {
-            return;
-        }
-
-        if ($transport->getFactory() !== [HttpClient::class, 'create']) {
-            return;
-        }
-
-        $transport->setClass(HttpClient::create()::class);
     }
 }

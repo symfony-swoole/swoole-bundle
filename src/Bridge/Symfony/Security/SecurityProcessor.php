@@ -119,7 +119,8 @@ final class SecurityProcessor implements CompileProcessor
      * registering on its own dispatcher, and nothing writes its security token back to the session.
      *
      * A resetter is needed as well as the pooling, because the flag is not always cleared - see
-     * {@see ContextListenerResetter}.
+     * {@see ContextListenerResetter}. From Symfony 8.2 on the listener has no such flag and is registered
+     * for the response like any other listener; the resetter then has nothing to do.
      */
     private function processContextListeners(ContainerBuilder $container): void
     {
