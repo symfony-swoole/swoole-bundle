@@ -243,26 +243,34 @@ final class TestAppKernel extends Kernel implements WarmableInterface
     }
 
     /**
-     * Drops the compiler pass that writes config/reference.php.
+     * Drops the compiler passes that write config/reference.php and config/schema.json.
      *
-     * That file is an IDE convenience - generated types for autocompleting the php config files - and no
-     * test reads it. FrameworkBundle writes it on every debug compile, into the single config directory
-     * all the parallel workers share, and PhpFileLoader includes it while compiling: one worker rewriting
-     * it while another is part-way through including it ends the second one with "Cannot redeclare class
-     * AppReference". Not generating it is simpler than racing over it, which is why the fixtures used to
-     * delete it on the way past.
+     * Those files are an IDE convenience - generated types for autocompleting the php config files, and a
+     * JSON schema for the yaml ones - and no test reads them. They are written on every debug compile, into
+     * the single config directory all the parallel workers share, and PhpFileLoader includes the first
+     * while compiling: one worker rewriting it while another is part-way through including it ends the
+     * second one with "Cannot redeclare class AppReference". Symfony 8.2 also registers both files as
+     * resources of the container, and every environment here has a different set of bundles and so a
+     * different file to write: one environment's compile makes every other environment's container stale.
+     * Not generating them is simpler than racing over them, which is why the fixtures used to delete them
+     * on the way past.
      *
      * Matched by name rather than by class, so this keeps working on Symfony versions that have no such
-     * pass - and it is marked @internal, which is reason enough not to import it.
+     * passes - and they are marked @internal, which is reason enough not to import them. FrameworkBundle
+     * registered the first one up to Symfony 8.1, the DependencyInjection component does from 8.2 on.
      */
     private function doNotDumpTheConfigReference(ContainerBuilder $container): void
     {
+        $dumpPasses = [
+            'Symfony\Bundle\FrameworkBundle\DependencyInjection\Compiler\PhpConfigReferenceDumpPass',
+            'Symfony\Component\DependencyInjection\Compiler\PhpConfigReferenceDumpPass',
+            'Symfony\Component\DependencyInjection\Compiler\JsonSchemaConfigDumpPass',
+        ];
         $passConfig = $container->getCompilerPassConfig();
 
         $passConfig->setBeforeOptimizationPasses(array_values(array_filter(
             $passConfig->getBeforeOptimizationPasses(),
-            static fn(CompilerPassInterface $pass): bool => $pass::class
-                !== 'Symfony\Bundle\FrameworkBundle\DependencyInjection\Compiler\PhpConfigReferenceDumpPass',
+            static fn(CompilerPassInterface $pass): bool => !in_array($pass::class, $dumpPasses, true),
         )));
     }
 
