@@ -37,6 +37,7 @@ use Symfony\Component\DependencyInjection\Argument\AbstractArgument;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Contracts\Service\ResetInterface;
 use UnexpectedValueException;
 
@@ -261,6 +262,7 @@ final class StatefulServicesPass implements CompilerPassInterface
         $resetters = $this->getServiceResetters($container);
         $this->proxifyKnownStatefulServices($container, $proxifier, $resetters);
         $this->proxifyUnmanagedFactories($container, $modificationProcessor, $resetters);
+        $this->makeLazyHandlesOfPooledServicesEager($container);
         $this->reduceServiceResetters($container);
         $this->configureServicePoolContainer($container, $proxifier);
     }
@@ -426,6 +428,46 @@ final class StatefulServicesPass implements CompilerPassInterface
         }
 
         return 'reset';
+    }
+
+    /**
+     * Symfony 8.2 hands the profiler listener a lazy handle on the profiler instead of the profiler itself:
+     *
+     * ```php
+     * ->set('.lazy_profiler', Profiler::class)
+     *     ->factory('current')
+     *     ->args([[service('profiler')]])
+     *     ->lazy()
+     * ```
+     *
+     * The profiler is pooled, and what `service('profiler')` gives is the pool's proxy - a subclass of Profiler
+     * holding the pool in a property of its own. A native lazy proxy takes over the object its factory returns,
+     * and PHP refuses one that is not of the proxied class itself, or a subclass adding no property:
+     * "The real instance class ... is not compatible with the proxy class". The first request that reaches
+     * the profiler fails with it.
+     *
+     * Such a handle has nothing left to be lazy about - the pool's proxy defers everything to the instance of
+     * the coroutine that calls it, and is cheap to build - so it is made eager.
+     */
+    private function makeLazyHandlesOfPooledServicesEager(ContainerBuilder $container): void
+    {
+        foreach ($container->getDefinitions() as $definition) {
+            if (!$definition->isLazy() || $definition->getFactory() !== 'current') {
+                continue;
+            }
+
+            $handled = $definition->getArguments()[0][0] ?? null;
+
+            if (!$handled instanceof Reference) {
+                continue;
+            }
+
+            if (!$container->hasDefinition(sprintf('%s.swoole_coop.wrapped', $handled))) {
+                continue;
+            }
+
+            $definition->setLazy(false);
+        }
     }
 
     /**

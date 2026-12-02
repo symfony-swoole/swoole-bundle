@@ -139,6 +139,32 @@ final class StatefulServicesPassTest extends TestCase
     }
 
     /**
+     * Symfony 8.2's profiler listener gets a lazy handle on the profiler, and a native lazy proxy cannot take
+     * over the subclass the pool hands out.
+     *
+     * @param callable(ContainerBuilder): void $writeServicesResetter
+     */
+    #[DataProvider('provideServicesResetterShapes')]
+    public function testALazyHandleOnAPooledServiceIsMadeEager(callable $writeServicesResetter): void
+    {
+        $container = $this->process($writeServicesResetter, static function (ContainerBuilder $container): void {
+            $container->register('.lazy_handle', LazyGhostExample::class)
+                ->setFactory('current')
+                ->setArguments([[new Reference('app.resettable')]])
+                ->setLazy(true);
+            $container->register('.lazy_handle_on_something_else', LazyGhostExample::class)
+                ->setFactory('current')
+                ->setArguments([[new Reference('app.unpooled')]])
+                ->setLazy(true);
+            $container->register('app.unpooled', LazyGhostExample::class);
+        });
+
+        self::assertTrue($this->isPooled($container, 'app.resettable'));
+        self::assertFalse($container->getDefinition('.lazy_handle')->isLazy());
+        self::assertTrue($container->getDefinition('.lazy_handle_on_something_else')->isLazy());
+    }
+
+    /**
      * @param array<string, list<mixed>> $resetMethods
      */
     private static function writeServicesResetter(ContainerBuilder $container, array $resetMethods): void
@@ -155,8 +181,9 @@ final class StatefulServicesPassTest extends TestCase
 
     /**
      * @param callable(ContainerBuilder): void $writeServicesResetter
+     * @param (callable(ContainerBuilder): void)|null $customize
      */
-    private function process(callable $writeServicesResetter): ContainerBuilder
+    private function process(callable $writeServicesResetter, ?callable $customize = null): ContainerBuilder
     {
         ClassModifier::initialize();
         $container = new ContainerBuilder();
@@ -190,6 +217,11 @@ final class StatefulServicesPassTest extends TestCase
             ->addTag('kernel.reset', ['method' => 'close', 'on_invalid' => 'ignore', 'on_shutdown' => 'only']);
 
         $writeServicesResetter($container);
+
+        if ($customize !== null) {
+            $customize($container);
+        }
+
         (new StatefulServicesPass())->process($container);
 
         return $container;

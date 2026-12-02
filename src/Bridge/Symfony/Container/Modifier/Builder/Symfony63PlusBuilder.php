@@ -61,7 +61,15 @@ final class Symfony63PlusBuilder implements Builder
         //
         // Requiring the copy to exist as well, because a wrapper whose parent has been deleted is not
         // a container that works.
+        //
+        // The entry point is looked at on this path as well. Symfony 8.2 names the container directory after a
+        // hash of what is in it and reuses one that exists, filling in only the files it is missing - so a
+        // container that is dumped again keeps the wrapper and the _Overridden copy in that directory, while
+        // its entry point is written anew, plain, without the require_once that loads the copy. Nothing
+        // would load it then, and the wrapper extends a class that does not exist.
         if (file_exists($overriddenFile) && $this->isAlreadyOverridden($containerFile, $overriddenClass)) {
+            $this->overrideCachedEntrypoint($fs, $cacheDir, $containerClass, $overriddenFqcn, $isDebug);
+
             return;
         }
 
@@ -259,6 +267,11 @@ final class Symfony63PlusBuilder implements Builder
         }
 
         $overriddenFile = str_replace('\\', DIRECTORY_SEPARATOR, $overriddenFqcn) . '.php';
+
+        // Done already - the entry point is looked at on every boot that finds the container overridden
+        if (str_contains($content, sprintf("require_once __DIR__.'/%s';", $overriddenFile))) {
+            return;
+        }
 
         $header = <<<'EOF'
             <?php
@@ -477,7 +490,9 @@ final class Symfony63PlusBuilder implements Builder
                         $sharedCheck
 
                         \$return = parent::do(\$container, \$lazyLoad);
-                        if (\$lazyLoad !== true) \$container->lazyInitializedShared['$overriddenClass'] = \$return;
+                        if (\$lazyLoad !== true && property_exists(\$container, 'lazyInitializedShared')) {
+                            \$container->lazyInitializedShared['$overriddenClass'] = \$return;
+                        }
                     } finally {
                         \$container::\$mutex->release();
                     }
