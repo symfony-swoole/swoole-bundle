@@ -11,11 +11,23 @@ namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool;
 final readonly class StaticServicePool implements ServicePool
 {
     /**
+     * Always empty: the generated proxies read BaseServicePool::$assignedPool first and fall back to get(),
+     * and a cloned proxy holds this pool instead.
+     *
+     * @internal
+     * @var array<int, T>
+     */
+    // phpcs:ignore SlevomatCodingStandard.Classes.ForbiddenPublicProperty.ForbiddenPublicProperty
+    public array $assignedPool;
+
+    /**
      * @param T $instance
      */
     public function __construct(
         private object $instance,
-    ) {}
+    ) {
+        $this->assignedPool = [];
+    }
 
     /**
      * @return T

@@ -59,6 +59,11 @@ final class Swoole extends CommonSwoole implements CoroutineYielding
         return Coroutine::getCid();
     }
 
+    public function coroutineIdExpression(): string
+    {
+        return '\\' . Coroutine::class . '::getCid()';
+    }
+
     /**
      * @return ArrayObject<array-key, mixed>|null
      */

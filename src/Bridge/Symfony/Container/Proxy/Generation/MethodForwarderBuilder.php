@@ -9,13 +9,23 @@ use ReflectionMethod;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\MethodGenerator\ForwardedMethod;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\PropertyGenerator\ServicePoolProperty;
 
-final class MethodForwarderBuilder
+final readonly class MethodForwarderBuilder
 {
+    /**
+     * @param string $coroutineIdExpression see Swoole::coroutineIdExpression()
+     */
+    public function __construct(
+        private string $coroutineIdExpression,
+    ) {}
+
     public function buildMethodInterceptor(ServicePoolProperty $servicePoolHolderProperty): callable
     {
+        $coroutineIdExpression = $this->coroutineIdExpression;
+
         return static fn(ReflectionMethod $method): ForwardedMethod => ForwardedMethod::generateMethod(
             new MethodReflection($method->getDeclaringClass()->getName(), $method->getName()),
-            $servicePoolHolderProperty
+            $servicePoolHolderProperty,
+            $coroutineIdExpression,
         );
     }
 }

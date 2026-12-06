@@ -107,6 +107,11 @@ final class SwooleSpy implements Swoole
         return $this->coroutineId;
     }
 
+    public function coroutineIdExpression(): string
+    {
+        return (string) $this->coroutineId;
+    }
+
     /**
      * @return ArrayObject<array-key, mixed>|null
      */

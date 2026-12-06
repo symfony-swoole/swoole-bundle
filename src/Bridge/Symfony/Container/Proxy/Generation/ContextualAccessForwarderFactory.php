@@ -12,6 +12,7 @@ use ProxyManager\Signature\Exception\InvalidSignatureException;
 use ProxyManager\Signature\Exception\MissingSignatureException;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\ContextualProxy;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePool;
+use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 
 /**
  * Factory responsible of producing proxy objects.
@@ -20,11 +21,13 @@ abstract class ContextualAccessForwarderFactory extends AbstractBaseFactory
 {
     private $generator;
 
-    public function __construct(?Configuration $configuration = null)
+    public function __construct(Swoole $swoole, ?Configuration $configuration = null)
     {
         parent::__construct($configuration);
 
-        $this->generator = new ContextualAccessForwarderGenerator(new MethodForwarderBuilder());
+        $this->generator = new ContextualAccessForwarderGenerator(
+            new MethodForwarderBuilder($swoole->coroutineIdExpression()),
+        );
     }
 
     /**

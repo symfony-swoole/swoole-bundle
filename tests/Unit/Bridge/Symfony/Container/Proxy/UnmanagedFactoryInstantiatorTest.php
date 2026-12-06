@@ -101,7 +101,9 @@ final class UnmanagedFactoryInstantiatorTest extends TestCase
 
         return new UnmanagedFactoryInstantiator(
             $proxyFactory,
-            new Instantiator(new Generator(new Configuration())),
+            new Instantiator(
+                new Generator(new Configuration(), SystemSwooleFactory::newFactoryInstance()->newInstance())
+            ),
             new ServicePoolContainer([], new SwooleSpy()),
             $channels,
             new FirstTimeOnlyMutexFactory($channels),
