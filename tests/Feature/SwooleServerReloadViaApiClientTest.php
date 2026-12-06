@@ -17,6 +17,12 @@ final class SwooleServerReloadViaApiClientTest extends ServerTestCase
 {
     use ReplacedContentController;
 
+    /**
+     * How long the reloaded workers may take to answer with the changed controller. Booting a worker's kernel
+     * under Xdebug's coverage took longer than the 3 seconds this test used to wait, on OpenSwoole on PHP 8.3.
+     */
+    private const int RELOAD_TIMEOUT_SECONDS = 30;
+
     #[Override]
     protected function setUp(): void
     {
@@ -72,9 +78,7 @@ final class SwooleServerReloadViaApiClientTest extends ServerTestCase
             $this->assertNotSame($expectedResponse, $response2['body']);
 
             $apiClient->reload();
-            Coroutine::sleep(self::coverageEnabled() ? 3 : 1);
-
-            $response3 = $serverClient->send($this->replacedContentRoute())['response'];
+            $response3 = $this->responseOnceReloaded($serverClient, $expectedResponse);
 
             $this->assertSame(200, $response3['statusCode']);
             $this->assertSame($expectedResponse, $response3['body']);
@@ -123,12 +127,31 @@ final class SwooleServerReloadViaApiClientTest extends ServerTestCase
             $this->assertNotSame($expectedResponse, $response2['body']);
 
             $apiClient->reload();
-            Coroutine::sleep(self::coverageEnabled() ? 3 : 1);
-
-            $response3 = $serverClient->send($this->replacedContentRoute())['response'];
+            $response3 = $this->responseOnceReloaded($serverClient, $expectedResponse);
 
             $this->assertSame(200, $response3['statusCode']);
             $this->assertSame($expectedResponse, $response3['body']);
         });
+    }
+
+    /**
+     * Asks for the replaced content until the reloaded workers answer with it, or until RELOAD_TIMEOUT_SECONDS
+     * have passed: the old workers answer until they are gone, and the new ones once they have booted.
+     *
+     * @return array<string, mixed>
+     */
+    private function responseOnceReloaded(HttpClient $serverClient, string $expectedResponse): array
+    {
+        $deadline = microtime(true) + self::RELOAD_TIMEOUT_SECONDS;
+
+        while (true) {
+            $response = $serverClient->send($this->replacedContentRoute())['response'];
+
+            if ($response['body'] === $expectedResponse || microtime(true) >= $deadline) {
+                return $response;
+            }
+
+            Coroutine::sleep(1);
+        }
     }
 }
