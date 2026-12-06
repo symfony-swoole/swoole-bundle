@@ -505,7 +505,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->arg('$servicePoolContainer', service(ServicePoolContainer::class));
 
     $services->set(ServicePoolContainer::class)
-        ->arg('$poolEntries', []);
+        ->arg('$poolEntries', [])
+        ->arg('$swoole', service(Swoole::class));
 
     $services->set(EntityManagerStabilityChecker::class)
         ->tag('swoole_bundle.stability_checker');

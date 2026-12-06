@@ -59,6 +59,7 @@ final class ServicePoolHandOverTest extends TestCase
         };
         $coWrapper = new CoWrapper(new ServicePoolContainer(
             [new ServicePoolEntry($pool), new ServicePoolEntry(new WaitingOnTheWayBackServicePool())],
+            $swoole,
         ));
         /** @var ArrayObject<string, bool|int> $observed */
         $observed = new ArrayObject();

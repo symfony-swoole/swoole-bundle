@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolEntry;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\SimpleResetter;
+use SwooleBundle\SwooleBundle\Tests\Unit\Server\SwooleSpy;
 
 /**
  * The release cycle runs from a Co::defer() callback at the end of a coroutine, where nothing is left
@@ -26,7 +27,7 @@ final class ServicePoolContainerTest extends TestCase
         $container = new ServicePoolContainer([
             new ServicePoolEntry(new ServicePoolSpy(assigned: new ResettableSpy()), new ThrowingResetter()),
             new ServicePoolEntry(new ServicePoolSpy(assigned: $resettable), new SimpleResetter('reset')),
-        ]);
+        ], new SwooleSpy());
 
         $container->releaseFromCoroutine();
 
@@ -44,7 +45,7 @@ final class ServicePoolContainerTest extends TestCase
         $container = new ServicePoolContainer([
             new ServicePoolEntry($failing, new ThrowingResetter()),
             new ServicePoolEntry($healthy, new SimpleResetter('reset')),
-        ]);
+        ], new SwooleSpy());
 
         $container->releaseFromCoroutine();
 
@@ -58,7 +59,7 @@ final class ServicePoolContainerTest extends TestCase
         $container = new ServicePoolContainer([
             new ServicePoolEntry(new ThrowingServicePool()),
             new ServicePoolEntry($healthy),
-        ]);
+        ], new SwooleSpy());
 
         $container->releaseFromCoroutine();
 
@@ -69,7 +70,7 @@ final class ServicePoolContainerTest extends TestCase
     {
         $container = new ServicePoolContainer([
             new ServicePoolEntry(new ThrowingServicePool(), new ThrowingResetter()),
-        ]);
+        ], new SwooleSpy());
 
         $container->releaseFromCoroutine();
 
@@ -84,7 +85,7 @@ final class ServicePoolContainerTest extends TestCase
     public function testAnUnassignedEntryIsSkippedRatherThanReset(): void
     {
         $pool = new ServicePoolSpy();
-        $container = new ServicePoolContainer([new ServicePoolEntry($pool, new ThrowingResetter())]);
+        $container = new ServicePoolContainer([new ServicePoolEntry($pool, new ThrowingResetter())], new SwooleSpy());
 
         $container->releaseFromCoroutine();
 
@@ -100,7 +101,10 @@ final class ServicePoolContainerTest extends TestCase
     {
         $resettable = new ResettableSpy();
         $pool = new ServicePoolSpy(assigned: $resettable);
-        $container = new ServicePoolContainer([new ServicePoolEntry($pool, new SimpleResetter('reset'))]);
+        $container = new ServicePoolContainer(
+            [new ServicePoolEntry($pool, new SimpleResetter('reset'))],
+            new SwooleSpy()
+        );
 
         $container->resetInCoroutine();
 
@@ -121,7 +125,7 @@ final class ServicePoolContainerTest extends TestCase
         $container = new ServicePoolContainer([
             new ServicePoolEntry($withResetter, new SimpleResetter('reset')),
             new ServicePoolEntry($withoutResetter),
-        ]);
+        ], new SwooleSpy());
 
         $container->resetInCoroutine();
 
@@ -136,7 +140,7 @@ final class ServicePoolContainerTest extends TestCase
         $container = new ServicePoolContainer([
             new ServicePoolEntry(new ServicePoolSpy(assigned: new ResettableSpy()), new ThrowingResetter()),
             new ServicePoolEntry($healthy, new SimpleResetter('reset')),
-        ]);
+        ], new SwooleSpy());
 
         $container->resetInCoroutine();
 
@@ -151,7 +155,10 @@ final class ServicePoolContainerTest extends TestCase
     {
         $resettable = new ResettableSpy();
         $pool = new ServicePoolSpy(assigned: $resettable);
-        $container = new ServicePoolContainer([new ServicePoolEntry($pool, new SimpleResetter('reset'))]);
+        $container = new ServicePoolContainer(
+            [new ServicePoolEntry($pool, new SimpleResetter('reset'))],
+            new SwooleSpy()
+        );
 
         $container->discardUnstableInCoroutine();
 
@@ -166,7 +173,7 @@ final class ServicePoolContainerTest extends TestCase
         $container = new ServicePoolContainer([
             new ServicePoolEntry(new ThrowingServicePool()),
             new ServicePoolEntry($healthy),
-        ]);
+        ], new SwooleSpy());
 
         $container->discardUnstableInCoroutine();
 
@@ -180,7 +187,7 @@ final class ServicePoolContainerTest extends TestCase
     {
         $container = new ServicePoolContainer([
             new ServicePoolEntry(new ThrowingServicePool(), new ThrowingResetter()),
-        ]);
+        ], new SwooleSpy());
 
         $container->resetInCoroutine();
 
@@ -199,7 +206,7 @@ final class ServicePoolContainerTest extends TestCase
         $container = new ServicePoolContainer([
             new ServicePoolEntry($first, new SimpleResetter('reset')),
             new ServicePoolEntry($second, new SimpleResetter('reset')),
-        ]);
+        ], new SwooleSpy());
 
         $container->drain();
 
@@ -221,7 +228,7 @@ final class ServicePoolContainerTest extends TestCase
                 new SimpleResetter('reset'),
             ),
             new ServicePoolEntry($healthy, new SimpleResetter('reset')),
-        ]);
+        ], new SwooleSpy());
 
         $container->drain();
 

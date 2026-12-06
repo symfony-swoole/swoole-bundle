@@ -20,6 +20,7 @@ use SwooleBundle\SwooleBundle\Component\Locking\Mutex;
 use SwooleBundle\SwooleBundle\Component\Locking\MutexFactory;
 use SwooleBundle\SwooleBundle\Component\Locking\RecursiveOwner\RecursiveOwnerMutexFactory;
 use SwooleBundle\SwooleBundle\Coroutine\CoroutinePool;
+use SwooleBundle\SwooleBundle\Tests\Unit\Server\SwooleSpy;
 
 /**
  * That two coroutines wrapping an unmanaged factory do not generate its proxy class at the same time.
@@ -101,7 +102,7 @@ final class UnmanagedFactoryInstantiatorTest extends TestCase
         return new UnmanagedFactoryInstantiator(
             $proxyFactory,
             new Instantiator(new Generator(new Configuration())),
-            new ServicePoolContainer([]),
+            new ServicePoolContainer([], new SwooleSpy()),
             $channels,
             new FirstTimeOnlyMutexFactory($channels),
             SystemSwooleFactory::newFactoryInstance()->newInstance(),

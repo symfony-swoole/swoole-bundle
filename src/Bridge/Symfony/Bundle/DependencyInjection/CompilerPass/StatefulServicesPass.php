@@ -32,6 +32,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Security\SecurityProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\TaskWorkerProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Twig\TwigProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\WebProfiler\WebProfilerProcessor;
+use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\AbstractArgument;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
@@ -624,7 +625,7 @@ final class StatefulServicesPass implements CompilerPassInterface
 
         $container->setDefinition(
             self::POOLED_SERVICES_RESETTER,
-            new Definition(PooledServicesResetter::class, [$pooled]),
+            new Definition(PooledServicesResetter::class, [$pooled, new Reference(Swoole::class)]),
         );
         $kept[self::POOLED_SERVICES_RESETTER] = new Reference(self::POOLED_SERVICES_RESETTER);
         $keptMethods[self::POOLED_SERVICES_RESETTER] = ['reset'];

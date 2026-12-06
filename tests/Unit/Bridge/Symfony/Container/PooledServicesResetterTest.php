@@ -16,8 +16,8 @@ use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\ServicePool\Re
 use SwooleBundle\SwooleBundle\Tests\Unit\Server\SwooleSpy;
 
 /**
- * Outside a coroutine Swoole reports coroutine id -1, the same as SwooleSpy, so the pools below assign to the
- * caller as the resetter sees it.
+ * The pools and the resetter read the coroutine id from the same SwooleSpy, -1, so the pools assign to the caller
+ * as the resetter sees it.
  */
 #[CoversClass(PooledServicesResetter::class)]
 final class PooledServicesResetterTest extends TestCase
@@ -27,7 +27,7 @@ final class PooledServicesResetterTest extends TestCase
         $pool = self::pool();
         $instance = $pool->get();
 
-        (new PooledServicesResetter([[$pool, ['reset']]]))->reset();
+        (new PooledServicesResetter([[$pool, ['reset']]], new SwooleSpy()))->reset();
 
         self::assertSame(1, $instance->resetCallCount());
     }
@@ -40,7 +40,7 @@ final class PooledServicesResetterTest extends TestCase
     {
         $pool = self::pool();
 
-        (new PooledServicesResetter([[$pool, ['reset']]]))->reset();
+        (new PooledServicesResetter([[$pool, ['reset']]], new SwooleSpy()))->reset();
 
         self::assertNull($pool->getAssigned());
     }
@@ -50,7 +50,7 @@ final class PooledServicesResetterTest extends TestCase
         $pool = self::pool();
         $instance = $pool->get();
 
-        (new PooledServicesResetter([[$pool, ['?clear', 'reset']]]))->reset();
+        (new PooledServicesResetter([[$pool, ['?clear', 'reset']]], new SwooleSpy()))->reset();
 
         self::assertSame(1, $instance->resetCallCount());
     }
@@ -68,7 +68,7 @@ final class PooledServicesResetterTest extends TestCase
         $instance = $healthy->get();
 
         try {
-            (new PooledServicesResetter([[$failing, ['reset']], [$healthy, ['reset']]]))->reset();
+            (new PooledServicesResetter([[$failing, ['reset']], [$healthy, ['reset']]], new SwooleSpy()))->reset();
             self::fail('the failure was swallowed');
         } catch (RuntimeException $e) {
             self::assertSame('reset blew up', $e->getMessage());

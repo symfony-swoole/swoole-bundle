@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool;
 
-use Swoole\Coroutine;
+use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use Throwable;
 
 final class ServicePoolContainer
@@ -45,8 +45,10 @@ final class ServicePoolContainer
     /**
      * @param array<int, ServicePoolEntry<object>> $poolEntries
      */
-    public function __construct(array $poolEntries)
-    {
+    public function __construct(
+        array $poolEntries,
+        private readonly Swoole $swoole,
+    ) {
         foreach ($poolEntries as $poolEntry) {
             $this->addPoolEntry($poolEntry);
         }
@@ -99,7 +101,7 @@ final class ServicePoolContainer
         // the reset cycle has to be executed before releasing the services back to the pool
         // to not get assigned too early to other coroutines which can cause deadlocks
         // during the reset cycle if there are dependencies among released and not released services
-        $cId = self::coroutineId();
+        $cId = $this->swoole->getCoroutineId();
         $this->runResetters(BaseServicePool::touchedIn($cId), $cId);
         // read again: a resetter can itself go through a pooled proxy and assign one more instance
         $touched = BaseServicePool::touchedIn($cId);
@@ -152,7 +154,7 @@ final class ServicePoolContainer
      */
     public function resetInCoroutine(): void
     {
-        $cId = self::coroutineId();
+        $cId = $this->swoole->getCoroutineId();
         $this->runResetters(BaseServicePool::touchedIn($cId), $cId);
         $this->discardUnstableInCoroutine();
     }
@@ -282,16 +284,5 @@ final class ServicePoolContainer
             $throwable::class,
             $throwable->getMessage(),
         ));
-    }
-
-    /**
-     * Straight from Swoole: this runs for every request, and the adapter costs two more calls.
-     */
-    private static function coroutineId(): int
-    {
-        /** @var int $cId */
-        $cId = Coroutine::getCid();
-
-        return $cId;
     }
 }

@@ -41,7 +41,10 @@ final class DrainServicePoolsOnWorkerExitTest extends TestCase
         };
 
         $handler = new DrainServicePoolsOnWorkerExit(
-            new ServicePoolContainer([new ServicePoolEntry($pool, new SimpleResetter('reset'))]),
+            new ServicePoolContainer(
+                [new ServicePoolEntry($pool, new SimpleResetter('reset'))],
+                new SwooleSpy(coroutineId: 7)
+            ),
             new SwooleSpy(coroutineId: 7),
             $decorated,
         );

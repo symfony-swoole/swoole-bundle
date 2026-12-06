@@ -15,8 +15,7 @@ use ReflectionNamedType;
 final class MethodForwarderGenerator
 {
     private const string TEMPLATE = <<<'PHP'
-                $wrapped = $this->{{$servicePoolHolderName}}->assignedPool[\Swoole\Coroutine::getCid()]
-                    ?? $this->{{$servicePoolHolderName}}->get();
+                $wrapped = $this->{{$servicePoolHolderName}}->get();
                 $returnValue = $wrapped->{{$forwardedMethodCall}};
 
                 {{$returnExpression}}

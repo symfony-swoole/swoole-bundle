@@ -57,14 +57,9 @@ abstract class BaseServicePool implements ServicePool
     /**
      * Instances by the coroutine they are assigned to.
      *
-     * Public for reading only: the generated proxies look their instance up here before calling get(), which
-     * saves a call on every proxied method. Nothing outside this class writes it.
-     *
-     * @internal
      * @var array<int, T>
      */
-    // phpcs:ignore SlevomatCodingStandard.Classes.ForbiddenPublicProperty.ForbiddenPublicProperty
-    public array $assignedPool = [];
+    private array $assignedPool = [];
 
     /**
      * Pools that assigned an instance, by coroutine: the container's release cycle visits only these
@@ -99,11 +94,14 @@ abstract class BaseServicePool implements ServicePool
     ) {}
 
     /**
+     * Every call through a generated proxy comes here, so the coroutine id comes from the adapter without the
+     * getCoroutineId() frame.
+     *
      * @return T
      */
     public function get(): object
     {
-        $cId = $this->getCoroutineId();
+        $cId = $this->swoole->getCoroutineId();
 
         if (isset($this->assignedPool[$cId])) {
             return $this->assignedPool[$cId];

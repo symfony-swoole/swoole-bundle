@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Container;
 
-use Swoole\Coroutine;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\BaseServicePool;
+use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use Symfony\Contracts\Service\ResetInterface;
 use Throwable;
 
@@ -30,12 +30,13 @@ final readonly class PooledServicesResetter implements ResetInterface
      */
     public function __construct(
         private array $pooled,
+        private Swoole $swoole,
     ) {}
 
     public function reset(): void
     {
         $throwable = null;
-        $cId = self::coroutineId();
+        $cId = $this->swoole->getCoroutineId();
 
         foreach ($this->pooled as [$pool, $methods]) {
             $instance = $pool->getAssignedTo($cId);
@@ -65,16 +66,5 @@ final readonly class PooledServicesResetter implements ResetInterface
         if ($throwable !== null) {
             throw $throwable;
         }
-    }
-
-    /**
-     * Straight from Swoole: this runs for every request, and the adapter costs two more calls.
-     */
-    private static function coroutineId(): int
-    {
-        /** @var int $cId */
-        $cId = Coroutine::getCid();
-
-        return $cId;
     }
 }
