@@ -6,6 +6,7 @@ namespace SwooleBundle\SwooleBundle\Tests\Helper;
 
 use stdClass;
 use Swoole\Coroutine\Channel;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\AssignedInstances;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePool;
 
 /**
@@ -27,6 +28,17 @@ final readonly class WaitingOnTheWayBackServicePool implements ServicePool
     public function getAssigned(): object
     {
         return new stdClass();
+    }
+
+    /**
+     * @return AssignedInstances<stdClass>
+     */
+    public function assignedInstances(): AssignedInstances
+    {
+        /** @var AssignedInstances<stdClass> $none */
+        $none = new AssignedInstances();
+
+        return $none;
     }
 
     public function releaseFromCoroutine(?int $coroutineId = null): void

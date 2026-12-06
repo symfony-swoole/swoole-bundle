@@ -72,8 +72,8 @@ final class ReadonlyProxyGenerationTest extends TestCase
     }
 
     /**
-     * __clone gives the copy a pool of its own, which writes the proxy's one readonly property a second
-     * time - allowed only because PHP lets __clone reinitialize a readonly property.
+     * __clone gives the copy a pool of its own, which writes the proxy's readonly properties - the pool and
+     * its assigned instances - a second time, allowed only because PHP lets __clone reinitialize them.
      */
     public function testACloneWrapsACloneOfThePooledInstance(): void
     {

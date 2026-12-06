@@ -21,6 +21,7 @@ final class ForwardedMethod extends MethodGenerator
     public static function generateMethod(
         MethodReflection $originalMethod,
         PropertyGenerator $servicePoolHolderProperty,
+        PropertyGenerator $assignedInstancesProperty,
         string $coroutineIdExpression,
     ): self {
         $method = self::fromReflectionWithoutBodyAndDocBlock($originalMethod);
@@ -33,6 +34,7 @@ final class ForwardedMethod extends MethodGenerator
         $method->setBody(MethodForwarderGenerator::createForwardedMethodBody(
             $originalMethod->getName() . '(' . implode(', ', $forwardedParams) . ')',
             $servicePoolHolderProperty,
+            $assignedInstancesProperty,
             $originalMethod,
             $coroutineIdExpression,
         ));

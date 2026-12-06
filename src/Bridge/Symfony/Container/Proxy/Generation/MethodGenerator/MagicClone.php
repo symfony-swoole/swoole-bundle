@@ -18,6 +18,7 @@ final class MagicClone extends MagicMethodGenerator
     private const string TEMPLATE = <<<'PHP'
             $wrapped = $this->{{$servicePoolPropertyName}}->get();
             $this->{{$servicePoolPropertyName}} = new \SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\StaticServicePool(clone $wrapped);
+            $this->{{$assignedInstancesPropertyName}} = $this->{{$servicePoolPropertyName}}->assignedInstances();
         PHP;
 
     /**
@@ -29,12 +30,14 @@ final class MagicClone extends MagicMethodGenerator
     public function __construct(
         ReflectionClass $originalClass,
         PropertyGenerator $servicePoolProperty,
+        PropertyGenerator $assignedInstancesProperty,
     ) {
         parent::__construct($originalClass, '__clone');
 
         $servicePoolPropertyName = $servicePoolProperty->getName();
         $replacements = [
             '{{$servicePoolPropertyName}}' => $servicePoolPropertyName,
+            '{{$assignedInstancesPropertyName}}' => $assignedInstancesProperty->getName(),
         ];
 
         $this->setBody(str_replace(
