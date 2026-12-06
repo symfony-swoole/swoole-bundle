@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Server\Configurator;
 
+use Co;
 use Swoole\Http\Server;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use SwooleBundle\SwooleBundle\Server\HttpServerConfiguration;
@@ -28,8 +29,17 @@ final readonly class WithHttpServerConfiguration implements Configurator
             $this->swoole->enableFiberContext();
         }
 
-        // max_concurrency is not handed to the runtime (OpenSwoole's Co::set(['max_concurrency' => ...])): there
-        // a coroutine over the limit is still created, holds its request and spins until its turn, and timers wait
-        // behind requests. ConcurrencyLimitingRequestHandler limits the requests instead.
+        $maxConcurrency = $this->configuration->getMaxConcurrency();
+
+        if ($maxConcurrency === null) {
+            return;
+        }
+
+        // The runtime's limit, for task workers: there each task runs in a coroutine of its own with nothing of the
+        // bundle in front of it. Set here, before the workers start, so a task worker counts every coroutine it has
+        // from the first one - OpenSwoole counts a coroutine down as it ends whether or not it counted it up, and a
+        // limit set later underflows its count and stops the worker for good. Http workers lift it again as they
+        // start (CoroutineLimitLiftingWorkerStartHandler): ConcurrencyLimitingRequestHandler limits their requests.
+        Co::set(['max_concurrency' => $maxConcurrency]);
     }
 }

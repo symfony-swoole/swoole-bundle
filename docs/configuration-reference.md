@@ -227,8 +227,10 @@ swoole:
       max_concurrency: 100
       # default value is null, if not set
       # how many requests of a worker run at once; the rest wait for a turn, in the order they came. It also limits
-      # the amount of proxified service instances. Enforced by the bundle's request handler on both runtimes, not
-      # handed to OpenSwoole's Co::set(), whose coroutines over the limit spin and still hold their requests.
+      # the amount of proxified service instances. In http workers it is enforced by the bundle's request handler on
+      # both runtimes, and OpenSwoole's Co::set() limit is lifted there: its coroutines over the limit spin and still
+      # hold their requests. Task workers keep OpenSwoole's Co::set() limit on how many tasks run at once (Swoole has
+      # no such option).
       max_queued_requests: 100
       # default null, which means the same as max_concurrency. A worker answers 503 (Retry-After: 1) to a request
       # once this many are already waiting for a turn. Each waiting request holds its memory (some 90 KiB on Swoole

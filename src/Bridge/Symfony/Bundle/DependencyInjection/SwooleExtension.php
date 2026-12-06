@@ -96,6 +96,7 @@ use SwooleBundle\SwooleBundle\Server\Runtime\HMR\NonReloadableFiles;
 use SwooleBundle\SwooleBundle\Server\Runtime\HMR\RestartAwareHotModuleReloader;
 use SwooleBundle\SwooleBundle\Server\Runtime\HMR\StatHMR;
 use SwooleBundle\SwooleBundle\Server\TaskHandler\TaskHandler;
+use SwooleBundle\SwooleBundle\Server\WorkerHandler\CoroutineLimitLiftingWorkerStartHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\HMRWorkerExitHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\HMRWorkerStartHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\WorkerExitHandler;
@@ -514,6 +515,15 @@ final class SwooleExtension extends Extension
                 ->setArgument('$maxConcurrency', $maxConcurrency)
                 ->setArgument('$maxQueued', $coroutineSettings['max_queued_requests'] ?? $maxConcurrency)
                 ->setDecoratedService(RequestHandler::class, null, -3000);
+
+            // Outermost of the worker start handlers, so an http worker has the runtime's limit lifted before anything
+            // of it starts a coroutine.
+            $container->register(CoroutineLimitLiftingWorkerStartHandler::class)
+                ->setPublic(false)
+                ->setAutowired(false)
+                ->setAutoconfigured(false)
+                ->setArgument('$decorated', new Reference(CoroutineLimitLiftingWorkerStartHandler::class . '.inner'))
+                ->setDecoratedService(WorkerStartHandler::class, null, -3000);
         }
 
         $container->setParameter(
