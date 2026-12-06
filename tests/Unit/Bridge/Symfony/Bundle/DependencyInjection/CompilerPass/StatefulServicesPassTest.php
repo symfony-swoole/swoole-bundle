@@ -165,6 +165,40 @@ final class StatefulServicesPassTest extends TestCase
     }
 
     /**
+     * Only a lazy `current([service('x')])` handle on a service that was pooled is touched. Anything else lazy
+     * and named `current` - a handle on something that is not a reference, or with no arguments to say what
+     * it hands out - is somebody else's, and stays as it is.
+     *
+     * @param callable(ContainerBuilder): void $writeServicesResetter
+     */
+    #[DataProvider('provideServicesResetterShapes')]
+    public function testALazyCurrentHandleThatIsNotOnAServiceIsLeftLazy(callable $writeServicesResetter): void
+    {
+        $container = $this->process($writeServicesResetter, static function (ContainerBuilder $container): void {
+            $container->register('.lazy_on_a_value', LazyGhostExample::class)
+                ->setFactory('current')
+                ->setArguments([['just a value']])
+                ->setLazy(true);
+            $container->register('.lazy_without_arguments', LazyGhostExample::class)
+                ->setFactory('current')
+                ->setLazy(true);
+            $container->register('.lazy_with_another_factory', LazyGhostExample::class)
+                ->setFactory('reset')
+                ->setArguments([[new Reference('app.resettable')]])
+                ->setLazy(true);
+            $container->register('.eager_on_a_pooled_service', LazyGhostExample::class)
+                ->setFactory('current')
+                ->setArguments([[new Reference('app.resettable')]]);
+        });
+
+        self::assertTrue($this->isPooled($container, 'app.resettable'));
+        self::assertTrue($container->getDefinition('.lazy_on_a_value')->isLazy());
+        self::assertTrue($container->getDefinition('.lazy_without_arguments')->isLazy());
+        self::assertTrue($container->getDefinition('.lazy_with_another_factory')->isLazy());
+        self::assertFalse($container->getDefinition('.eager_on_a_pooled_service')->isLazy());
+    }
+
+    /**
      * @param array<string, list<mixed>> $resetMethods
      */
     private static function writeServicesResetter(ContainerBuilder $container, array $resetMethods): void

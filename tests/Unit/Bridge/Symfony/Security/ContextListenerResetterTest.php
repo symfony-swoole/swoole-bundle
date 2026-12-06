@@ -89,6 +89,25 @@ final class ContextListenerResetterTest extends TestCase
         self::assertFalse($cache->getValue($resetter));
     }
 
+    /**
+     * Whatever the installed Symfony has, the resetter can be shown a listener class that has no flag - which is
+     * what Symfony 8.2 has - and has to leave the listener as it is, however often it is asked.
+     */
+    public function testAResetterLookingForTheFlagWhereThereIsNoneLeavesTheListenerAlone(): void
+    {
+        $withoutFlag = new class {};
+        $resetter = new ContextListenerResetter($withoutFlag::class);
+        $listener = $this->contextListener();
+        $before = clone $listener;
+
+        $resetter->reset($listener);
+        $resetter->reset($listener);
+
+        self::assertEquals($before, $listener);
+        $cache = new ReflectionProperty(ContextListenerResetter::class, 'registeredProperty');
+        self::assertFalse($cache->getValue($resetter));
+    }
+
     private static function skipWithoutTheRegisteredFlag(): void
     {
         if (property_exists(ContextListener::class, 'registered')) {

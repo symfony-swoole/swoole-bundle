@@ -27,16 +27,18 @@ final class UnsetProperties
     public static function generateSnippet(ReflectionClass $originalClass, string $instanceName): string
     {
         $properties = Properties::fromReflectionClass($originalClass);
-        $hooked = [];
-
-        foreach ($properties->getInstanceProperties() as $internalName => $property) {
-            if (!method_exists($property, 'hasHooks') || !$property->hasHooks()) {
-                continue;
-            }
-
-            $hooked[] = $internalName;
-        }
+        $hooked = array_keys(array_filter($properties->getInstanceProperties(), self::hasHooks(...)));
 
         return UnsetPropertiesGenerator::generateSnippet($properties->filter($hooked), $instanceName);
+    }
+
+    /**
+     * Asked of what is given rather than of ReflectionProperty, which has no such method before PHP 8.4.
+     */
+    public static function hasHooks(object $property): bool
+    {
+        $hasHooks = [$property, 'hasHooks'];
+
+        return is_callable($hasHooks) && $hasHooks() === true;
     }
 }

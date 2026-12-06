@@ -36,6 +36,12 @@ final class ContextListenerResetter implements Resetter
      */
     private ReflectionProperty|false|null $registeredProperty = null;
 
+    /**
+     * @param class-string $listenerClass The class the flag is looked up on - the listener's own, unless a test
+     *                                    wants to see what the resetter does where there is none
+     */
+    public function __construct(private readonly string $listenerClass = ContextListener::class) {}
+
     public function reset(object $service): void
     {
         Assertion::isInstanceOf($service, ContextListener::class);
@@ -45,8 +51,8 @@ final class ContextListenerResetter implements Resetter
 
     private function registeredProperty(): ?ReflectionProperty
     {
-        $this->registeredProperty ??= property_exists(ContextListener::class, 'registered')
-            ? new ReflectionProperty(ContextListener::class, 'registered')
+        $this->registeredProperty ??= property_exists($this->listenerClass, 'registered')
+            ? new ReflectionProperty($this->listenerClass, 'registered')
             : false;
 
         return $this->registeredProperty !== false ? $this->registeredProperty : null;
