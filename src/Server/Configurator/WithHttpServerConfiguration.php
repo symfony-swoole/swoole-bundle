@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Server\Configurator;
 
-use Co;
 use Swoole\Http\Server;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use SwooleBundle\SwooleBundle\Server\HttpServerConfiguration;
@@ -29,12 +28,8 @@ final readonly class WithHttpServerConfiguration implements Configurator
             $this->swoole->enableFiberContext();
         }
 
-        $maxConcurrency = $this->configuration->getMaxConcurrency();
-
-        if ($maxConcurrency === null) {
-            return;
-        }
-
-        Co::set(['max_concurrency' => $maxConcurrency]);
+        // max_concurrency is not handed to the runtime (OpenSwoole's Co::set(['max_concurrency' => ...])): there
+        // a coroutine over the limit is still created, holds its request and spins until its turn, and timers wait
+        // behind requests. ConcurrencyLimitingRequestHandler limits the requests instead.
     }
 }

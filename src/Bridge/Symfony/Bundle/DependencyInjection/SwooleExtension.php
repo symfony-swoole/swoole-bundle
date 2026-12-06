@@ -81,6 +81,7 @@ use SwooleBundle\SwooleBundle\Server\Health\HealthStatusTable;
 use SwooleBundle\SwooleBundle\Server\HttpServerConfiguration;
 use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareInjector;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\AdvancedStaticFilesServer;
+use SwooleBundle\SwooleBundle\Server\RequestHandler\ConcurrencyLimitingRequestHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\ExceptionHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\JsonExceptionHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\ProductionExceptionHandler;
@@ -163,6 +164,7 @@ use ZEngine\Core;
  *   coroutines: array{
  *     enabled: bool,
  *     max_concurrency?: int|null,
+ *     max_queued_requests?: int|null,
  *     max_coroutines: int,
  *     max_service_instances?: int|null,
  *     max_idle_service_instances?: int|null,
@@ -499,6 +501,21 @@ final class SwooleExtension extends Extension
         }
 
         $container->setParameter(ContainerConstants::PARAM_COROUTINES_MAX_SVC_INSTANCES, $maxServiceInstances);
+
+        if ($maxConcurrency !== null) {
+            // Outermost of the request handlers, outside even the xdebug handler (-1100): a request turned
+            // away costs nothing but its 503, and one waiting has not started anything yet. As many may wait as run,
+            // unless max_queued_requests says otherwise: a worker then holds at most twice max_concurrency requests.
+            $container->register(ConcurrencyLimitingRequestHandler::class)
+                ->setPublic(false)
+                ->setAutowired(false)
+                ->setAutoconfigured(false)
+                ->setArgument('$decorated', new Reference(ConcurrencyLimitingRequestHandler::class . '.inner'))
+                ->setArgument('$maxConcurrency', $maxConcurrency)
+                ->setArgument('$maxQueued', $coroutineSettings['max_queued_requests'] ?? $maxConcurrency)
+                ->setDecoratedService(RequestHandler::class, null, -3000);
+        }
+
         $container->setParameter(
             ContainerConstants::PARAM_COROUTINES_MAX_IDLE_SVC_INSTANCES,
             $coroutineSettings['max_idle_service_instances'] ?? null,
