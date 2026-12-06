@@ -54,17 +54,32 @@ abstract class BaseServicePool implements ServicePool
      */
     private const float ENDING_COROUTINE_CHECK_SECONDS = 0.001;
 
+    /**
+     * Instances by the coroutine they are assigned to.
+     *
+     * Public for reading only: the generated proxies look their instance up here before calling get(), which
+     * saves a call on every proxied method. Nothing outside this class writes it.
+     *
+     * @internal
+     * @var array<int, T>
+     */
+    // phpcs:ignore SlevomatCodingStandard.Classes.ForbiddenPublicProperty.ForbiddenPublicProperty
+    public array $assignedPool = [];
+
+    /**
+     * Pools that assigned an instance, by coroutine: the container's release cycle visits only these
+     * instead of every pool. Keyed by spl_object_id() of the pool, which lives as long as the container.
+     *
+     * @var array<int, array<int, true>>
+     */
+    private static array $touchedByCoroutine = [];
+
     private int $assignedCount = 0;
 
     /**
      * @var array<int, T>
      */
     private array $freePool = [];
-
-    /**
-     * @var array<int, T>
-     */
-    private array $assignedPool = [];
 
     /**
      * The coroutine each instance in the free pool was given back by, by the instance's object id.
@@ -100,21 +115,48 @@ abstract class BaseServicePool implements ServicePool
         }
 
         $this->assignedCount++;
+        self::$touchedByCoroutine[$cId][spl_object_id($this)] = true;
 
         return $this->assignedPool[$cId] = $this->getServiceToAssign();
     }
 
+    /**
+     * @return array<int, true> spl_object_id() of the pools that assigned to the coroutine
+     */
+    public static function touchedIn(int $cId): array
+    {
+        return self::$touchedByCoroutine[$cId] ?? [];
+    }
+
+    public static function forgetTouchedIn(int $cId): void
+    {
+        unset(self::$touchedByCoroutine[$cId]);
+    }
+
     public function getAssigned(): ?object
     {
-        $cId = $this->getCoroutineId();
+        return $this->assignedPool[$this->getCoroutineId()] ?? null;
+    }
 
+    /**
+     * @return T|null
+     */
+    public function getAssignedTo(int $cId): ?object
+    {
         return $this->assignedPool[$cId] ?? null;
     }
 
     public function releaseFromCoroutine(): void
     {
-        $cId = $this->getCoroutineId();
+        $this->releaseFrom($this->getCoroutineId());
+    }
 
+    /**
+     * The release for a coroutine the caller has already looked up - the container releases a dozen pools
+     * per request and reads the id once for all of them.
+     */
+    public function releaseFrom(int $cId): void
+    {
         if (!isset($this->assignedPool[$cId])) {
             return;
         }

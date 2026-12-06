@@ -19,6 +19,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Containe
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Cache\CacheAdapterProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\BlockingContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Disposer;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\PooledServicesResetter;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\StabilityChecker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\EventDispatcherProcessor;
@@ -33,14 +34,19 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Twig\TwigProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\WebProfiler\WebProfilerProcessor;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\AbstractArgument;
+use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Contracts\Service\ResetInterface;
 use UnexpectedValueException;
 
 final class StatefulServicesPass implements CompilerPassInterface
 {
+    private const string POOLED_SERVICES_RESETTER = 'swoole_bundle.pooled_services_resetter';
+
     private const array IGNORED_SERVICES = [
         BlockingContainer::class => true,
     ];
@@ -51,7 +57,6 @@ final class StatefulServicesPass implements CompilerPassInterface
         'annotations.reader',
         'logger',
         'profiler_listener',
-        'debug.debug_handlers_listener',
         'debug.stopwatch',
         'request_stack',
         'router.request_context',
@@ -262,6 +267,7 @@ final class StatefulServicesPass implements CompilerPassInterface
         $this->proxifyUnmanagedFactories($container, $modificationProcessor, $resetters);
         $this->reduceServiceResetters($container);
         $this->configureServicePoolContainer($container, $proxifier);
+        $this->resetPooledServicesWhereAssigned($container, $proxifier);
     }
 
     private function runCompileProcessors(ContainerBuilder $container, Proxifier $proxifier): void
@@ -568,6 +574,62 @@ final class StatefulServicesPass implements CompilerPassInterface
 
         $resetters->setValues($newResetters);
         $resetterDef->setArgument(1, $newResetMethods);
+    }
+
+    /**
+     * Takes the services whose pool has a resetter out of services_resetter and hands them to
+     * PooledServicesResetter, which services_resetter resets in their place. Their pool resets every instance a
+     * coroutine gives back, so a free instance never needs it, and the one a coroutine holds is reached in the
+     * pool without going through the proxy. services_resetter stays Symfony's own, so whatever type-hints it on
+     * any Symfony version still gets it.
+     */
+    private function resetPooledServicesWhereAssigned(ContainerBuilder $container, Proxifier $proxifier): void
+    {
+        $resetterDef = $container->findDefinition('services_resetter');
+        $resetters = $resetterDef->getArgument(0);
+        $resetMethods = $resetterDef->getArgument(1);
+
+        if (
+            !(
+                $resetters instanceof IteratorArgument
+                || $resetters instanceof ServiceLocatorArgument
+            )
+            || !is_array($resetMethods)
+        ) {
+            return;
+        }
+
+        $kept = [];
+        $keptMethods = [];
+        $pooled = [];
+
+        foreach ($resetters->getValues() as $serviceId => $value) {
+            $poolId = $proxifier->getPoolWithResetter((string) $value);
+
+            if ($poolId === null || !isset($resetMethods[$serviceId])) {
+                $kept[$serviceId] = $value;
+                $keptMethods[$serviceId] = $resetMethods[$serviceId] ?? null;
+
+                continue;
+            }
+
+            /** @var list<string> $methods */
+            $methods = array_values((array) $resetMethods[$serviceId]);
+            $pooled[] = [new Reference($poolId), $methods];
+        }
+
+        if ($pooled === []) {
+            return;
+        }
+
+        $container->setDefinition(
+            self::POOLED_SERVICES_RESETTER,
+            new Definition(PooledServicesResetter::class, [$pooled]),
+        );
+        $kept[self::POOLED_SERVICES_RESETTER] = new Reference(self::POOLED_SERVICES_RESETTER);
+        $keptMethods[self::POOLED_SERVICES_RESETTER] = ['reset'];
+        $resetters->setValues($kept);
+        $resetterDef->setArgument(1, array_filter($keptMethods, static fn(mixed $methods): bool => $methods !== null));
     }
 
     private function configureServicePoolContainer(ContainerBuilder $container, Proxifier $proxifier): void
