@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Tests\Feature;
 
 use Override;
-use Swoole\Coroutine;
 use SwooleBundle\SwooleBundle\Client\HttpClient;
 use SwooleBundle\SwooleBundle\Server\Api\ApiServerClientFactory;
 use SwooleBundle\SwooleBundle\Server\Config\Socket;
 use SwooleBundle\SwooleBundle\Server\Config\Sockets;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ReplacedContentController;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ServerTestCase;
+use SwooleBundle\SwooleBundle\Tests\Helper\TestToken;
 
 final class SwooleServerReloadViaApiClientTest extends ServerTestCase
 {
     use ReplacedContentController;
+
+    private const int RELOAD_TIMEOUT_SECONDS = 10;
+
+    private const int RELOAD_POLL_INTERVAL_MICROSECONDS = 250_000;
 
     #[Override]
     protected function setUp(): void
@@ -72,12 +76,8 @@ final class SwooleServerReloadViaApiClientTest extends ServerTestCase
             $this->assertNotSame($expectedResponse, $response2['body']);
 
             $apiClient->reload();
-            Coroutine::sleep(self::coverageEnabled() ? 3 : 1);
 
-            $response3 = $serverClient->send($this->replacedContentRoute())['response'];
-
-            $this->assertSame(200, $response3['statusCode']);
-            $this->assertSame($expectedResponse, $response3['body']);
+            $this->assertWorkersReloaded($serverClient, $expectedResponse);
         });
     }
 
@@ -123,12 +123,34 @@ final class SwooleServerReloadViaApiClientTest extends ServerTestCase
             $this->assertNotSame($expectedResponse, $response2['body']);
 
             $apiClient->reload();
-            Coroutine::sleep(self::coverageEnabled() ? 3 : 1);
 
-            $response3 = $serverClient->send($this->replacedContentRoute())['response'];
-
-            $this->assertSame(200, $response3['statusCode']);
-            $this->assertSame($expectedResponse, $response3['body']);
+            $this->assertWorkersReloaded($serverClient, $expectedResponse);
         });
+    }
+
+    /**
+     * Waits for a reloaded worker to answer with the new response.
+     *
+     * A reload restarts the workers one after another, and Swoole gives an exiting worker up to three seconds
+     * before it kills it - many of these servers use all of them. Until then the old worker still answers, so
+     * a single request after a fixed pause races the restart. On CircleCI's OpenSwoole job with Xdebug coverage
+     * it lost five tries in a row.
+     */
+    private function assertWorkersReloaded(HttpClient $client, string $expected): void
+    {
+        $deadline = microtime(true) + self::RELOAD_TIMEOUT_SECONDS * TestToken::timeoutFactor();
+
+        do {
+            $response = $client->send($this->replacedContentRoute())['response'];
+
+            if ($response['statusCode'] === 200 && $response['body'] === $expected) {
+                break;
+            }
+
+            usleep(self::RELOAD_POLL_INTERVAL_MICROSECONDS);
+        } while (microtime(true) < $deadline);
+
+        self::assertSame(200, $response['statusCode']);
+        self::assertSame($expected, $response['body'], 'The workers were never reloaded.');
     }
 }
