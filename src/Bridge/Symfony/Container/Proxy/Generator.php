@@ -8,6 +8,7 @@ use Override;
 use ProxyManager\Configuration;
 use ProxyManager\Version;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\ContextualAccessForwarderFactory;
+use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 
 final class Generator extends ContextualAccessForwarderFactory
 {
@@ -18,9 +19,9 @@ final class Generator extends ContextualAccessForwarderFactory
      */
     private array $checkedClasses = [];
 
-    public function __construct(Configuration $configuration)
+    public function __construct(Configuration $configuration, Swoole $swoole)
     {
-        parent::__construct($configuration);
+        parent::__construct($swoole, $configuration);
     }
 
     /**

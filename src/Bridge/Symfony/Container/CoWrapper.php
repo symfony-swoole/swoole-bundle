@@ -4,24 +4,29 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Container;
 
+use Closure;
 use Co;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 
 final class CoWrapper
 {
+    /**
+     * Built once: defer() runs for every request, and a closure made there would be allocated each time.
+     */
+    private readonly Closure $release;
+
     private static ?self $instance; /** @phpstan-ignore property.unusedType */
 
     public function __construct(
-        private readonly ServicePoolContainer $servicePoolContainer,
+        ServicePoolContainer $servicePoolContainer,
     ) {
+        $this->release = $servicePoolContainer->releaseFromCoroutine(...);
         self::$instance = $this;
     }
 
     public function defer(): void
     {
-        Co::defer(function (): void {
-            $this->servicePoolContainer->releaseFromCoroutine();
-        });
+        Co::defer($this->release);
     }
 
     /**

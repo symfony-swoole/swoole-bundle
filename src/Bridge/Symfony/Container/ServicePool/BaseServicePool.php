@@ -54,17 +54,28 @@ abstract class BaseServicePool implements ServicePool
      */
     private const float ENDING_COROUTINE_CHECK_SECONDS = 0.001;
 
+    /**
+     * Instances by the coroutine they are assigned to, shared with the generated proxies, which read them
+     * without calling get() on every proxied method but a coroutine's first. Only this class writes it.
+     *
+     * @var AssignedInstances<T>
+     */
+    private readonly AssignedInstances $assigned;
+
+    /**
+     * Pools that assigned an instance, by coroutine: the container's release cycle visits only these
+     * instead of every pool. Keyed by spl_object_id() of the pool, which lives as long as the container.
+     *
+     * @var array<int, array<int, true>>
+     */
+    private static array $touchedByCoroutine = [];
+
     private int $assignedCount = 0;
 
     /**
      * @var array<int, T>
      */
     private array $freePool = [];
-
-    /**
-     * @var array<int, T>
-     */
-    private array $assignedPool = [];
 
     /**
      * The coroutine each instance in the free pool was given back by, by the instance's object id.
@@ -81,17 +92,21 @@ abstract class BaseServicePool implements ServicePool
         private readonly ?Initializer $initializer = null,
         private readonly ?int $idleLimit = null,
         private readonly ?Disposer $disposer = null,
-    ) {}
+    ) {
+        /** @var AssignedInstances<T> $assigned */
+        $assigned = new AssignedInstances();
+        $this->assigned = $assigned;
+    }
 
     /**
      * @return T
      */
     public function get(): object
     {
-        $cId = $this->getCoroutineId();
+        $cId = $this->swoole->getCoroutineId();
 
-        if (isset($this->assignedPool[$cId])) {
-            return $this->assignedPool[$cId];
+        if (isset($this->assigned->byCoroutine[$cId])) {
+            return $this->assigned->byCoroutine[$cId];
         }
 
         if ($this->assignedCount >= $this->instancesLimit) {
@@ -100,27 +115,62 @@ abstract class BaseServicePool implements ServicePool
         }
 
         $this->assignedCount++;
+        self::$touchedByCoroutine[$cId][spl_object_id($this)] = true;
 
-        return $this->assignedPool[$cId] = $this->getServiceToAssign();
+        return $this->assigned->byCoroutine[$cId] = $this->getServiceToAssign();
+    }
+
+    /**
+     * @return AssignedInstances<T>
+     */
+    public function assignedInstances(): AssignedInstances
+    {
+        return $this->assigned;
+    }
+
+    /**
+     * @return array<int, true> spl_object_id() of the pools that assigned to the coroutine
+     */
+    public static function touchedIn(int $cId): array
+    {
+        return self::$touchedByCoroutine[$cId] ?? [];
+    }
+
+    public static function forgetTouchedIn(int $cId): void
+    {
+        unset(self::$touchedByCoroutine[$cId]);
     }
 
     public function getAssigned(): ?object
     {
-        $cId = $this->getCoroutineId();
+        return $this->assigned->byCoroutine[$this->getCoroutineId()] ?? null;
+    }
 
-        return $this->assignedPool[$cId] ?? null;
+    /**
+     * @return T|null
+     */
+    public function getAssignedTo(int $cId): ?object
+    {
+        return $this->assigned->byCoroutine[$cId] ?? null;
     }
 
     public function releaseFromCoroutine(): void
     {
-        $cId = $this->getCoroutineId();
+        $this->releaseFrom($this->getCoroutineId());
+    }
 
-        if (!isset($this->assignedPool[$cId])) {
+    /**
+     * The release for a coroutine the caller has already looked up - the container releases a dozen pools
+     * per request and reads the id once for all of them.
+     */
+    public function releaseFrom(int $cId): void
+    {
+        if (!isset($this->assigned->byCoroutine[$cId])) {
             return;
         }
 
-        $service = $this->assignedPool[$cId];
-        unset($this->assignedPool[$cId]);
+        $service = $this->assigned->byCoroutine[$cId];
+        unset($this->assigned->byCoroutine[$cId]);
         $this->assignedCount--;
 
         if (!$this->isServiceStable($service) || $this->isFreePoolFull()) {
@@ -139,19 +189,19 @@ abstract class BaseServicePool implements ServicePool
     {
         $cId = $this->getCoroutineId();
 
-        if (!isset($this->assignedPool[$cId])) {
+        if (!isset($this->assigned->byCoroutine[$cId])) {
             return;
         }
 
-        if ($this->isServiceStable($this->assignedPool[$cId])) {
+        if ($this->isServiceStable($this->assigned->byCoroutine[$cId])) {
             return;
         }
 
         // deliberately not returned to the free pool - the same reasoning as the unstable branch of
         // releaseFromCoroutine(), an instance that failed the stability check must not be handed out
         // again. Dropping it here is the whole point: the next get() builds a new one.
-        $service = $this->assignedPool[$cId];
-        unset($this->assignedPool[$cId]);
+        $service = $this->assigned->byCoroutine[$cId];
+        unset($this->assigned->byCoroutine[$cId]);
         $this->assignedCount--;
         $this->unlockPool();
         $this->dispose($service);

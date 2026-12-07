@@ -16,6 +16,15 @@ interface ServicePool
 
     public function getAssigned(): ?object;
 
+    /**
+     * The instances assigned to coroutines, for the generated proxies to read their instance off without
+     * a method call. The same object for the pool's whole life.
+     *
+     * @internal
+     * @return AssignedInstances<T>
+     */
+    public function assignedInstances(): AssignedInstances;
+
     public function releaseFromCoroutine(): void;
 
     /**

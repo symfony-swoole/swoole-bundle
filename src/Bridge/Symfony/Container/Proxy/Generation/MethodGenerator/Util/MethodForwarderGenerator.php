@@ -15,19 +15,27 @@ use ReflectionNamedType;
 final class MethodForwarderGenerator
 {
     private const string TEMPLATE = <<<'PHP'
-                $wrapped = $this->{{$servicePoolHolderName}}->get();
+                $wrapped = $this->{{$assignedInstancesName}}->byCoroutine[{{$coroutineId}}]
+                    ?? $this->{{$servicePoolHolderName}}->get();
                 $returnValue = $wrapped->{{$forwardedMethodCall}};
 
                 {{$returnExpression}}
         PHP;
 
     /**
+     * The proxy reads the coroutine's instance off the pool's assigned instances, which it holds itself, and calls
+     * get() only when it has none yet, which is a coroutine's first call. The coroutine id comes from the Swoole
+     * adapter's expression, so the engine's own class is called directly, with no method call in between.
+     *
      * @param string $forwardedMethodCall the call to the proxied method
+     * @param string $coroutineIdExpression PHP expression evaluating to the running coroutine's id
      */
     public static function createForwardedMethodBody(
         string $forwardedMethodCall,
         PropertyGenerator $servicePoolHolder,
+        PropertyGenerator $assignedInstances,
         ?ReflectionMethod $originalMethod,
+        string $coroutineIdExpression,
     ): string {
         $servicePoolHolderName = $servicePoolHolder->getName();
 
@@ -38,6 +46,8 @@ final class MethodForwarderGenerator
             '{{$forwardedMethodCall}}' => $forwardedMethodCall,
             '{{$returnExpression}}' => $returnExpression,
             '{{$servicePoolHolderName}}' => $servicePoolHolderName,
+            '{{$assignedInstancesName}}' => $assignedInstances->getName(),
+            '{{$coroutineId}}' => $coroutineIdExpression,
         ];
 
         return str_replace(array_keys($replacements), $replacements, self::TEMPLATE);

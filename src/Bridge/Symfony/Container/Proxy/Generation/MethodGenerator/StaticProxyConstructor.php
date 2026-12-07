@@ -24,8 +24,11 @@ final class StaticProxyConstructor extends MethodGenerator
      * @param ReflectionClass<T> $originalClass
      * @throws InvalidArgumentException
      */
-    public function __construct(PropertyGenerator $servicePoolProperty, ReflectionClass $originalClass)
-    {
+    public function __construct(
+        PropertyGenerator $servicePoolProperty,
+        PropertyGenerator $assignedInstancesProperty,
+        ReflectionClass $originalClass,
+    ) {
         parent::__construct('staticProxyConstructor', [], self::FLAG_PUBLIC | self::FLAG_STATIC);
 
         $servicePoolParameter = new ParameterGenerator('servicePool', ServicePool::class);
@@ -40,7 +43,8 @@ final class StaticProxyConstructor extends MethodGenerator
             . '$reflection = $reflection ?? new \ReflectionClass(__CLASS__);' . "\n"
             . '$instance   = $reflection->newInstanceWithoutConstructor();' . "\n\n"
             . UnsetProperties::generateSnippet($originalClass, 'instance')
-            . '$instance->' . $servicePoolProperty->getName() . ' = $servicePool;' . "\n\n"
+            . '$instance->' . $servicePoolProperty->getName() . ' = $servicePool;' . "\n"
+            . '$instance->' . $assignedInstancesProperty->getName() . ' = $servicePool->assignedInstances();' . "\n\n"
             . 'return $instance;'
         );
         $this->setReturnType('object');

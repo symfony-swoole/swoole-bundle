@@ -11,6 +11,7 @@ use ProxyManager\Signature\Exception\InvalidSignatureException;
 use ProxyManager\Signature\Exception\MissingSignatureException;
 use ProxyManager\Signature\SignatureGenerator;
 use ReflectionClass;
+use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\ContextualProxy;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\ContextualAccessForwarderGenerator;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generator;
@@ -71,8 +72,8 @@ final class ReadonlyProxyGenerationTest extends TestCase
     }
 
     /**
-     * __clone gives the copy a pool of its own, which writes the proxy's one readonly property a second
-     * time - allowed only because PHP lets __clone reinitialize a readonly property.
+     * __clone gives the copy a pool of its own, which writes the proxy's readonly properties - the pool and
+     * its assigned instances - a second time, allowed only because PHP lets __clone reinitialize them.
      */
     public function testACloneWrapsACloneOfThePooledInstance(): void
     {
@@ -141,7 +142,10 @@ final class ReadonlyProxyGenerationTest extends TestCase
         $configuration->setClassSignatureGenerator(new ReadonlyAwareClassSignatureGenerator($signatureGenerator));
         $configuration->setSignatureChecker(new ReadonlyAwareSignatureChecker($signatureGenerator));
 
-        return (new Generator($configuration))->createProxy(new StaticServicePool($instance), $instance::class);
+        return (new Generator($configuration, SystemSwooleFactory::newFactoryInstance()->newInstance()))->createProxy(
+            new StaticServicePool($instance),
+            $instance::class
+        );
     }
 
     /**
