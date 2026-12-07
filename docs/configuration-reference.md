@@ -226,8 +226,16 @@ swoole:
       # (https://openswoole.com/docs/modules/swoole-server/configuration#max_coroutine)
       max_concurrency: 100
       # default value is null, if not set
-      # it helps limitting this number, so you can be sure, that there is a limited amount of proxified service instances
-      # (https://openswoole.com/article/v4-7-1-released)
+      # how many requests of a worker run at once; the rest wait for a turn, in the order they came. It also limits
+      # the amount of proxified service instances. In http workers it is enforced by the bundle's request handler on
+      # both runtimes, and OpenSwoole's Co::set() limit is lifted there: its coroutines over the limit spin and still
+      # hold their requests. Task workers keep OpenSwoole's Co::set() limit on how many tasks run at once (Swoole has
+      # no such option).
+      max_queued_requests: 100
+      # default null, which means the same as max_concurrency. A worker answers 503 (Retry-After: 1) to a request
+      # once this many are already waiting for a turn. Each waiting request holds its memory (some 90 KiB on Swoole
+      # and 145 KiB on OpenSwoole before the application touches it), so without a bound a worker past saturation
+      # would hold all its clients send until memory_limit. Raise it to absorb longer bursts.
       max_service_instances: 100
       # default is the same as max_concurrency, if not set, or max_coroutines if max_concurrency is not set
       # it is important to limit the amount of stateful service instances, that need to be created,
@@ -357,7 +365,7 @@ final class Kernel extends BaseKernel
 }
 ```
 
-Naming a method `MicroKernelTrait` does not declare is harmless, so the same code compiles on Symfony 7.4 and 8.1.
+Naming a method `MicroKernelTrait` does not declare is harmless, so the same code compiles on Symfony 7.4, 8.1 and 8.2.
 
 ### Proxification
 
@@ -483,6 +491,12 @@ are expensive resources, they will be used on demand, not always.
 
 By default, this bundle automatically extracts all the resetter methods from Symfony service resetter and assigns
 them to the service pools for each resettable service. That means, there is no need to do anything special in the app.
+
+Since Symfony 8.2 a `kernel.reset` tag can say when its method runs with the `on_shutdown` attribute. A method tagged
+`on_shutdown: only` - the event dispatcher's `shutdown()`, `close()` of mailer and messenger transports, of lock stores
+and of session handlers - runs only when the kernel shuts down, so it is no resetter: the bundle never runs it on a
+pooled instance between requests, and a service whose `kernel.reset` tags carry nothing else is not pooled because of
+them. `on_shutdown: flag` and no `on_shutdown` at all both mean a method run between requests, as before.
 
 Sometimes there are special cases that emerge for using Symfony with coroutines turned on, like pinging DBAL connections
 before the first query on each request (because the connections may be already closed, btw this bundle already has
