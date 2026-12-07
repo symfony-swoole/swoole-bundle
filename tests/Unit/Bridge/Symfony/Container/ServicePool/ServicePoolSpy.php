@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\ServicePool;
 
 use stdClass;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\AssignedInstances;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePool;
 
 /**
@@ -33,6 +34,14 @@ final class ServicePoolSpy implements ServicePool
     public function getAssigned(): ?object
     {
         return $this->assigned;
+    }
+
+    /**
+     * @return AssignedInstances<object>
+     */
+    public function assignedInstances(): AssignedInstances
+    {
+        return new AssignedInstances();
     }
 
     public function releaseFromCoroutine(): void

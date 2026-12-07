@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ProxyManager\Configuration as ProxyManagerConfiguration;
 use ReflectionProperty;
+use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\CoroutinesOptimizedDBALAliveKeeper;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\ContextualProxy;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generator;
@@ -211,7 +212,10 @@ final class CoroutinesOptimizedDBALAliveKeeperTest extends TestCase
     private function newProxiedConnection(Connection $connection): Connection
     {
         /** @var Connection&ContextualProxy<Connection> $proxy */
-        $proxy = (new Generator(new ProxyManagerConfiguration()))
+        $proxy = (new Generator(
+            new ProxyManagerConfiguration(),
+            SystemSwooleFactory::newFactoryInstance()->newInstance()
+        ))
             ->createProxy(new StaticServicePool($connection), Connection::class);
 
         self::assertSame($connection, $proxy->getContextualObject());

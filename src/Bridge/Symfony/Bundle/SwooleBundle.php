@@ -7,10 +7,12 @@ namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle;
 use Assert\Assertion;
 use RuntimeException;
 use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\{BlackfireMonitoringPass,
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\{
+    BlackfireMonitoringPass,
     CacheWarmupFixerPass,
     ControllerResolverPass,
     DebugContainerRedumpPass,
+    DebugHandlersListenerPass,
     ExceptionHandlerPass,
     FinalizeDefinitionsAfterRemovalPass,
     HealthCheckPass,
@@ -21,7 +23,8 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
     SessionHandlerStorageConfiguratorPass,
     StatefulServicesPass,
     StreamedResponseListenerPass,
-    SwooleTableStorageConfiguratorPass};
+    SwooleTableStorageConfiguratorPass
+};
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\ErrorHandler\ContextualErrorHandler;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -35,6 +38,7 @@ final class SwooleBundle extends Bundle
     public function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new BlackfireMonitoringPass());
+        $container->addCompilerPass(new DebugHandlersListenerPass());
         $container->addCompilerPass(new StreamedResponseListenerPass());
         $container->addCompilerPass(new MessengerTransportFactoryPass());
         $container->addCompilerPass(new ExceptionHandlerPass());

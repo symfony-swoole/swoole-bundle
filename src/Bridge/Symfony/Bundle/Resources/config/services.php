@@ -455,7 +455,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->arg('$containerFile', '%kernel.cache_dir%/%kernel.container_class%.php');
 
     $services->set(Generator::class)
-        ->arg('$configuration', service('swoole_bundle.service_proxy_configuration'));
+        ->arg('$configuration', service('swoole_bundle.service_proxy_configuration'))
+        ->arg('$swoole', service(Swoole::class));
 
     $services->set(
         'swoole_bundle.unmanaged_factory_proxy_factory',
@@ -505,7 +506,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->arg('$servicePoolContainer', service(ServicePoolContainer::class));
 
     $services->set(ServicePoolContainer::class)
-        ->arg('$poolEntries', []);
+        ->arg('$poolEntries', [])
+        ->arg('$swoole', service(Swoole::class));
 
     $services->set(EntityManagerStabilityChecker::class)
         ->tag('swoole_bundle.stability_checker');

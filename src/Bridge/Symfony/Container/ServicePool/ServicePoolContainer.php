@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool;
 
+use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use Throwable;
 
 final class ServicePoolContainer
@@ -19,10 +20,35 @@ final class ServicePoolContainer
     private array $poolEntriesToReset = [];
 
     /**
+     * Entries of pools that track their own assignments (BaseServicePool), by spl_object_id() of the pool.
+     *
+     * @var array<int, ServicePoolEntry<object>>
+     */
+    private array $trackedEntries = [];
+
+    /**
+     * Entries of every other pool, visited on each cycle as before.
+     *
+     * @var array<int, ServicePoolEntry<object>>
+     */
+    private array $untrackedEntries = [];
+
+    /**
+     * The entries of $poolEntriesToReset again, by priority and then by spl_object_id() of the pool, for the
+     * priorities that hold only tracked pools: those are intersected with the pools a coroutine touched
+     * instead of walked whole. A priority holding any other pool stays out and is walked as before.
+     *
+     * @var array<int, array<int, ServicePoolEntry<object>>>
+     */
+    private array $trackedEntriesToReset = [];
+
+    /**
      * @param array<int, ServicePoolEntry<object>> $poolEntries
      */
-    public function __construct(array $poolEntries)
-    {
+    public function __construct(
+        array $poolEntries,
+        private readonly Swoole $swoole,
+    ) {
         foreach ($poolEntries as $poolEntry) {
             $this->addPoolEntry($poolEntry);
         }
@@ -35,6 +61,12 @@ final class ServicePoolContainer
     {
         $this->poolEntries[] = $poolEntry;
 
+        if ($poolEntry->pool instanceof BaseServicePool) {
+            $this->trackedEntries[spl_object_id($poolEntry->pool)] = $poolEntry;
+        } else {
+            $this->untrackedEntries[] = $poolEntry;
+        }
+
         if ($poolEntry->resetter === null) {
             return;
         }
@@ -44,6 +76,7 @@ final class ServicePoolContainer
         }
 
         $this->poolEntriesToReset[$poolEntry->resetPriority][] = $poolEntry;
+        $this->indexTrackedEntriesToReset($poolEntry->resetPriority);
     }
 
     /**
@@ -68,9 +101,29 @@ final class ServicePoolContainer
         // the reset cycle has to be executed before releasing the services back to the pool
         // to not get assigned too early to other coroutines which can cause deadlocks
         // during the reset cycle if there are dependencies among released and not released services
-        $this->runResetters();
+        $cId = $this->swoole->getCoroutineId();
+        $this->runResetters(BaseServicePool::touchedIn($cId), $cId);
+        // read again: a resetter can itself go through a pooled proxy and assign one more instance
+        $touched = BaseServicePool::touchedIn($cId);
+        BaseServicePool::forgetTouchedIn($cId);
 
-        foreach ($this->poolEntries as $poolEntry) {
+        foreach (array_keys($touched) as $poolId) {
+            $poolEntry = $this->trackedEntries[$poolId] ?? null;
+
+            if ($poolEntry === null) {
+                continue;
+            }
+
+            try {
+                /** @var BaseServicePool<object> $pool */
+                $pool = $poolEntry->pool;
+                $pool->releaseFrom($cId);
+            } catch (Throwable $throwable) {
+                $this->report('release', $poolEntry->pool::class, $throwable);
+            }
+        }
+
+        foreach ($this->untrackedEntries as $poolEntry) {
             try {
                 $poolEntry->pool->releaseFromCoroutine();
             } catch (Throwable $throwable) {
@@ -101,7 +154,8 @@ final class ServicePoolContainer
      */
     public function resetInCoroutine(): void
     {
-        $this->runResetters();
+        $cId = $this->swoole->getCoroutineId();
+        $this->runResetters(BaseServicePool::touchedIn($cId), $cId);
         $this->discardUnstableInCoroutine();
     }
 
@@ -151,27 +205,66 @@ final class ServicePoolContainer
         return count($this->poolEntries);
     }
 
-    private function runResetters(): void
+    /**
+     * @param array<int, true> $touched spl_object_id() of the tracked pools that assigned to this coroutine
+     */
+    private function runResetters(array $touched, int $cId): void
     {
-        foreach ($this->poolEntriesToReset as $prioritizedPoolEntries) {
+        foreach ($this->poolEntriesToReset as $priority => $prioritizedPoolEntries) {
+            $trackedOnly = $this->trackedEntriesToReset[$priority] ?? null;
+
+            if ($trackedOnly !== null) {
+                // order kept: array_intersect_key() keeps the order of its first argument
+                foreach (array_intersect_key($trackedOnly, $touched) as $poolEntry) {
+                    /** @var BaseServicePool<object> $pool */
+                    $pool = $poolEntry->pool;
+                    $this->runResetter($poolEntry, $pool->getAssignedTo($cId));
+                }
+
+                continue;
+            }
+
             foreach ($prioritizedPoolEntries as $poolEntry) {
-                if ($poolEntry->resetter === null) {
+                if ($poolEntry->pool instanceof BaseServicePool && !isset($touched[spl_object_id($poolEntry->pool)])) {
                     continue;
                 }
 
-                $instance = $poolEntry->pool->getAssigned();
-
-                if ($instance === null) {
-                    continue;
-                }
-
-                try {
-                    $poolEntry->resetter->reset($instance);
-                } catch (Throwable $throwable) {
-                    $this->report('reset', $instance::class, $throwable);
-                }
+                $this->runResetter($poolEntry, $poolEntry->pool->getAssigned());
             }
         }
+    }
+
+    /**
+     * @param ServicePoolEntry<object> $poolEntry
+     */
+    private function runResetter(ServicePoolEntry $poolEntry, ?object $instance): void
+    {
+        if ($instance === null || $poolEntry->resetter === null) {
+            return;
+        }
+
+        try {
+            $poolEntry->resetter->reset($instance);
+        } catch (Throwable $throwable) {
+            $this->report('reset', $instance::class, $throwable);
+        }
+    }
+
+    private function indexTrackedEntriesToReset(int $priority): void
+    {
+        $byPool = [];
+
+        foreach ($this->poolEntriesToReset[$priority] as $poolEntry) {
+            if (!$poolEntry->pool instanceof BaseServicePool) {
+                unset($this->trackedEntriesToReset[$priority]);
+
+                return;
+            }
+
+            $byPool[spl_object_id($poolEntry->pool)] = $poolEntry;
+        }
+
+        $this->trackedEntriesToReset[$priority] = $byPool;
     }
 
     /**

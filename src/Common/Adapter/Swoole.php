@@ -33,6 +33,13 @@ interface Swoole
     public function getCoroutineId(): int;
 
     /**
+     * A PHP expression that evaluates to the running coroutine's id, as getCoroutineId() returns it, for code
+     * generated ahead of time: the pooled-service proxies read their instance with it on every method call,
+     * where calling getCoroutineId() would add two method calls to each.
+     */
+    public function coroutineIdExpression(): string;
+
+    /**
      * The key-value store a coroutine carries for its own use, or null when nothing is running under
      * that id - which is both a coroutine that has already returned and a process with no scheduler.
      *

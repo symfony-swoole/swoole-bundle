@@ -11,11 +11,23 @@ namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool;
 final readonly class StaticServicePool implements ServicePool
 {
     /**
+     * Always empty: the generated proxies read their instance off it first and fall back to get(),
+     * and a cloned proxy holds this pool instead.
+     *
+     * @var AssignedInstances<T>
+     */
+    private AssignedInstances $none;
+
+    /**
      * @param T $instance
      */
     public function __construct(
         private object $instance,
-    ) {}
+    ) {
+        /** @var AssignedInstances<T> $none */
+        $none = new AssignedInstances();
+        $this->none = $none;
+    }
 
     /**
      * @return T
@@ -31,6 +43,14 @@ final readonly class StaticServicePool implements ServicePool
     public function getAssigned(): object
     {
         return $this->instance;
+    }
+
+    /**
+     * @return AssignedInstances<T>
+     */
+    public function assignedInstances(): AssignedInstances
+    {
+        return $this->none;
     }
 
     public function releaseFromCoroutine(): void

@@ -14,6 +14,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\SimpleResetter;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\ResetServicePoolsBetweenMessages;
 use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\ServicePool\ResettableSpy;
 use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\ServicePool\ServicePoolSpy;
+use SwooleBundle\SwooleBundle\Tests\Unit\Server\SwooleSpy;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
@@ -26,7 +27,7 @@ final class ResetServicePoolsBetweenMessagesTest extends TestCase
     {
         $pool = new ServicePoolSpy(assigned: new ResettableSpy());
 
-        (new ResetServicePoolsBetweenMessages(new ServicePoolContainer([new ServicePoolEntry($pool)])))
+        (new ResetServicePoolsBetweenMessages(new ServicePoolContainer([new ServicePoolEntry($pool)], new SwooleSpy())))
             ->onMessageReceived(new WorkerMessageReceivedEvent(new Envelope(new stdClass()), 'default'));
 
         self::assertSame(1, $pool->discardUnstableAssignedCallCount());
@@ -44,7 +45,7 @@ final class ResetServicePoolsBetweenMessagesTest extends TestCase
         $pool = new ServicePoolSpy(assigned: $resettable);
 
         (new ResetServicePoolsBetweenMessages(
-            new ServicePoolContainer([new ServicePoolEntry($pool, new SimpleResetter('reset'))]),
+            new ServicePoolContainer([new ServicePoolEntry($pool, new SimpleResetter('reset'))], new SwooleSpy()),
         ))->onMessageFailed(
             new WorkerMessageFailedEvent(new Envelope(new stdClass()), 'default', new RuntimeException('failed')),
         );

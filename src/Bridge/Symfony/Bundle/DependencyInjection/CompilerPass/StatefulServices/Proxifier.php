@@ -45,6 +45,13 @@ final class Proxifier implements ServiceProxifier
     private array $proxifiedServicePoolEntryDefs = [];
 
     /**
+     * Pool service ids of the services proxified with a resetter, by service id.
+     *
+     * @var array<string, string>
+     */
+    private array $poolsWithResetter = [];
+
+    /**
      * @var array<class-string, class-string<StabilityChecker>|string>
      */
     private array $stabilityCheckers;
@@ -99,6 +106,15 @@ final class Proxifier implements ServiceProxifier
     }
 
     /**
+     * The pool service id of a service proxified with a resetter - its pool resets every instance a coroutine
+     * gives back - or null.
+     */
+    public function getPoolWithResetter(string $serviceId): ?string
+    {
+        return $this->poolsWithResetter[$serviceId] ?? null;
+    }
+
+    /**
      * @return array<int, Definition>
      */
     public function getProxifiedServicePoolEntryDefs(): array
@@ -150,6 +166,10 @@ final class Proxifier implements ServiceProxifier
             $resetterDefOrRef = new Definition();
             $resetterDefOrRef->setClass(SimpleResetter::class);
             $resetterDefOrRef->setArgument(0, $externalResetter);
+        }
+
+        if ($resetterDefOrRef !== null) {
+            $this->poolsWithResetter[$serviceId] = $svcPoolServiceId;
         }
 
         $this->registerProxifiedServicePoolEntryDefinition(

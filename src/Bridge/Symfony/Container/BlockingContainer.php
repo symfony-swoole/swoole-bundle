@@ -19,13 +19,28 @@ abstract class BlockingContainer extends Container
 
     protected static string $buildContainerNs = '';
 
+    /**
+     * How many get() calls are between taking the mutex and letting it go, in any coroutine. The same as
+     * self::$mutex->isAcquired() for this mutex, which only this class takes, without the call.
+     */
+    private static int $holders = 0;
+
     #[Override]
     public function get(string $id, int $invalidBehavior = self::EXCEPTION_ON_INVALID_REFERENCE): ?object
     {
+        // Services are only built while the mutex is held, so when nobody holds it, one already in
+        // $services is complete and can be handed out without taking the mutex.
+        if (self::$holders === 0 && isset($this->services[$id])) {
+            return $this->services[$id];
+        }
+
+        self::$mutex->acquire();
+        ++self::$holders;
+
         try {
-            self::$mutex->acquire();
             $service = parent::get($id, $invalidBehavior);
         } finally {
+            --self::$holders;
             self::$mutex->release();
         }
 
