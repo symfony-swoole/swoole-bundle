@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use ProxyManager\Configuration;
 use ReflectionClass;
+use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\UnsetProperties;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generator;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\StaticServicePool;
@@ -24,7 +25,8 @@ final class HookedPropertyProxyTest extends TestCase
     public function testAClassWithAHookedPropertyIsProxiedAndReachesThePooledInstance(): void
     {
         $pooled = self::newHookedPropertyHolder(['pooled']);
-        $proxy = (new Generator(new Configuration()))->createProxy(new StaticServicePool($pooled), $pooled::class);
+        $proxy = (new Generator(new Configuration(), SystemSwooleFactory::newFactoryInstance()->newInstance()))
+            ->createProxy(new StaticServicePool($pooled), $pooled::class);
 
         self::assertSame(['pooled'], $proxy->items());
         self::assertSame($pooled, $proxy->getContextualObject());
