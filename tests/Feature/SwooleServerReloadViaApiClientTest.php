@@ -5,21 +5,23 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Tests\Feature;
 
 use Override;
+use Swoole\Coroutine;
 use SwooleBundle\SwooleBundle\Client\HttpClient;
 use SwooleBundle\SwooleBundle\Server\Api\ApiServerClientFactory;
 use SwooleBundle\SwooleBundle\Server\Config\Socket;
 use SwooleBundle\SwooleBundle\Server\Config\Sockets;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ReplacedContentController;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ServerTestCase;
-use SwooleBundle\SwooleBundle\Tests\Helper\TestToken;
 
 final class SwooleServerReloadViaApiClientTest extends ServerTestCase
 {
     use ReplacedContentController;
 
-    private const int RELOAD_TIMEOUT_SECONDS = 10;
-
-    private const int RELOAD_POLL_INTERVAL_MICROSECONDS = 250_000;
+    /**
+     * How long the reloaded workers may take to answer with the changed controller. Booting a worker's kernel
+     * under Xdebug's coverage took longer than the 3 seconds this test used to wait, on OpenSwoole on PHP 8.3.
+     */
+    private const int RELOAD_TIMEOUT_SECONDS = 30;
 
     #[Override]
     protected function setUp(): void
@@ -76,8 +78,10 @@ final class SwooleServerReloadViaApiClientTest extends ServerTestCase
             $this->assertNotSame($expectedResponse, $response2['body']);
 
             $apiClient->reload();
+            $response3 = $this->responseOnceReloaded($serverClient, $expectedResponse);
 
-            $this->assertWorkersReloaded($serverClient, $expectedResponse);
+            $this->assertSame(200, $response3['statusCode']);
+            $this->assertSame($expectedResponse, $response3['body']);
         });
     }
 
@@ -123,34 +127,31 @@ final class SwooleServerReloadViaApiClientTest extends ServerTestCase
             $this->assertNotSame($expectedResponse, $response2['body']);
 
             $apiClient->reload();
+            $response3 = $this->responseOnceReloaded($serverClient, $expectedResponse);
 
-            $this->assertWorkersReloaded($serverClient, $expectedResponse);
+            $this->assertSame(200, $response3['statusCode']);
+            $this->assertSame($expectedResponse, $response3['body']);
         });
     }
 
     /**
-     * Waits for a reloaded worker to answer with the new response.
+     * Asks for the replaced content until the reloaded workers answer with it, or until RELOAD_TIMEOUT_SECONDS
+     * have passed: the old workers answer until they are gone, and the new ones once they have booted.
      *
-     * A reload restarts the workers one after another, and Swoole gives an exiting worker up to three seconds
-     * before it kills it - many of these servers use all of them. Until then the old worker still answers, so
-     * a single request after a fixed pause races the restart. On CircleCI's OpenSwoole job with Xdebug coverage
-     * it lost five tries in a row.
+     * @return array<string, mixed>
      */
-    private function assertWorkersReloaded(HttpClient $client, string $expected): void
+    private function responseOnceReloaded(HttpClient $serverClient, string $expectedResponse): array
     {
-        $deadline = microtime(true) + self::RELOAD_TIMEOUT_SECONDS * TestToken::timeoutFactor();
+        $deadline = microtime(true) + self::RELOAD_TIMEOUT_SECONDS;
 
-        do {
-            $response = $client->send($this->replacedContentRoute())['response'];
+        while (true) {
+            $response = $serverClient->send($this->replacedContentRoute())['response'];
 
-            if ($response['statusCode'] === 200 && $response['body'] === $expected) {
-                break;
+            if ($response['body'] === $expectedResponse || microtime(true) >= $deadline) {
+                return $response;
             }
 
-            usleep(self::RELOAD_POLL_INTERVAL_MICROSECONDS);
-        } while (microtime(true) < $deadline);
-
-        self::assertSame(200, $response['statusCode']);
-        self::assertSame($expected, $response['body'], 'The workers were never reloaded.');
+            Coroutine::sleep(1);
+        }
     }
 }

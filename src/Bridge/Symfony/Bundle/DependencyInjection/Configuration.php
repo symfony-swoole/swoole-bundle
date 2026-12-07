@@ -550,6 +550,32 @@ final readonly class Configuration implements ConfigurationInterface
                                         })
                                     ->end()
                                 ->end()
+                                ->scalarNode('max_queued_requests')
+                                    ->info(
+                                        'How many requests of a worker may wait for a turn while max_concurrency of'
+                                        . ' them run; one over that is answered 503 at once. Null means as many as'
+                                        . ' max_concurrency. Each waiting request holds its memory.'
+                                    )
+                                    ->defaultNull()
+                                    ->validate()
+                                        ->always(static function (?int $max): ?int {
+                                            if ($max === null) {
+                                                return $max;
+                                            }
+
+                                            if ($max < 0 || $max > 100000) {
+                                                throw new InvalidConfigurationException(
+                                                    sprintf(
+                                                        'Max queued requests %d should be between 0 and 100000.',
+                                                        $max
+                                                    )
+                                                );
+                                            }
+
+                                            return $max;
+                                        })
+                                    ->end()
+                                ->end()
                                 ->scalarNode('max_service_instances')
                                     ->defaultNull()
                                     ->validate()
