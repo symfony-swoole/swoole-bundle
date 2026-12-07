@@ -47,6 +47,30 @@ final class ResetMethodsTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{mixed, list<string>}>
+     */
+    public static function provideAllServicesResetterEntries(): iterable
+    {
+        yield '8.1: several methods' => [['resetGlobals', '?reset'], ['resetGlobals', '?reset']];
+        yield '8.1: a bare name' => ['reset', ['reset']];
+        yield '8.2: several methods, one only on shutdown' => [
+            [['describe', false, null], ['close', true, 'only'], ['reset', true, 'flag']],
+            ['describe', '?reset'],
+        ];
+        yield '8.2: only on shutdown' => [[['shutdown', true, 'only']], []];
+        yield 'a plain name among triples' => [[['describe', false, null], 'reset'], ['describe', 'reset']];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('provideAllServicesResetterEntries')]
+    public function testEveryMethodRunBetweenRequestsIsReadFromEitherShape(mixed $methods, array $expected): void
+    {
+        self::assertSame($expected, ResetMethods::allBetweenRequests('some.service', $methods));
+    }
+
+    /**
      * @return iterable<string, array{mixed}>
      */
     public static function provideUnknownShapes(): iterable

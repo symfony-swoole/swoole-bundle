@@ -199,6 +199,46 @@ final class StatefulServicesPassTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{array<string, list<mixed>>}>
+     */
+    public static function provideResetMethodsOfAServiceResetOnEachRequest(): iterable
+    {
+        yield 'Symfony 8.1' => [['app.several' => ['describe', '?reset']]];
+        yield 'Symfony 8.2' => [
+            ['app.several' => [['describe', false, null], ['shutdown', false, 'only'], ['reset', true, 'flag']]],
+        ];
+    }
+
+    /**
+     * A pooled service reset on each request is reset by PooledServicesResetter, in the coroutine's own instance,
+     * which runs the methods by name. It gets the names whichever shape Symfony wrote them in - a triple run as
+     * a method name throws on every request - and none of the methods Symfony runs only on shutdown.
+     *
+     * @param array<string, list<mixed>> $resetMethods
+     */
+    #[DataProvider('provideResetMethodsOfAServiceResetOnEachRequest')]
+    public function testAServiceResetOnEachRequestIsResetWhereAssignedWithItsMethodsByName(array $resetMethods): void
+    {
+        $container = $this->process(
+            static function (ContainerBuilder $container) use ($resetMethods): void {
+                self::writeServicesResetter($container, $resetMethods);
+            },
+            static function (ContainerBuilder $container): void {
+                $container->getDefinition('app.several')
+                    ->addTag(ContainerConstants::TAG_STATEFUL_SERVICE, ['reset_on_each_request' => true]);
+            },
+        );
+
+        $pooled = $container->getDefinition('swoole_bundle.pooled_services_resetter')->getArgument(0);
+        self::assertIsArray($pooled);
+        self::assertCount(1, $pooled);
+        self::assertEquals(
+            [new Reference('app.several.swoole_coop.service_pool'), ['describe', '?reset']],
+            $pooled[0],
+        );
+    }
+
+    /**
      * @param array<string, list<mixed>> $resetMethods
      */
     private static function writeServicesResetter(ContainerBuilder $container, array $resetMethods): void

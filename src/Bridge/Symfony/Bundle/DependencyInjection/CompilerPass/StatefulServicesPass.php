@@ -673,8 +673,14 @@ final class StatefulServicesPass implements CompilerPassInterface
                 continue;
             }
 
-            /** @var list<string> $methods */
-            $methods = array_values((array) $resetMethods[$serviceId]);
+            // PooledServicesResetter runs the methods by name - Symfony 8.2 lists them as triples, and marks those
+            // it runs only when the kernel shuts down, which a pooled instance must not get after every request
+            $methods = ResetMethods::allBetweenRequests((string) $serviceId, $resetMethods[$serviceId]);
+
+            if ($methods === []) {
+                continue;
+            }
+
             $pooled[] = [new Reference($poolId), $methods];
         }
 

@@ -33,6 +33,19 @@ final class ResetMethods
      */
     public static function betweenRequests(string $serviceId, mixed $methods): ?string
     {
+        return self::allBetweenRequests($serviceId, $methods)[0] ?? null;
+    }
+
+    /**
+     * Every method that resets a service between requests, in the order one `services_resetter` entry lists
+     * them, each prefixed with "?" when the service may not have it. The methods that run only on shutdown
+     * are left out.
+     *
+     * @param mixed $methods The value `services_resetter`'s second argument holds for the service
+     * @return list<string>
+     */
+    public static function allBetweenRequests(string $serviceId, mixed $methods): array
+    {
         if (is_string($methods)) {
             $methods = [$methods];
         }
@@ -41,10 +54,14 @@ final class ResetMethods
             throw self::unexpectedShape($serviceId, $methods);
         }
 
+        $betweenRequests = [];
+
         foreach ($methods as $method) {
             // Symfony 8.1 and earlier: the name alone, "?"-prefixed when optional
             if (is_string($method)) {
-                return $method;
+                $betweenRequests[] = $method;
+
+                continue;
             }
 
             // Symfony 8.2 and later: [name, optional, on_shutdown]
@@ -56,10 +73,10 @@ final class ResetMethods
                 continue;
             }
 
-            return ($method[1] === true ? '?' : '') . $method[0];
+            $betweenRequests[] = ($method[1] === true ? '?' : '') . $method[0];
         }
 
-        return null;
+        return $betweenRequests;
     }
 
     /**
