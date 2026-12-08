@@ -13,14 +13,21 @@ use SwooleBundle\SwooleBundle\Tests\Helper\TestToken;
  * so two tests rewriting one file would read each other's markers. Every worker therefore renders its
  * own controller class, on a route of its own, out of the shared template: the generated files sit side
  * by side in the same directory and no worker ever touches another's.
+ *
+ * That directory is one of their own, and the container excludes it whole. Symfony expands an exclude
+ * pattern into the files that exist when the container is compiled, and the GlobResource it records
+ * hashes the paths it then finds - so a copy another worker renders later, matching the pattern but not
+ * on that list, made every running server's container stale. HMR pauses on a stale container, and a
+ * test waiting for a reload waited out its ticks for nothing. An excluded directory covers whatever
+ * appears in it afterwards.
  */
 trait ReplacedContentController
 {
     private const string CONTROLLER_TEMPLATE_ORIGINAL_TEXT = 'Wrong response!';
     private const string CONTROLLER_TEMPLATE_REPLACE_TEXT = '%REPLACE%';
     private const string CONTROLLER_TEMPLATE_SRC = __DIR__
-        . '/../Controller/ReplacedContentTestController.php.tmpl';
-    private const string CONTROLLER_DIR = __DIR__ . '/../Controller';
+        . '/../Controller/ReplacedContent/ReplacedContentTestController.php.tmpl';
+    private const string CONTROLLER_DIR = __DIR__ . '/../Controller/ReplacedContent';
 
     /**
      * The route the worker's own generated controller answers on.

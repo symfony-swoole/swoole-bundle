@@ -22,7 +22,7 @@ clean/fixtures/logs:
 .PHONY: clean/fixtures/workers
 clean/fixtures/workers:
 	@rm -rf tests/Fixtures/Symfony/app/var-*
-	@rm -f tests/Fixtures/Symfony/TestBundle/Controller/ReplacedContentTestController[0-9]*.php
+	@rm -f tests/Fixtures/Symfony/TestBundle/Controller/ReplacedContent/ReplacedContentTestController[0-9]*.php
 
 .PHONY: clean
 clean: clean/coverage clean/fixtures/cache clean/fixtures/logs clean/fixtures/workers clean/tests/resources

@@ -15,7 +15,7 @@ tests/Fixtures/Symfony/app/var/*
 # one var directory per parallel test worker
 tests/Fixtures/Symfony/app/var-*
 # the per-worker copies of the controller the reload and HMR tests rewrite
-tests/Fixtures/Symfony/TestBundle/Controller/ReplacedContentTestController[0-9]*.php
+tests/Fixtures/Symfony/TestBundle/Controller/ReplacedContent/ReplacedContentTestController[0-9]*.php
 docker-compose.override.yml
 Dockerfile.override
 ext
