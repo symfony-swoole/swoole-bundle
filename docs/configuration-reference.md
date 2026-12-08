@@ -571,6 +571,13 @@ When the checker returns false, the coroutine engine will forget the unstable se
 from the DI container. Otherwise, the engine will mark the service instance as unused and will assign it to a coroutine 
 in the next web request.
 
+The bundle ships checkers for Doctrine's entity managers and DBAL connections, and for the event dispatchers it pools -
+the application's and every firewall's, with or without the debug dispatcher around them. An event dispatcher sorts an
+event's listeners the first time it dispatches it, and builds each lazy listener on the way; when building one throws,
+it keeps the listeners sorted so far as the whole list and never sorts that event again. On Symfony 8.2 that list is
+empty, so a pooled debug dispatcher that failed this way once would have left out every `kernel.request` listener,
+the router included, for every later request it served. The checker drops such a dispatcher when its request ends.
+
 ### Idle limits and disposers
 
 A service pool keeps the instances coroutines give back, for the next coroutines to use. Without a limit it keeps
