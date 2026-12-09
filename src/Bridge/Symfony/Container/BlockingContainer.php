@@ -55,6 +55,21 @@ abstract class BlockingContainer extends Container
         return $service;
     }
 
+    /**
+     * The mutex services are built under, for what builds one outside the generated factories: a lazy service
+     * constructed on first use. The same mutex and not one of its own, because building a service takes this
+     * one as well, and two mutexes taken in either order can deadlock.
+     */
+    public static function acquireMutex(): void
+    {
+        self::$mutex->acquire();
+    }
+
+    public static function releaseMutex(): void
+    {
+        self::$mutex->release();
+    }
+
     public static function setBuildContainerNs(string $buildContainerNs): void
     {
         self::$buildContainerNs = $buildContainerNs;

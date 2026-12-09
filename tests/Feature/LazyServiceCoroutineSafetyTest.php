@@ -82,6 +82,14 @@ final class LazyServiceCoroutineSafetyTest extends ServerTestCase
                 $warmUp['statusCode'],
                 sprintf("warm-up #%d failed:\n%s", $i, mb_substr($warmUp['body'], 0, 2000)),
             );
+            // On PHP 8.4 the service is a native ghost, which the bundle makes safe to build on first use: it
+            // has to be untouched still. Before 8.4 it is built as soon as the container makes it.
+            self::assertSame(
+                PHP_VERSION_ID >= 80400
+                    ? LazyServiceController::WARMED_UP_LAZY
+                    : LazyServiceController::WARMED_UP_BUILT,
+                $warmUp['body'],
+            );
         }
 
         self::assertCount(self::CONCURRENT_REQUESTS, $responses);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Controller;
 
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\LazyObjects;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyService\LazyCycleEnd;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyService\SlowlyConstructedLazyService;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,6 +22,10 @@ final readonly class LazyServiceController
     public const string CYCLE_PATH = '/lazy-service/cycle';
 
     public const string ONE_INSTANCE_EACH = 'each end of the cycle is one instance';
+
+    public const string WARMED_UP_LAZY = 'warmed up, the lazy service is not built yet';
+
+    public const string WARMED_UP_BUILT = 'warmed up, the lazy service is built';
 
     private const int WARM_UP_MICROSECONDS = 200_000;
 
@@ -40,7 +45,9 @@ final readonly class LazyServiceController
     {
         usleep(self::WARM_UP_MICROSECONDS);
 
-        return new Response('warmed up');
+        return new Response(
+            LazyObjects::isUninitialized($this->lazyService) ? self::WARMED_UP_LAZY : self::WARMED_UP_BUILT,
+        );
     }
 
     #[Route(path: self::GREET_PATH, methods: ['GET'])]

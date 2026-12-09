@@ -58,4 +58,14 @@ parameters:
             message: '#Call to an undefined method ReflectionClass<object>::(isUninitializedLazyObject|initializeLazyObject)\(\)\.#'
             path: src/Bridge/Symfony/Container/LazyObjects.php
             reportUnmatched: false
+        # Fields of PHP's own structs, read and written through FFI: CData declares none of them.
+        -
+            identifier: property.notFound
+            path: src/Bridge/Symfony/Container/LazyGhostMemory.php
+        # PHP 8.4's lazy objects, used only by code generated for PHP 8.4: an analysis on PHP 8.3 knows
+        # neither the methods nor the constant, and one on 8.4 knows them - hence reportUnmatched.
+        -
+            message: '#(Call to an undefined method ReflectionClass<object>::(newLazyGhost|resetAsLazyProxy|initializeLazyObject)\(\)|Access to undefined constant ReflectionClass(<object>)?::SKIP_DESTRUCTOR)\.#'
+            path: src/Bridge/Symfony/Container/CoroutineSafeLazyGhost.php
+            reportUnmatched: false
     tmpDir: /tmp/phpstan_src

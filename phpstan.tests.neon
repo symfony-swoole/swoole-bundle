@@ -25,4 +25,8 @@ parameters:
             message: '#Call to an undefined method ReflectionClass<.+>::newLazy(Ghost|Proxy)\(\)\.#'
             path: tests/Unit/Bridge/Symfony/Container/LazyObjectsTest.php
             reportUnmatched: false
+        -
+            message: '#Call to an undefined method ReflectionClass<.+>::(isUninitializedLazyObject|getLazyInitializer)\(\)\.#'
+            path: tests/Unit/Bridge/Symfony/Container/CoroutineSafeLazyGhostTest.php
+            reportUnmatched: false
     tmpDir: /tmp/phpstan_tests
