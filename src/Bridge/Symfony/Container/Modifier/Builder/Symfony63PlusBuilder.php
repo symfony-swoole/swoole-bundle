@@ -86,7 +86,9 @@ final class Symfony63PlusBuilder implements Builder
 
         $codeExtractor = new ContainerSourceCodeExtractor($containerSource);
         $overriddenSource = LazyClosureCodeRewriter::rewrite(
-            str_replace('class ' . $containerClass, 'class ' . $overriddenClass, $containerSource),
+            $this->callGettersThroughWrappers(
+                str_replace('class ' . $containerClass, 'class ' . $overriddenClass, $containerSource),
+            ),
         );
 
         // dump opcache.blacklist_filename
@@ -199,10 +201,13 @@ final class Symfony63PlusBuilder implements Builder
         return self::generateOverridenGeneratedLoad();
     }
 
+    /**
+     * The `mixed` return type is Symfony 8's, and is allowed over Symfony 7's untyped load() as well.
+     */
     private static function generateOverrideOriginalContainerLoad(): string
     {
         return <<<'EOF'
-                protected function load(string $file)
+                protected function load(string $file): mixed
                 {
                     self::$mutex->acquire();
 
@@ -301,9 +306,31 @@ final class Symfony63PlusBuilder implements Builder
             $internals = [];
         }
 
-        return $method->getNumberOfParameters() > 0
+        // Every getter takes the container; the factory of a lazy service takes $lazyLoad as well.
+        return $method->getNumberOfParameters() > 1
             ? $this->generateLazyGetter($methodName, $internals)
             : $this->generateCasualGetter($methodName, $internals);
+    }
+
+    /**
+     * Makes the getters of the `_Overridden` copy call one another through the wrappers this builder puts
+     * over them, as the factory files do with `static::do(`.
+     *
+     * Symfony's getters call each other as `self::getFooService($container)`, and `self::` in the copy is the
+     * copy: a service built as a dependency of another one went straight to Symfony's getter, past the
+     * wrapper and whatever it adds - the check for an instance already built, and the initialization of a
+     * lazy service. `static::` is the wrapper, as long as the call came through it, which every call from
+     * the container does.
+     */
+    private function callGettersThroughWrappers(string $source): string
+    {
+        $rewritten = preg_replace('/\bself::(get\w+Service)\(/', 'static::$1(', $source);
+
+        if ($rewritten === null) {
+            throw new RuntimeException(sprintf('Could not rewrite the container getters: %s', preg_last_error_msg()));
+        }
+
+        return $rewritten;
     }
 
     /**
@@ -312,28 +339,32 @@ final class Symfony63PlusBuilder implements Builder
     private function generateLazyGetter(string $methodName, array $internals): string
     {
         $sharedCheck = PHP_EOL;
+        $registry = null;
 
         if (!empty($internals)) {
             Assertion::keyExists($internals, 'key');
             Assertion::keyExists($internals, 'type');
 
             $arrayKey = "['{$internals['key']}']" . (isset($internals['key2']) ? "['{$internals['key2']}']" : '');
+            $registry = "\$container->{$internals['type']}{$arrayKey}";
             // See the note in buildProxifiedServiceFactory(): only the literal `true` asks for the lazy
             // instance. A native lazy ghost's initializer passes the proxy object here and needs the
             // factory to run __construct() on it, and an object is truthy.
             $sharedCheck = <<<EOF
-                                        if (isset(\$this->{$internals['type']}{$arrayKey})) {
+                                        if (isset({$registry})) {
                                             if (\$lazyLoad === true) {
-                                                return \$this->{$internals['type']}{$arrayKey};
+                                                return {$registry};
                                             } elseif (\$lazyLoad === false
-                                                && isset(\$this->lazyInitializedShared['$methodName'])
+                                                && isset(\$container->lazyInitializedShared['$methodName'])
                                             ) {
-                                                return \$this->lazyInitializedShared['$methodName'];
+                                                return \$container->lazyInitializedShared['$methodName'];
                                             }
                                         }
 
                 EOF;
         }
+
+        [$beforeFactory, $afterFactory] = $this->generateLazyServiceInitialization($methodName, $registry);
 
         return <<<EOF
                     protected static function $methodName(\$container, \$lazyLoad = true) {
@@ -347,10 +378,10 @@ final class Symfony63PlusBuilder implements Builder
                         try {
                             self::\$mutex->acquire();
             {$sharedCheck}
-
+            {$beforeFactory}
                             \$return = parent::{$methodName}(\$container, \$lazyLoad);
-
-                            if (\$lazyLoad !== true) \$this->lazyInitializedShared['$methodName'] = \$return;
+            {$afterFactory}
+                            if (\$lazyLoad !== true) \$container->lazyInitializedShared['$methodName'] = \$return;
                         } finally {
                             self::\$mutex->release();
                         }
@@ -374,8 +405,8 @@ final class Symfony63PlusBuilder implements Builder
             $arrayKey = "['{$internals['key']}']" . (isset($internals['key2']) ? "['{$internals['key2']}']" : '');
             $sharedCheck = <<<EOF
 
-                                        if (isset(\$this->{$internals['type']}{$arrayKey})) {
-                                            return \$this->{$internals['type']}{$arrayKey};
+                                        if (isset(\$container->{$internals['type']}{$arrayKey})) {
+                                            return \$container->{$internals['type']}{$arrayKey};
                                         }
 
                 EOF;
@@ -440,7 +471,7 @@ final class Symfony63PlusBuilder implements Builder
         /** @var ReflectionMethod $reflMethod */
         $reflMethod = $reflClass->getMethod('do');
         $codeExtractor = new ContainerSourceCodeExtractor($overriddenContent);
-        $internals = $codeExtractor->getContainerInternalsForMethod($reflMethod, true);
+        $internals = $codeExtractor->getContainerInternalsForMethod($reflMethod);
         $sharedCheck = '';
         $registry = null;
 
