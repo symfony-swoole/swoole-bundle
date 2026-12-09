@@ -52,4 +52,10 @@ parameters:
         -
             message: "#Call to function method_exists\\(\\) with 'BlackfireProbe' and 'setAttribute' will always evaluate to false.#"
             path: src/Bridge/Upscale/Blackfire/Monitoring/RequestMonitoring.php
+        # PHP 8.4's lazy objects, behind a PHP_VERSION_ID check: ReflectionClass has no such methods for an
+        # analysis on PHP 8.3, and has them on 8.4 - hence reportUnmatched.
+        -
+            message: '#Call to an undefined method ReflectionClass<object>::(isUninitializedLazyObject|initializeLazyObject)\(\)\.#'
+            path: src/Bridge/Symfony/Container/LazyObjects.php
+            reportUnmatched: false
     tmpDir: /tmp/phpstan_src
