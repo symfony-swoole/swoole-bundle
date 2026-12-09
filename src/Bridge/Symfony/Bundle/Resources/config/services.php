@@ -29,6 +29,9 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\UnmanagedFactoryIns
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Event\WorkerExitedEvent;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Event\WorkerStartedEvent;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\EventDispatcherStabilityChecker;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\HttpKernelTraceableEventDispatcherStabilityChecker;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\TraceableEventDispatcherStabilityChecker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\DefaultRequestFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\DefaultResponseProcessorInjector;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\EndResponseProcessor;
@@ -513,6 +516,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('swoole_bundle.stability_checker');
 
     $services->set(ConnectionStabilityChecker::class)
+        ->tag('swoole_bundle.stability_checker');
+
+    $services->set(EventDispatcherStabilityChecker::class)
+        ->tag('swoole_bundle.stability_checker');
+
+    $services->set(TraceableEventDispatcherStabilityChecker::class)
+        ->tag('swoole_bundle.stability_checker');
+
+    $services->set(HttpKernelTraceableEventDispatcherStabilityChecker::class)
         ->tag('swoole_bundle.stability_checker');
 
     $services->set(ConnectionDisposer::class)

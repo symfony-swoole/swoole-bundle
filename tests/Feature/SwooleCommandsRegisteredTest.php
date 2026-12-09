@@ -23,74 +23,22 @@ final class SwooleCommandsRegisteredTest extends ServerTestCase
 
     public function testSwooleCommandsRegisteredWithCacheClear(): void
     {
-        $kernel = self::createKernel();
-        $application = new Application($kernel);
-
-        $cacheClear = $application->find('cache:clear');
-        $commandTester = new CommandTester($cacheClear);
-        $commandTester->execute([]);
-        self::assertSame(0, $commandTester->getStatusCode());
-
-        $listCommand = $application->find('list');
-        $commandTester = new CommandTester($listCommand);
-        $commandTester->execute(['swoole']);
-
-        self::assertSame(0, $commandTester->getStatusCode());
-        $this->assertSwooleCommandsRegistered($commandTester->getDisplay());
+        $this->assertSwooleCommandsRegisteredAfterCacheClear([]);
     }
 
     public function testSwooleCommandsRegisteredWithCacheClearAppEnvProdAppDebugOff(): void
     {
-        $kernel = self::createKernel(['environment' => 'prod', 'debug' => false]);
-        $application = new Application($kernel);
-
-        $cacheClear = $application->find('cache:clear');
-        $commandTester = new CommandTester($cacheClear);
-        $commandTester->execute([]);
-        self::assertSame(0, $commandTester->getStatusCode());
-
-        $listCommand = $application->find('list');
-        $commandTester = new CommandTester($listCommand);
-        $commandTester->execute(['swoole']);
-
-        self::assertSame(0, $commandTester->getStatusCode());
-        $this->assertSwooleCommandsRegistered($commandTester->getDisplay());
+        $this->assertSwooleCommandsRegisteredAfterCacheClear(['environment' => 'prod', 'debug' => false]);
     }
 
     public function testSwooleCommandsRegisteredWithCacheClearAppEnvExceptionHandlerCustom(): void
     {
-        $kernel = self::createKernel(['environment' => 'exception_handler_custom']);
-        $application = new Application($kernel);
-
-        $cacheClear = $application->find('cache:clear');
-        $commandTester = new CommandTester($cacheClear);
-        $commandTester->execute([]);
-        self::assertSame(0, $commandTester->getStatusCode());
-
-        $listCommand = $application->find('list');
-        $commandTester = new CommandTester($listCommand);
-        $commandTester->execute(['swoole']);
-
-        self::assertSame(0, $commandTester->getStatusCode());
-        $this->assertSwooleCommandsRegistered($commandTester->getDisplay());
+        $this->assertSwooleCommandsRegisteredAfterCacheClear(['environment' => 'exception_handler_custom']);
     }
 
     public function testSwooleCommandsRegisteredWithCacheClearAppEnvSession(): void
     {
-        $kernel = self::createKernel(['environment' => 'session_factory']);
-        $application = new Application($kernel);
-
-        $cacheClear = $application->find('cache:clear');
-        $commandTester = new CommandTester($cacheClear);
-        $commandTester->execute([]);
-        self::assertSame(0, $commandTester->getStatusCode());
-
-        $listCommand = $application->find('list');
-        $commandTester = new CommandTester($listCommand);
-        $commandTester->execute(['swoole']);
-
-        self::assertSame(0, $commandTester->getStatusCode());
-        $this->assertSwooleCommandsRegistered($commandTester->getDisplay());
+        $this->assertSwooleCommandsRegisteredAfterCacheClear(['environment' => 'session_factory']);
     }
 
     public function assertSwooleCommandsRegistered(string $output): void
@@ -102,5 +50,25 @@ final class SwooleCommandsRegisteredTest extends ServerTestCase
         self::assertStringContainsString('swoole:server:stop', $output);
         self::assertStringContainsString('swoole:server:status', $output);
         self::assertStringContainsString('swoole:debug:service-pools', $output);
+    }
+
+    /**
+     * Symfony 8.2 resets the container when cache:clear reboots the kernel, so the application that ran
+     * cache:clear cannot build services any more. A new kernel boots from the rebuilt cache, like the next
+     * bin/console call does.
+     *
+     * @param array{environment?: string, debug?: bool} $options
+     */
+    private function assertSwooleCommandsRegisteredAfterCacheClear(array $options): void
+    {
+        $commandTester = new CommandTester((new Application(self::createKernel($options)))->find('cache:clear'));
+        $commandTester->execute([]);
+        self::assertSame(0, $commandTester->getStatusCode());
+
+        $commandTester = new CommandTester((new Application(self::createKernel($options)))->find('list'));
+        $commandTester->execute(['swoole']);
+
+        self::assertSame(0, $commandTester->getStatusCode());
+        $this->assertSwooleCommandsRegistered($commandTester->getDisplay());
     }
 }

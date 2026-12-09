@@ -12,6 +12,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
     ClassModificationProcessor,
     CompileProcessor,
     Proxifier,
+    ResetMethods,
     Tags,
     UnmanagedFactoryProxifier,
 };
@@ -266,6 +267,7 @@ final class StatefulServicesPass implements CompilerPassInterface
         $resetters = $this->getServiceResetters($container);
         $this->proxifyKnownStatefulServices($container, $proxifier, $resetters);
         $this->proxifyUnmanagedFactories($container, $modificationProcessor, $resetters);
+        $this->makeLazyHandlesOfPooledServicesEager($container);
         $this->reduceServiceResetters($container);
         $this->configureServicePoolContainer($container, $proxifier);
         $this->resetPooledServicesWhereAssigned($container, $proxifier);
@@ -340,8 +342,11 @@ final class StatefulServicesPass implements CompilerPassInterface
         Proxifier $proxifier,
         array $resetters,
     ): void {
-        /** @var array<string, array<string, mixed>|null> $resettableStatefulServices */
-        $resettableStatefulServices = $container->findTaggedServiceIds('kernel.reset');
+        /** @var array<string, array<array<string, mixed>>> $resettableStatefulServices */
+        $resettableStatefulServices = array_filter(
+            $container->findTaggedServiceIds('kernel.reset'),
+            ResetMethods::tagsResetBetweenRequests(...),
+        );
         /** @var array<string, array<string, mixed>|null> $taggedStatefulServices */
         $taggedStatefulServices = $container->findTaggedServiceIds(ContainerConstants::TAG_STATEFUL_SERVICE);
         /** @var array<string> $configuredStatefulServices */
@@ -429,6 +434,46 @@ final class StatefulServicesPass implements CompilerPassInterface
         }
 
         return 'reset';
+    }
+
+    /**
+     * Symfony 8.2 hands the profiler listener a lazy handle on the profiler instead of the profiler itself:
+     *
+     * ```php
+     * ->set('.lazy_profiler', Profiler::class)
+     *     ->factory('current')
+     *     ->args([[service('profiler')]])
+     *     ->lazy()
+     * ```
+     *
+     * The profiler is pooled, and what `service('profiler')` gives is the pool's proxy - a subclass of Profiler
+     * holding the pool in a property of its own. A native lazy proxy takes over the object its factory returns,
+     * and PHP refuses one that is not of the proxied class itself, or a subclass adding no property:
+     * "The real instance class ... is not compatible with the proxy class". The first request that reaches
+     * the profiler fails with it.
+     *
+     * Such a handle has nothing left to be lazy about - the pool's proxy defers everything to the instance of
+     * the coroutine that calls it, and is cheap to build - so it is made eager.
+     */
+    private function makeLazyHandlesOfPooledServicesEager(ContainerBuilder $container): void
+    {
+        foreach ($container->getDefinitions() as $definition) {
+            if (!$definition->isLazy() || $definition->getFactory() !== 'current') {
+                continue;
+            }
+
+            $handled = $definition->getArguments()[0][0] ?? null;
+
+            if (!$handled instanceof Reference) {
+                continue;
+            }
+
+            if (!$container->hasDefinition(sprintf('%s.swoole_coop.wrapped', $handled))) {
+                continue;
+            }
+
+            $definition->setLazy(false);
+        }
     }
 
     /**
@@ -538,21 +583,35 @@ final class StatefulServicesPass implements CompilerPassInterface
     }
 
     /**
+     * The method each service listed by `services_resetter` is reset with between requests, "?"-prefixed
+     * when the service may not have it. A service whose methods all run only on shutdown is left out.
+     *
      * @return array<string, string>
      */
     private function getServiceResetters(ContainerBuilder $container): array
     {
         $resetterDef = $container->findDefinition('services_resetter');
-        /** @var array<string, list<string>> $resetters */
-        $resetters = $resetterDef->getArgument(1);
+        $resetMethods = $resetterDef->getArgument(1);
+        Assertion::isArray($resetMethods);
+        $resetters = [];
 
-        return array_map(static fn(array $r): string => $r[0], $resetters);
+        foreach ($resetMethods as $serviceId => $methods) {
+            $resetter = ResetMethods::betweenRequests((string) $serviceId, $methods);
+
+            if ($resetter === null) {
+                continue;
+            }
+
+            $resetters[(string) $serviceId] = $resetter;
+        }
+
+        return $resetters;
     }
 
     private function reduceServiceResetters(ContainerBuilder $container): void
     {
         $resetterDef = $container->findDefinition('services_resetter');
-        /** @var ServiceLocatorArgument $resetters */
+        /** @var IteratorArgument $resetters */
         $resetters = $resetterDef->getArgument(0);
         $resetMethods = $resetterDef->getArgument(1);
         Assertion::isArray($resetMethods);
@@ -614,8 +673,14 @@ final class StatefulServicesPass implements CompilerPassInterface
                 continue;
             }
 
-            /** @var list<string> $methods */
-            $methods = array_values((array) $resetMethods[$serviceId]);
+            // PooledServicesResetter runs the methods by name - Symfony 8.2 lists them as triples, and marks those
+            // it runs only when the kernel shuts down, which a pooled instance must not get after every request
+            $methods = ResetMethods::allBetweenRequests((string) $serviceId, $resetMethods[$serviceId]);
+
+            if ($methods === []) {
+                continue;
+            }
+
             $pooled[] = [new Reference($poolId), $methods];
         }
 

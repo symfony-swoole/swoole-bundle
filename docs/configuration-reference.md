@@ -365,7 +365,7 @@ final class Kernel extends BaseKernel
 }
 ```
 
-Naming a method `MicroKernelTrait` does not declare is harmless, so the same code compiles on Symfony 7.4 and 8.1.
+Naming a method `MicroKernelTrait` does not declare is harmless, so the same code compiles on Symfony 7.4, 8.1 and 8.2.
 
 ### Proxification
 
@@ -492,6 +492,12 @@ are expensive resources, they will be used on demand, not always.
 By default, this bundle automatically extracts all the resetter methods from Symfony service resetter and assigns
 them to the service pools for each resettable service. That means, there is no need to do anything special in the app.
 
+Since Symfony 8.2 a `kernel.reset` tag can say when its method runs with the `on_shutdown` attribute. A method tagged
+`on_shutdown: only` - the event dispatcher's `shutdown()`, `close()` of mailer and messenger transports, of lock stores
+and of session handlers - runs only when the kernel shuts down, so it is no resetter: the bundle never runs it on a
+pooled instance between requests, and a service whose `kernel.reset` tags carry nothing else is not pooled because of
+them. `on_shutdown: flag` and no `on_shutdown` at all both mean a method run between requests, as before.
+
 Sometimes there are special cases that emerge for using Symfony with coroutines turned on, like pinging DBAL connections
 before the first query on each request (because the connections may be already closed, btw this bundle already has
 a solution for this, using connection pingers 
@@ -564,6 +570,13 @@ final class EntityManagerStabilityChecker implements StabilityChecker
 When the checker returns false, the coroutine engine will forget the unstable service and will fetch a fresh instance
 from the DI container. Otherwise, the engine will mark the service instance as unused and will assign it to a coroutine 
 in the next web request.
+
+The bundle ships checkers for Doctrine's entity managers and DBAL connections, and for the event dispatchers it pools -
+the application's and every firewall's, with or without the debug dispatcher around them. An event dispatcher sorts an
+event's listeners the first time it dispatches it, and builds each lazy listener on the way; when building one throws,
+it keeps the listeners sorted so far as the whole list and never sorts that event again. On Symfony 8.2 that list is
+empty, so a pooled debug dispatcher that failed this way once would have left out every `kernel.request` listener,
+the router included, for every later request it served. The checker drops such a dispatcher when its request ends.
 
 ### Idle limits and disposers
 

@@ -157,6 +157,38 @@ final class HttpClientProcessorTest extends TestCase
     }
 
     /**
+     * Symfony 8.2 puts the recorder between the transport and the clients above it, and DecoratorServicePass
+     * moves the transport's tags to the outer link while the transport itself becomes `<decorator>.inner`.
+     * What is built by HttpClient::create() is the one to pool, whatever it is called by then.
+     */
+    public function testATransportRenamedAndStrippedByDecorationIsStillGivenItsClassAndPooled(): void
+    {
+        $container = $this->newContainer();
+        $container->register('http_client.recorder.inner', HttpClientInterface::class)
+            ->setFactory([HttpClient::class, 'create']);
+
+        $this->process($container);
+
+        $transport = $container->getDefinition('http_client.recorder.inner');
+        self::assertSame(HttpClient::create()::class, $transport->getClass());
+        self::assertTrue($transport->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE));
+    }
+
+    public function testATransportThatKeepsItsResetTagIsNotTaggedASecondTime(): void
+    {
+        $container = $this->newContainer();
+        $container->register('http_client.transport', HttpClientInterface::class)
+            ->setFactory([HttpClient::class, 'create'])
+            ->addTag('kernel.reset', ['method' => 'reset']);
+
+        $this->process($container);
+
+        self::assertFalse($container->getDefinition('http_client.transport')->hasTag(
+            ContainerConstants::TAG_STATEFUL_SERVICE,
+        ));
+    }
+
+    /**
      * A transport the application set up itself - its own factory, or its own class - is its own business.
      */
     public function testATransportTheApplicationDefinedIsLeftAlone(): void

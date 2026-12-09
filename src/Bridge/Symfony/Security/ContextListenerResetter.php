@@ -24,20 +24,37 @@ use Symfony\Component\Security\Http\Firewall\ContextListener;
  * quietly logged out on every request that instance happens to serve.
  *
  * There is no method to ask for this, so the property is written directly.
+ *
+ * Symfony 8.2 took the flag out: SecurityBundle now registers onKernelResponse() as an ordinary
+ * `kernel.event_listener`, and the listener no longer adds or removes itself on the dispatcher. With
+ * nothing left to put back, resetting such a listener does nothing.
  */
 final class ContextListenerResetter implements Resetter
 {
-    private ?ReflectionProperty $registeredProperty = null;
+    /**
+     * The flag, false once it is known not to exist, null until it was first looked for.
+     */
+    private ReflectionProperty|false|null $registeredProperty = null;
+
+    /**
+     * @param class-string $listenerClass The class the flag is looked up on - the listener's own, unless a test
+     *                                    wants to see what the resetter does where there is none
+     */
+    public function __construct(private readonly string $listenerClass = ContextListener::class) {}
 
     public function reset(object $service): void
     {
         Assertion::isInstanceOf($service, ContextListener::class);
 
-        $this->registeredProperty()->setValue($service, false);
+        $this->registeredProperty()?->setValue($service, false);
     }
 
-    private function registeredProperty(): ReflectionProperty
+    private function registeredProperty(): ?ReflectionProperty
     {
-        return $this->registeredProperty ??= new ReflectionProperty(ContextListener::class, 'registered');
+        $this->registeredProperty ??= property_exists($this->listenerClass, 'registered')
+            ? new ReflectionProperty($this->listenerClass, 'registered')
+            : false;
+
+        return $this->registeredProperty !== false ? $this->registeredProperty : null;
     }
 }

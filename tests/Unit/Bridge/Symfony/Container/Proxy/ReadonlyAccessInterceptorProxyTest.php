@@ -12,7 +12,10 @@ use ProxyManager\Configuration;
 use ProxyManager\Proxy\AccessInterceptorValueHolderInterface;
 use ProxyManager\Signature\SignatureGenerator;
 use ReflectionClass;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\AccessInterceptor\Constructor;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\AccessInterceptor\StaticProxyConstructor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\ReadonlyAccessInterceptorGenerator;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\UnsetProperties;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\ReadonlyAwareAccessInterceptorValueHolderFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Signature\ReadonlyAwareClassSignatureGenerator;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Signature\ReadonlyAwareSignatureChecker;
@@ -25,6 +28,9 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Signature\ReadonlyA
  * built, and a clone gets interceptors and a wrapped object of its own.
  */
 #[CoversClass(ReadonlyAccessInterceptorGenerator::class)]
+#[CoversClass(Constructor::class)]
+#[CoversClass(StaticProxyConstructor::class)]
+#[CoversClass(UnsetProperties::class)]
 #[CoversClass(ReadonlyAwareAccessInterceptorValueHolderFactory::class)]
 final class ReadonlyAccessInterceptorProxyTest extends TestCase
 {

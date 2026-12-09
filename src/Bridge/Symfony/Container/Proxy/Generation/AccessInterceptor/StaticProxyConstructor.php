@@ -8,10 +8,9 @@ use Laminas\Code\Generator\Exception\InvalidArgumentException;
 use Laminas\Code\Generator\ParameterGenerator;
 use Laminas\Code\Generator\PropertyGenerator;
 use ProxyManager\Generator\MethodGenerator;
-use ProxyManager\ProxyGenerator\Util\Properties;
-use ProxyManager\ProxyGenerator\Util\UnsetPropertiesGenerator;
 use ReflectionClass;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\AccessInterceptorState;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\UnsetProperties;
 
 /**
  * `staticProxyConstructor()` of a readonly access interceptor proxy - ProxyManager's, with the three
@@ -53,7 +52,7 @@ final class StaticProxyConstructor extends MethodGenerator
             'static $reflection;' . "\n\n"
             . '$reflection = $reflection ?? new \ReflectionClass(__CLASS__);' . "\n"
             . '$instance   = $reflection->newInstanceWithoutConstructor();' . "\n\n"
-            . UnsetPropertiesGenerator::generateSnippet(Properties::fromReflectionClass($originalClass), 'instance')
+            . UnsetProperties::generateSnippet($originalClass, 'instance')
             . '$instance->' . $state->getName() . ' = new \\' . AccessInterceptorState::class
             . '($wrappedObject, $prefixInterceptors, $suffixInterceptors);' . "\n\n"
             . 'return $instance;'

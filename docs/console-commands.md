@@ -242,7 +242,8 @@ Unmanaged factory instantiation (0)
 The two sections are two different ways of getting an instance, not two kinds of service:
 
 - **Container instantiation** - the pool asks the container for the service. This covers everything
-  that reaches the pass by being tagged `kernel.reset` or `swoole_bundle.stateful_service`, by being
+  that reaches the pass by being tagged `kernel.reset` (unless every such tag has `on_shutdown: only`,
+  a method Symfony 8.2 runs only on shutdown) or `swoole_bundle.stateful_service`, by being
   a data collector, by being listed in `swoole.platform.coroutines.stateful_services`, or by being
   one of the services the bundle always pools.
 - **Unmanaged factory instantiation** - the service is a factory whose *products* are what need

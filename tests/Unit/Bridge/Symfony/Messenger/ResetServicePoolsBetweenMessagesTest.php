@@ -58,7 +58,10 @@ final class ResetServicePoolsBetweenMessagesTest extends TestCase
     public function testTheFailedMessageIsResetForBeforeItIsSentForRetry(): void
     {
         $events = ResetServicePoolsBetweenMessages::getSubscribedEvents();
-        [, $retry] = SendFailedMessageForRetryListener::getSubscribedEvents()[WorkerMessageFailedEvent::class];
+        // ['onMessageFailed', 100] up to Symfony 8.1, ['method' => ..., 'priority' => 100, ...] from 8.2 on
+        /** @var array<int|string, mixed> $retryListener */
+        $retryListener = SendFailedMessageForRetryListener::getSubscribedEvents()[WorkerMessageFailedEvent::class];
+        $retry = $retryListener['priority'] ?? $retryListener[1];
 
         self::assertGreaterThan($retry, $events[WorkerMessageFailedEvent::class][1]);
     }

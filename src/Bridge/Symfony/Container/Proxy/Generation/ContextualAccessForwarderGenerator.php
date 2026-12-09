@@ -97,7 +97,7 @@ final readonly class ContextualAccessForwarderGenerator implements ProxyGenerato
                     new StaticProxyConstructor(
                         $servicePoolProperty,
                         $assignedProperty,
-                        Properties::fromReflectionClass($originalClass),
+                        $originalClass,
                     ),
                     new GetWrappedServicePoolValue($servicePoolProperty),
                     new GetContextualObject($servicePoolProperty),
