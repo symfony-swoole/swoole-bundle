@@ -28,12 +28,13 @@ final readonly class ContainerSourceCodeExtractor
     /**
      * @return ContainerMethodInternals
      */
-    public function getContainerInternalsForMethod(ReflectionMethod $method, bool $isExtension = false): array
+    public function getContainerInternalsForMethod(ReflectionMethod $method): array
     {
         $code = $this->getMethodCode($method);
-        $variable = $isExtension ? 'container' : 'this';
+        // `$container`, in the container class as well as in the factory files: Symfony generates its factories
+        // as static methods taking the container, which have no `$this`.
         $wasMatched = preg_match(
-            '/return \\$' . $variable . '->(?P<type>[a-z]+)\[\'(?P<key>[^\']+)\'\](\[\'(?P<key2>[^\']+)\'\])? \=/',
+            '/return \\$container->(?P<type>[a-z]+)\[\'(?P<key>[^\']+)\'\](\[\'(?P<key2>[^\']+)\'\])? \=/',
             $code,
             $matches,
         );

@@ -103,13 +103,28 @@ final class LazyServiceCoroutineSafetyTest extends ServerTestCase
     }
 
     /**
+     * Factories in files of their own and inline in the container class: the bundle wraps the factory of the
+     * lazy service in one or the other.
+     *
      * @return iterable<string, array{array<string, string>}>
      */
     public static function environmentDataProvider(): iterable
     {
         foreach (['1', '0'] as $debug) {
-            yield sprintf('debug %s', $debug === '1' ? 'on' : 'off') => [
+            $debugName = $debug === '1' ? 'on' : 'off';
+
+            yield sprintf('factory files, debug %s', $debugName) => [
                 ['APP_ENV' => 'coroutines', 'APP_DEBUG' => $debug, 'WORKER_COUNT' => '1', 'REACTOR_COUNT' => '1'],
+            ];
+
+            yield sprintf('inline factories, debug %s', $debugName) => [
+                [
+                    'APP_ENV' => 'prod',
+                    'APP_DEBUG' => $debug,
+                    'OVERRIDE_PROD_ENV' => 'coroutines',
+                    'WORKER_COUNT' => '1',
+                    'REACTOR_COUNT' => '1',
+                ],
             ];
         }
     }
