@@ -81,7 +81,8 @@ final class HttpClientProcessorTest extends TestCase
     public function testTheClientsAroundItAreLeftAlone(): void
     {
         $container = $this->newContainer();
-        $container->register('http_client.transport', CurlHttpClient::class);
+        $container->register('http_client.transport', CurlHttpClient::class)
+            ->addTag('kernel.reset', ['method' => 'reset']);
 
         $this->process($container);
 
@@ -172,6 +173,35 @@ final class HttpClientProcessorTest extends TestCase
         $transport = $container->getDefinition('http_client.recorder.inner');
         self::assertSame(HttpClient::create()::class, $transport->getClass());
         self::assertTrue($transport->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE));
+    }
+
+    /**
+     * Symfony 8.2 defines the transport by its concrete class, `new CurlHttpClient([], 6)`, and leaves it under
+     * `http_client.recorder.inner` with no tag: it is pooled by its class.
+     */
+    public function testATransportDefinedByItsOwnClassIsPooled(): void
+    {
+        $container = $this->newContainer();
+        $container->register('http_client.recorder.inner', CurlHttpClient::class)->setArguments([[], 6]);
+
+        $this->process($container);
+
+        self::assertTrue($container->getDefinition('http_client.recorder.inner')->hasTag(
+            ContainerConstants::TAG_STATEFUL_SERVICE,
+        ));
+    }
+
+    public function testATransportDefinedByItsOwnClassThatKeepsItsResetTagIsNotTaggedASecondTime(): void
+    {
+        $container = $this->newContainer();
+        $container->register('http_client.transport', CurlHttpClient::class)
+            ->addTag('kernel.reset', ['method' => 'reset']);
+
+        $this->process($container);
+
+        self::assertFalse($container->getDefinition('http_client.transport')->hasTag(
+            ContainerConstants::TAG_STATEFUL_SERVICE,
+        ));
     }
 
     public function testATransportThatKeepsItsResetTagIsNotTaggedASecondTime(): void

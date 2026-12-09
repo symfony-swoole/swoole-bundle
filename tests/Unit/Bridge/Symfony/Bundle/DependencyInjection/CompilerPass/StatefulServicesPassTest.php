@@ -21,6 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use WeakMap;
 
 /**
  * Every service `services_resetter` resets between requests is pooled per coroutine and reset with the
@@ -236,6 +237,45 @@ final class StatefulServicesPassTest extends TestCase
             [new Reference('app.several.swoole_coop.service_pool'), ['describe', '?reset']],
             $pooled[0],
         );
+    }
+
+    /**
+     * Symfony 8.2 resets every instance of a non-shared service on each request - in any coroutine, while others use
+     * theirs. With coroutines, none is tracked for reset, as before 8.2.
+     */
+    public function testNoInstanceOfANonSharedServiceIsTrackedForReset(): void
+    {
+        $container = $this->process(
+            static function (ContainerBuilder $container): void {
+                self::writeServicesResetter($container, ['app.resettable' => [['reset', false, null]]]);
+                // what ResettableServicePass writes for a non-shared service tagged kernel.reset
+                $container->register('app.non_shared', LazyGhostExample::class)
+                    ->setShared(false)
+                    ->addTag('kernel.reset', ['method' => 'reset'])
+                    ->addTag('container.tracked_for_reset', ['method' => ['reset', false, null]]);
+                $container->getDefinition('services_resetter')->setArgument(
+                    2,
+                    (new Definition(WeakMap::class))->setFactory([new Reference('service_container'), 'getResetMap']),
+                );
+            },
+        );
+
+        self::assertFalse($container->getDefinition('app.non_shared')->hasTag('container.tracked_for_reset'));
+        self::assertNull($container->getDefinition('services_resetter')->getArgument(2));
+    }
+
+    /**
+     * Up to Symfony 8.1 the resetter has no third argument, and gets none.
+     */
+    public function testAResetterWithoutAResetMapIsLeftWithout(): void
+    {
+        $container = $this->process(
+            static function (ContainerBuilder $container): void {
+                self::writeServicesResetter($container, ['app.resettable' => ['reset']]);
+            },
+        );
+
+        self::assertArrayNotHasKey(2, $container->getDefinition('services_resetter')->getArguments());
     }
 
     /**
