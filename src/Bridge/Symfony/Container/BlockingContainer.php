@@ -20,6 +20,14 @@ abstract class BlockingContainer extends Container
     protected static string $buildContainerNs = '';
 
     /**
+     * Lazy services being initialized by the generated factories, by factory, while they are out of the
+     * container. Only the coroutine holding the mutex reads or writes it.
+     *
+     * @var array<string, object>
+     */
+    protected array $lazyServicesBeingInitialized = [];
+
+    /**
      * How many get() calls are between taking the mutex and letting it go, in any coroutine. The same as
      * self::$mutex->isAcquired() for this mutex, which only this class takes, without the call.
      */

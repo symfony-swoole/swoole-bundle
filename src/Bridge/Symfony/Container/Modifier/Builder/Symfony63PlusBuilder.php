@@ -10,6 +10,7 @@ use RuntimeException;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\BlockingContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ContainerSourceCodeExtractor;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\LazyObjects;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Filesystem\Filesystem;
@@ -438,12 +439,14 @@ final class Symfony63PlusBuilder implements Builder
         $codeExtractor = new ContainerSourceCodeExtractor($overriddenContent);
         $internals = $codeExtractor->getContainerInternalsForMethod($reflMethod, true);
         $sharedCheck = '';
+        $registry = null;
 
         if (!empty($internals)) {
             Assertion::keyExists($internals, 'key');
             Assertion::keyExists($internals, 'type');
 
             $arrayKey = "['{$internals['key']}']" . (isset($internals['key2']) ? "['{$internals['key2']}']" : '');
+            $registry = "\$container->{$internals['type']}{$arrayKey}";
             // Only the literal `true` means "hand back the lazy instance". Symfony calls the factory a
             // third way as well: a native lazy ghost's initializer passes the *proxy object* as
             // $lazyLoad and expects the factory to run __construct() on it. An object is truthy, so a
@@ -461,6 +464,11 @@ final class Symfony63PlusBuilder implements Builder
 
                 EOF;
         }
+
+        // Symfony's own marker for the factory of a lazy service: the branch that hands out the lazy object.
+        [$beforeFactory, $afterFactory] = str_contains($overriddenContent, 'if (true === $lazyLoad)')
+            ? $this->generateLazyServiceInitialization($overriddenClass, $registry)
+            : ['', ''];
 
         $newContent = <<<EOF
             <?php
@@ -488,8 +496,9 @@ final class Symfony63PlusBuilder implements Builder
                         \$container::\$mutex->acquire();
 
                         $sharedCheck
-
+                        $beforeFactory
                         \$return = parent::do(\$container, \$lazyLoad);
+                        $afterFactory
                         if (\$lazyLoad !== true && property_exists(\$container, 'lazyInitializedShared')) {
                             \$container->lazyInitializedShared['$overriddenClass'] = \$return;
                         }
@@ -505,6 +514,65 @@ final class Symfony63PlusBuilder implements Builder
 
         require_once $fullOverriddenPath;
         require_once $fullPath;
+    }
+
+    /**
+     * The code a lazy service's factory gets around the call making the lazy object, which initializes the
+     * object before anything else can reach it.
+     *
+     * A lazy object cannot be initialized safely once it has been handed out: PHP marks it initialized before
+     * running the initializer, on the object and not on the coroutine, so a coroutine touching it while another
+     * one is inside the initializer and has yielded reads properties the constructor has not set yet. It is
+     * therefore initialized here, while the container mutex is held - which gives up the laziness, the price
+     * of a lazy service being whole for every coroutine.
+     *
+     * Symfony has already stored the object in the container by then, and some code reads it from there without
+     * the mutex: a service locator, a lazy closure's initializer, BlockingContainer::get() when no get() is in
+     * progress. So it is taken out of the container while it is initialized, and put back once it is whole -
+     * as the factory of a service that is not lazy stores it only once it is constructed. A coroutine that
+     * comes in meanwhile does not find it, and waits for the mutex. The one coroutine holding the mutex finds
+     * it in lazyServicesBeingInitialized instead: the initialization itself may need the service, through a
+     * circular reference, which is what making a service lazy is for.
+     *
+     * Only `$lazyLoad === true` makes the lazy object. Called with the object, the factory is the initializer
+     * constructing it; with `false`, it builds the object a lazy proxy forwards to.
+     *
+     * @return array{string, string} the code to run before the factory call, and after it
+     */
+    private function generateLazyServiceInitialization(string $initializationKey, ?string $registry): array
+    {
+        $lazyObjects = '\\' . LazyObjects::class;
+
+        if ($registry === null) {
+            // a service that is not shared: nothing else ever reaches the object this call makes
+            return ['', <<<EOF
+                if (\$lazyLoad === true && {$lazyObjects}::isUninitialized(\$return)) {
+                    {$lazyObjects}::initialize(\$return);
+                }
+                EOF];
+        }
+
+        $beforeFactory = <<<EOF
+            if (\$lazyLoad === true && isset(\$container->lazyServicesBeingInitialized['$initializationKey'])) {
+                return \$container->lazyServicesBeingInitialized['$initializationKey'];
+            }
+            EOF;
+        $afterFactory = <<<EOF
+            if (\$lazyLoad === true && {$lazyObjects}::isUninitialized(\$return)) {
+                unset({$registry});
+                \$container->lazyServicesBeingInitialized['$initializationKey'] = \$return;
+
+                try {
+                    {$lazyObjects}::initialize(\$return);
+                } finally {
+                    unset(\$container->lazyServicesBeingInitialized['$initializationKey']);
+                }
+
+                {$registry} = \$return;
+            }
+            EOF;
+
+        return [$beforeFactory, $afterFactory];
     }
 
     /**

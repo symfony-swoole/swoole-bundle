@@ -20,4 +20,9 @@ parameters:
         # Put false positives here
         # Symfony configuration files
         - '#Variable \$container might not be defined#'
+        # PHP 8.4's lazy objects, in tests that require PHP 8.4: an analysis on PHP 8.3 knows no such methods.
+        -
+            message: '#Call to an undefined method ReflectionClass<.+>::newLazy(Ghost|Proxy)\(\)\.#'
+            path: tests/Unit/Bridge/Symfony/Container/LazyObjectsTest.php
+            reportUnmatched: false
     tmpDir: /tmp/phpstan_tests
