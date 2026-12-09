@@ -155,6 +155,15 @@ final class StatefulServicesPass implements CompilerPassInterface
         // The stack balances itself, so a coroutine's instance comes back to the pool empty and no
         // resetter is needed.
         'messenger.middleware.flow_context',
+        // Also new in Symfony 8.2: the listener that runs controller attributes' listeners keeps the
+        // failures they recovered from, between kernel.controller and kernel.controller_arguments, in a
+        // WeakMap keyed by the request - made once, in its constructor. Each request touches only its own
+        // entry, but the map is one object every coroutine writes, and a concurrency checker that tracks
+        // objects rather than keys reports every request after the first.
+        //
+        // An instance per coroutine gives each its own map. No resetter is needed: an entry is unset as
+        // its request reaches kernel.controller_arguments, and goes with the request if it never does.
+        'kernel.controller_attributes_listener',
         // Messenger's own reset listener, which holds per-consumer state from Symfony 8.1 on: every
         // messenger:consume calls setInterval() at start-up, and a counter of its own decides which
         // message the reset falls on. Two consumers in one task worker share both, so the second one's
