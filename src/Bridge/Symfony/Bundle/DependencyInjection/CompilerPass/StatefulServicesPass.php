@@ -49,6 +49,12 @@ final class StatefulServicesPass implements CompilerPassInterface
 {
     private const string POOLED_SERVICES_RESETTER = 'swoole_bundle.pooled_services_resetter';
 
+    /**
+     * Symfony 8.2's ResettableServicePass puts it on a non-shared service tagged kernel.reset: the dumped container
+     * then hands each of its instances to Container::trackForReset().
+     */
+    private const string TAG_TRACKED_FOR_RESET = 'container.tracked_for_reset';
+
     private const array IGNORED_SERVICES = [
         BlockingContainer::class => true,
     ];
@@ -164,6 +170,13 @@ final class StatefulServicesPass implements CompilerPassInterface
         // An instance per coroutine gives each its own map. No resetter is needed: an entry is unset as
         // its request reaches kernel.controller_arguments, and goes with the request if it never does.
         'kernel.controller_attributes_listener',
+        // From Symfony 8.2 on, the HTML error renderer works out the page's CSP nonces as it starts rendering and keeps
+        // them in $nonces, for the dumper it makes further down the same render - after includes and dumps that may
+        // yield to another coroutine rendering its own error page. Shared, one request's error page can carry the
+        // other's nonces, and the browser refuses its scripts and styles.
+        //
+        // No resetter is needed: every render writes $nonces before it reads them.
+        'error_handler.error_renderer.html',
         // Messenger's own reset listener, which holds per-consumer state from Symfony 8.1 on: every
         // messenger:consume calls setInterval() at start-up, and a counter of its own decides which
         // message the reset falls on. Two consumers in one task worker share both, so the second one's
@@ -290,6 +303,35 @@ final class StatefulServicesPass implements CompilerPassInterface
         $this->reduceServiceResetters($container);
         $this->configureServicePoolContainer($container, $proxifier);
         $this->resetPooledServicesWhereAssigned($container, $proxifier);
+        $this->untrackNonSharedServicesForReset($container);
+    }
+
+    /**
+     * Symfony 8.2 tracks every instance of a non-shared service tagged kernel.reset - in a WeakMap on the container,
+     * written by trackForReset() as the instance is made (the container.tracked_for_reset tag) - and services_resetter
+     * resets all of them whenever it runs. With coroutines that is at the start of every request, and the instances
+     * are every coroutine's: one request starting resets the non-shared instances another is in the middle of using.
+     *
+     * Not tracked, a non-shared instance is what it was before 8.2: its own caller's, made fresh for it and reset by
+     * nobody else. trackForReset() is final, so it is the tag and the resetter's map that go.
+     */
+    private function untrackNonSharedServicesForReset(ContainerBuilder $container): void
+    {
+        foreach (array_keys($container->findTaggedServiceIds(self::TAG_TRACKED_FOR_RESET)) as $serviceId) {
+            $container->getDefinition($serviceId)->clearTag(self::TAG_TRACKED_FOR_RESET);
+        }
+
+        if (!$container->hasDefinition('services_resetter')) {
+            return;
+        }
+
+        $resetter = $container->getDefinition('services_resetter');
+
+        if (!array_key_exists(2, $resetter->getArguments())) {
+            return;
+        }
+
+        $resetter->replaceArgument(2, null);
     }
 
     private function runCompileProcessors(ContainerBuilder $container, Proxifier $proxifier): void
