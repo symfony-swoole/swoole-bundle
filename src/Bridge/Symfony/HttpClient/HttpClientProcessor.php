@@ -62,6 +62,12 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class HttpClientProcessor implements CompileProcessor
 {
+    private const array TRANSPORTS = [
+        'Symfony\Component\HttpClient\CurlHttpClient',
+        'Symfony\Component\HttpClient\NativeHttpClient',
+        'Symfony\Component\HttpClient\AmpHttpClient',
+    ];
+
     public function process(ContainerBuilder $container, ServiceProxifier $proxifier): void
     {
         foreach ($container->getDefinitions() as $definition) {
@@ -110,6 +116,8 @@ final class HttpClientProcessor implements CompileProcessor
      */
     private function makeTheTransportPoolable(ContainerBuilder $container): void
     {
+        $this->poolTheConcreteTransports($container);
+
         // Found by how it is built rather than by its id. Symfony 8.2 decorates the transport with the
         // recorder, and DecoratorServicePass then leaves the outer link of the chain with the id
         // `http_client.transport` and the tags, and the transport itself under `http_client.recorder.inner`
@@ -124,6 +132,32 @@ final class HttpClientProcessor implements CompileProcessor
             }
 
             $transport->setClass(HttpClient::create()::class);
+
+            if ($transport->hasTag('kernel.reset') || $transport->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE)) {
+                continue;
+            }
+
+            $transport->addTag(ContainerConstants::TAG_STATEFUL_SERVICE);
+        }
+    }
+
+    /**
+     * Symfony 8.2 defines the transport by the class it will have - `new CurlHttpClient([], 6)` - rather than by
+     * the interface and HttpClient::create(), which the loop above looks for, so it found nothing to pool there: the
+     * recorder 8.2 decorates the transport with was pooled, and every coroutine's recorder wrapped the one transport
+     * left under `http_client.recorder.inner` with no tag at all. Two coroutines' requests then wrote its
+     * CurlClientState at once - $lastTimeout among the rest.
+     *
+     * A transport is the client holding the connections and the multi handle, whatever its id and however it is
+     * built, so a definition of one is pooled by its class. Compared as strings for the reason the loop in
+     * process() gives; the three are final.
+     */
+    private function poolTheConcreteTransports(ContainerBuilder $container): void
+    {
+        foreach ($container->getDefinitions() as $transport) {
+            if (!in_array($transport->getClass(), self::TRANSPORTS, true)) {
+                continue;
+            }
 
             if ($transport->hasTag('kernel.reset') || $transport->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE)) {
                 continue;
