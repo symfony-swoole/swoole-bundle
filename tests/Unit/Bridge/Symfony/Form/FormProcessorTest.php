@@ -12,37 +12,38 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
 };
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Form\FormProcessor;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Form\FormRendererResetter;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Form\TwigRendererEngineResetter;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Form\OtherConstraintValidator;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Form\OtherConstraintValidatorFactory;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Form\OtherRendererEngine;
 use Symfony\Bridge\Twig\Form\TwigRendererEngine;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Form\Extension\PasswordHasher\EventListener\PasswordHasherListener;
 use Symfony\Component\Form\FormRenderer;
+use Symfony\Component\Validator\Constraints\EmailValidator;
 use Symfony\Component\Validator\ContainerConstraintValidatorFactory;
 
 #[CoversClass(FormProcessor::class)]
 final class FormProcessorTest extends TestCase
 {
     private const string RENDERER_ID = 'twig.form.renderer';
-    private const string RENDERER_RESETTER_ID = 'swoole_bundle.form.renderer_resetter';
     private const string ENGINE_ID = 'twig.form.engine';
     private const string ENGINE_RESETTER_ID = 'swoole_bundle.form.twig_renderer_engine_resetter';
     private const string VALIDATOR_FACTORY_ID = 'validator.validator_factory';
 
-    public function testTheFormRendererIsPooledWithItsOwnResetter(): void
+    /**
+     * Pooled with no resetter: from symfony/form 7.4.22 and 8.1.10 on, the renderer clears what a render put on
+     * its stacks even when the render throws, so a renderer is handed back as empty as it was handed out.
+     */
+    public function testTheFormRendererIsPooled(): void
     {
         $container = $this->containerWithFormRenderer();
 
         $this->process($container);
 
         self::assertSame(
-            [['resetter' => self::RENDERER_RESETTER_ID]],
+            [[]],
             $container->getDefinition(self::RENDERER_ID)->getTag(ContainerConstants::TAG_STATEFUL_SERVICE),
-        );
-        self::assertSame(
-            FormRendererResetter::class,
-            $container->getDefinition(self::RENDERER_RESETTER_ID)->getClass(),
         );
     }
 
@@ -56,7 +57,7 @@ final class FormProcessorTest extends TestCase
 
         $this->process($container);
 
-        self::assertFalse($container->hasDefinition(self::RENDERER_RESETTER_ID));
+        self::assertSame([], $container->findTaggedServiceIds(ContainerConstants::TAG_STATEFUL_SERVICE));
     }
 
     /**
@@ -130,14 +131,15 @@ final class FormProcessorTest extends TestCase
     public function testTheResetterIsRegisteredOnlyOnce(): void
     {
         $container = $this->containerWithFormRenderer();
-        $container->register(self::RENDERER_RESETTER_ID, FormRendererResetter::class)
+        $container->register(self::ENGINE_ID, TwigRendererEngine::class);
+        $container->register(self::ENGINE_RESETTER_ID, TwigRendererEngineResetter::class)
             ->addTag('already.registered');
 
         $this->process($container);
 
         self::assertSame(
             [[]],
-            $container->getDefinition(self::RENDERER_RESETTER_ID)->getTag('already.registered'),
+            $container->getDefinition(self::ENGINE_RESETTER_ID)->getTag('already.registered'),
         );
     }
 
@@ -217,6 +219,97 @@ final class FormProcessorTest extends TestCase
         $this->process($container);
 
         self::assertFalse($container->hasDefinition(self::VALIDATOR_FACTORY_ID));
+    }
+
+    /**
+     * The validators that are services: the factory fetches them from the container, so pooling the factory
+     * alone left every coroutine writing its context onto the same instance.
+     */
+    public function testConstraintValidatorServicesArePooled(): void
+    {
+        $container = $this->newContainer();
+        $container->register(self::VALIDATOR_FACTORY_ID, ContainerConstraintValidatorFactory::class);
+        $container->register('validator.email', EmailValidator::class)->addTag('validator.constraint_validator');
+        $container->register('app.validator', OtherConstraintValidator::class)
+            ->addTag('validator.constraint_validator');
+
+        $this->process($container);
+
+        foreach (['validator.email', 'app.validator'] as $serviceId) {
+            self::assertSame(
+                [[]],
+                $container->getDefinition($serviceId)->getTag(ContainerConstants::TAG_STATEFUL_SERVICE),
+                sprintf('Expected %s to be pooled.', $serviceId),
+            );
+        }
+    }
+
+    /**
+     * Pooled once: a validator the application already declared stateful keeps the one tag it has.
+     */
+    public function testAValidatorAlreadyDeclaredStatefulIsNotTaggedTwice(): void
+    {
+        $container = $this->newContainer();
+        $container->register(self::VALIDATOR_FACTORY_ID, ContainerConstraintValidatorFactory::class);
+        $container->register('validator.email', EmailValidator::class)
+            ->addTag('validator.constraint_validator')
+            ->addTag(ContainerConstants::TAG_STATEFUL_SERVICE, ['limit' => 5]);
+
+        $this->process($container);
+
+        self::assertSame(
+            [['limit' => 5]],
+            $container->getDefinition('validator.email')->getTag(ContainerConstants::TAG_STATEFUL_SERVICE),
+        );
+    }
+
+    /**
+     * SecurityBundle registers its password validator with the tag whether the validator component is installed
+     * or not. Without the component that class cannot be autoloaded, and proxifying it killed the compile.
+     */
+    public function testAValidatorIsLeftAloneWhenNothingHandsValidatorsOut(): void
+    {
+        $container = $this->newContainer();
+        $container->register('security.validator.user_password', 'App\\Missing\\UserPasswordValidator')
+            ->addTag('validator.constraint_validator');
+
+        $this->process($container);
+
+        self::assertFalse(
+            $container->getDefinition('security.validator.user_password')
+                ->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE),
+        );
+    }
+
+    /**
+     * PasswordType's hash_property_path listener collects a submission's passwords on itself, and every root form
+     * clears them - one list for every request, unless each coroutine has its own listener.
+     */
+    public function testThePasswordHasherListenerIsPooled(): void
+    {
+        $container = $this->newContainer();
+        $container->register('form.listener.password_hasher', PasswordHasherListener::class);
+
+        $this->process($container);
+
+        self::assertSame(
+            [[]],
+            $container->getDefinition('form.listener.password_hasher')
+                ->getTag(ContainerConstants::TAG_STATEFUL_SERVICE),
+        );
+    }
+
+    public function testAListenerOfTheApplicationsOwnUnderThatNameIsLeftAlone(): void
+    {
+        $container = $this->newContainer();
+        $container->register('form.listener.password_hasher', OtherConstraintValidator::class);
+
+        $this->process($container);
+
+        self::assertFalse(
+            $container->getDefinition('form.listener.password_hasher')
+                ->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE),
+        );
     }
 
     private function containerWithFormRenderer(): ContainerBuilder

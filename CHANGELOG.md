@@ -1,3 +1,52 @@
+## [0.35.6](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.5...v0.35.6) (2026-10-21)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.5...v0.35.6)
+
+### Bug Fixes
+
+* **task-worker:** an http worker recycled by worker_max_request no longer stops the task worker commands ([#442](https://github.com/symfony-swoole/swoole-bundle/issues/442)) ([3541674](https://github.com/symfony-swoole/swoole-bundle/commit/3541674f04d6cfa3c2c5c10d6649986dfd69f2a8))
+
+## [0.35.5](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.4...v0.35.5) (2026-10-14)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.4...v0.35.5)
+
+### Bug Fixes
+
+* **session:** a session connection whose socket broke is made again in Symfony's debug mode ([#437](https://github.com/symfony-swoole/swoole-bundle/issues/437)) ([e834786](https://github.com/symfony-swoole/swoole-bundle/commit/e83478605c77d94fe267c1c89b747f189377a901))
+
+## [0.35.4](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.3...v0.35.4) (2026-10-13)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.3...v0.35.4)
+
+### Bug Fixes
+
+* **locking:** a first-time-only mutex is given back once, by the one that holds it ([#433](https://github.com/symfony-swoole/swoole-bundle/issues/433)) ([82f5849](https://github.com/symfony-swoole/swoole-bundle/commit/82f584963cc9ccff4228e669b7ce9cf4784f26a1))
+* **messenger:** Add message stamps setting to SwooleServerTaskTransportHandler ([#268](https://github.com/symfony-swoole/swoole-bundle/issues/268)) ([84ecfc6](https://github.com/symfony-swoole/swoole-bundle/commit/84ecfc6792fa13d816b975397fd984c6c2fc8904))
+* **session:** only a session connection that is already open is kept alive ([#432](https://github.com/symfony-swoole/swoole-bundle/issues/432)) ([fb6866d](https://github.com/symfony-swoole/swoole-bundle/commit/fb6866d947feed21c447b4c304e7d0d595ce9e24))
+* **session:** the PDO session connection is kept alive, as Doctrine's connections are ([#431](https://github.com/symfony-swoole/swoole-bundle/issues/431)) ([240ce36](https://github.com/symfony-swoole/swoole-bundle/commit/240ce368bd62f03bf2f081e200a6fd0bf8b2647d))
+* **watcher:** pass the server's output on as it is, not as console markup ([#430](https://github.com/symfony-swoole/swoole-bundle/issues/430)) ([2789062](https://github.com/symfony-swoole/swoole-bundle/commit/2789062bb5157c5921f957cdaad8589d9df5e13f))
+
+## [0.35.3](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.2...v0.35.3) (2026-09-26)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.2...v0.35.3)
+
+### Bug Fixes
+
+* **coroutines:** drain the service pools while a worker can still run a coroutine ([#427](https://github.com/symfony-swoole/swoole-bundle/issues/427)) ([7f9baba](https://github.com/symfony-swoole/swoole-bundle/commit/7f9babaab7b145db08395aef38deda5de9bdc13f))
+* **coroutines:** keep the list of unfinalled classes in the container ([#423](https://github.com/symfony-swoole/swoole-bundle/issues/423)) ([2f2282b](https://github.com/symfony-swoole/swoole-bundle/commit/2f2282bd58b81feace4dcd55df69339b102001d8))
+* **coroutines:** pool validator services, the http client transport and the password hasher listener ([#424](https://github.com/symfony-swoole/swoole-bundle/issues/424)) ([753a25a](https://github.com/symfony-swoole/swoole-bundle/commit/753a25aab7495a58fe6274b37fefb3430709627b))
+* **doctrine:** drop a pooled connection left inside a transaction, also when a message fails ([#425](https://github.com/symfony-swoole/swoole-bundle/issues/425)) ([27d5bcf](https://github.com/symfony-swoole/swoole-bundle/commit/27d5bcfeabf68559205eed0597433d59b41ab136))
+* **form:** pool constraint validator services only where there is a validator ([#426](https://github.com/symfony-swoole/swoole-bundle/issues/426)) ([7b85beb](https://github.com/symfony-swoole/swoole-bundle/commit/7b85beb68b551a60c5753e365c4efa142d0e8a16))
+
+## [0.35.2](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.1...v0.35.2) (2026-09-22)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.1...v0.35.2)
+
+### Bug Fixes
+
+* **coroutines:** three more per-request services, and forms under Twig 3.29 ([#419](https://github.com/symfony-swoole/swoole-bundle/issues/419)) ([4cdfca7](https://github.com/symfony-swoole/swoole-bundle/commit/4cdfca7501ada29d03bb47e554cd8f39bcb38477))
+* **task-worker:** commands that cannot run stop the server, non-zero ([#420](https://github.com/symfony-swoole/swoole-bundle/issues/420)) ([dd18426](https://github.com/symfony-swoole/swoole-bundle/commit/dd184260911e0f0b38acecba20bc967dd2571ab7))
+
 ## [0.35.1](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.0...v0.35.1) (2026-09-20)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.0...v0.35.1)

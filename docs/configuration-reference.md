@@ -148,6 +148,8 @@ swoole:
       worker_max_request: 0
       # integer >= 0, indicates the number of requests after which a worker reloads automatically
       # This can be useful to limit memory leaks
+      # Refused together with task_worker.commands while coroutines are off - see
+      # docs/swoole-task-worker-commands.md#worker_max_request
       worker_max_request_grace: ~
       # 'grace period' for worker reloading. If not set, default is worker_max_request / 2. Worker reloads
       # after 'worker_max_request + rand(0,worker_max_request_grace)' requests
@@ -224,8 +226,16 @@ swoole:
       # (https://openswoole.com/docs/modules/swoole-server/configuration#max_coroutine)
       max_concurrency: 100
       # default value is null, if not set
-      # it helps limitting this number, so you can be sure, that there is a limited amount of proxified service instances
-      # (https://openswoole.com/article/v4-7-1-released)
+      # how many requests of a worker run at once; the rest wait for a turn, in the order they came. It also limits
+      # the amount of proxified service instances. In http workers it is enforced by the bundle's request handler on
+      # both runtimes, and OpenSwoole's Co::set() limit is lifted there: its coroutines over the limit spin and still
+      # hold their requests. Task workers keep OpenSwoole's Co::set() limit on how many tasks run at once (Swoole has
+      # no such option).
+      max_queued_requests: 100
+      # default null, which means the same as max_concurrency. A worker answers 503 (Retry-After: 1) to a request
+      # once this many are already waiting for a turn. Each waiting request holds its memory (some 90 KiB on Swoole
+      # and 145 KiB on OpenSwoole before the application touches it), so without a bound a worker past saturation
+      # would hold all its clients send until memory_limit. Raise it to absorb longer bursts.
       max_service_instances: 100
       # default is the same as max_concurrency, if not set, or max_coroutines if max_concurrency is not set
       # it is important to limit the amount of stateful service instances, that need to be created,
@@ -233,6 +243,12 @@ swoole:
       # regarding how much coroutines can be run concurrently (e.g. 100000)
       # this number is by default equal to max_concurrency or max_coroutines, since it doesn't make sense to have
       # more stateful services than coroutines, but sometimes it might have sense to have less instances (e.g. if max_coroutines is too high)
+      max_idle_service_instances: 4
+      # default null, if not set: a pool keeps every instance given back, so a burst of concurrent requests leaves as
+      # many instances behind as it had at once, for the life of the worker - for a database connection, that many
+      # sessions open on the database server. Set, a pool keeps at most this many instances given back (0 keeps none)
+      # and drops the rest, handing each to its disposer (see Disposers below): a DBAL connection is closed.
+      # A stateful service's tag can set its own with the `idle_limit` attribute.
       stateful_services:
         - SomeStatefulServiceId
           # add stateful service ids which need to be proxified and the bundle cannot detect them alone
@@ -349,7 +365,7 @@ final class Kernel extends BaseKernel
 }
 ```
 
-Naming a method `MicroKernelTrait` does not declare is harmless, so the same code compiles on Symfony 7.4 and 8.1.
+Naming a method `MicroKernelTrait` does not declare is harmless, so the same code compiles on Symfony 7.4, 8.1 and 8.2.
 
 ### Proxification
 
@@ -444,7 +460,7 @@ final class SleepingCounterCompileProcessor implements CompileProcessor
 
 ### Special tags
 
-This bundle provides 5 special tags for marking some services to be handled specially, so they can safely run 
+This bundle provides 6 special tags for marking some services to be handled specially, so they can safely run 
 in multiple coroutine contexts:
 
 - `swoole_bundle.stateful_service` - use to mark a service to be proxified
@@ -454,6 +470,7 @@ in multiple coroutine contexts:
 - `swoole_bundle.unmanaged_factory` - use to mark services which create other stateful services (-> factories) outside of the SF container context, 
   e.g. in runtime (the point is to proxify those services in runtime)
 - `swoole_bundle.stability_checker` - use this tag to mark a service as a stability checker
+- `swoole_bundle.disposer` - use this tag to mark a service as a disposer
 
 ### Resetters
 
@@ -474,6 +491,12 @@ are expensive resources, they will be used on demand, not always.
 
 By default, this bundle automatically extracts all the resetter methods from Symfony service resetter and assigns
 them to the service pools for each resettable service. That means, there is no need to do anything special in the app.
+
+Since Symfony 8.2 a `kernel.reset` tag can say when its method runs with the `on_shutdown` attribute. A method tagged
+`on_shutdown: only` - the event dispatcher's `shutdown()`, `close()` of mailer and messenger transports, of lock stores
+and of session handlers - runs only when the kernel shuts down, so it is no resetter: the bundle never runs it on a
+pooled instance between requests, and a service whose `kernel.reset` tags carry nothing else is not pooled because of
+them. `on_shutdown: flag` and no `on_shutdown` at all both mean a method run between requests, as before.
 
 Sometimes there are special cases that emerge for using Symfony with coroutines turned on, like pinging DBAL connections
 before the first query on each request (because the connections may be already closed, btw this bundle already has
@@ -547,6 +570,44 @@ final class EntityManagerStabilityChecker implements StabilityChecker
 When the checker returns false, the coroutine engine will forget the unstable service and will fetch a fresh instance
 from the DI container. Otherwise, the engine will mark the service instance as unused and will assign it to a coroutine 
 in the next web request.
+
+The bundle ships checkers for Doctrine's entity managers and DBAL connections, and for the event dispatchers it pools -
+the application's and every firewall's, with or without the debug dispatcher around them. An event dispatcher sorts an
+event's listeners the first time it dispatches it, and builds each lazy listener on the way; when building one throws,
+it keeps the listeners sorted so far as the whole list and never sorts that event again. On Symfony 8.2 that list is
+empty, so a pooled debug dispatcher that failed this way once would have left out every `kernel.request` listener,
+the router included, for every later request it served. The checker drops such a dispatcher when its request ends.
+
+### Idle limits and disposers
+
+A service pool keeps the instances coroutines give back, for the next coroutines to use. Without a limit it keeps
+every one of them: a burst of concurrent requests leaves as many instances behind as were in use at once, for as long
+as the worker lives. For most services that is memory, but an instance can hold a session on another server - a
+database connection does - and each one kept is a session that server keeps open for nothing, until its own idle
+timeout ends it (8 hours by default for MySQL's `wait_timeout`). A few workers after a few bursts can hold more
+sessions than the database allows.
+
+`max_idle_service_instances` caps how many a pool keeps, and the `idle_limit` attribute of the stateful service tag
+sets it for one service:
+
+```yaml
+services:
+  some_stateful_service:
+    class: My\Stateful\ServiceClass
+    tags: [{ name: swoole_bundle.stateful_service, limit: 20, idle_limit: 2 }]
+```
+
+`limit` is how many instances may be in use at once, `idle_limit` how many of them are kept once they are given back.
+An instance given back to a pool that already keeps that many is dropped, and so is one its stability checker
+rejects, and one the pool drains as a worker exits. A dropped instance is handed to the disposer of its class, which
+lets go of what it holds: a disposer implements `SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Disposer`
+and is tagged `swoole_bundle.disposer` by autoconfiguration, as stability checkers are. The bundle's own,
+`ConnectionDisposer`, closes a DBAL connection, so its session on the database ends as it is dropped. A class without
+a disposer is let go of as PHP collects it.
+
+A coroutine gives its instances back as it ends, but before it has ended. A coroutine taking one from the free pool
+takes one whose coroutine has ended, and when all of them are still on their way out, waits the moment it takes for one
+to be gone - so an instance is never used by two coroutines that are both still running.
 
 ## Opcache problems
 

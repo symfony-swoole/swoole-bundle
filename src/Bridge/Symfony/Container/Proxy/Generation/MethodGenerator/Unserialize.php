@@ -21,6 +21,7 @@ final class Unserialize extends MagicMethodGenerator
             $object = $reflection->newInstanceWithoutConstructor();
             $object->__unserialize($data);
             $this->{{$servicePoolPropertyName}} = new \SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\StaticServicePool($object);
+            $this->{{$assignedInstancesPropertyName}} = $this->{{$servicePoolPropertyName}}->assignedInstances();
         PHP;
 
     /**
@@ -32,12 +33,14 @@ final class Unserialize extends MagicMethodGenerator
     public function __construct(
         ReflectionClass $originalClass,
         PropertyGenerator $servicePoolProperty,
+        PropertyGenerator $assignedInstancesProperty,
     ) {
         parent::__construct($originalClass, '__unserialize', [new ParameterGenerator('data')]);
 
         $servicePoolPropertyName = $servicePoolProperty->getName();
         $replacements = [
             '{{$servicePoolPropertyName}}' => $servicePoolPropertyName,
+            '{{$assignedInstancesPropertyName}}' => $assignedInstancesProperty->getName(),
         ];
 
         $this->setBody(str_replace(

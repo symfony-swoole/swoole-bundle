@@ -17,6 +17,8 @@ use SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter;
 use SwooleBundle\SwooleBundle\Bridge\Monolog\WorkerContextProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Monolog\WorkerIdentity;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\EventDispatcher\DebugClassLoaderOverridingWorkerStartHandler;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Disposer;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\DrainServicePoolsOnWorkerExit;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\StabilityChecker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\ErrorHandler\ErrorHandlerResetter;
@@ -39,12 +41,17 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Mime\MimeAddressValidatorInstaller;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\ApplicationCommandResolver;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\CommandGroupRunner;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\Exception\CommandNotRunnable;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\Exception\WorkerMaxRequestUnsupported;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\LongRunningCommandsWorkerStartHandler;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RaiseStopSignalOnTaskWorkerExit;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RaiseStopSignalOnWorkerShutdown;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RefuseMaxRequestWithBlockingCommands;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RunningCommand;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\StopCheck;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\StopMessengerWorkerOnShutdown;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\StreamCommandOutputFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\TaskWorkerCommands;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\TaskWorkerFailure;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WithWorkerStopSignal;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WorkerRetirement;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WorkerStopSignal;
@@ -74,6 +81,7 @@ use SwooleBundle\SwooleBundle\Server\Health\HealthStatusTable;
 use SwooleBundle\SwooleBundle\Server\HttpServerConfiguration;
 use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareInjector;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\AdvancedStaticFilesServer;
+use SwooleBundle\SwooleBundle\Server\RequestHandler\ConcurrencyLimitingRequestHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\ExceptionHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\JsonExceptionHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\ProductionExceptionHandler;
@@ -88,6 +96,7 @@ use SwooleBundle\SwooleBundle\Server\Runtime\HMR\NonReloadableFiles;
 use SwooleBundle\SwooleBundle\Server\Runtime\HMR\RestartAwareHotModuleReloader;
 use SwooleBundle\SwooleBundle\Server\Runtime\HMR\StatHMR;
 use SwooleBundle\SwooleBundle\Server\TaskHandler\TaskHandler;
+use SwooleBundle\SwooleBundle\Server\WorkerHandler\CoroutineLimitLiftingWorkerStartHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\HMRWorkerExitHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\HMRWorkerStartHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\WorkerExitHandler;
@@ -128,6 +137,7 @@ use ZEngine\Core;
  *   group: string,
  *   http_compression: bool,
  *   http_compression_level: int,
+ *   worker_max_request?: int|string,
  * }
  * @phpstan-type TaskWorkerServicesConfig = array{
  *   reset_handler: bool,
@@ -155,8 +165,10 @@ use ZEngine\Core;
  *   coroutines: array{
  *     enabled: bool,
  *     max_concurrency?: int|null,
+ *     max_queued_requests?: int|null,
  *     max_coroutines: int,
  *     max_service_instances?: int|null,
+ *     max_idle_service_instances?: int|null,
  *     stateful_services?: array<string>,
  *     compile_processors?: array<string>,
  *     doctrine_processor_config?: array<string, string>,
@@ -261,6 +273,17 @@ final class SwooleExtension extends Extension
         $container->registerForAutoconfiguration(HealthCheck::class)
             ->addTag(ContainerConstants::TAG_HEALTH_CHECK);
 
+        // Whatever the pools hold goes while the worker's reactor is still there to run a coroutine in - see the
+        // handler. Cheap when coroutines are off: there are no pools to drain.
+        $container->register(DrainServicePoolsOnWorkerExit::class)
+            ->setPublic(false)
+            ->setAutowired(false)
+            ->setAutoconfigured(false)
+            ->setArgument('$servicePools', new Reference(ServicePoolContainer::class))
+            ->setArgument('$swoole', new Reference(Swoole::class))
+            ->setArgument('$decorated', new Reference(DrainServicePoolsOnWorkerExit::class . '.inner'))
+            ->setDecoratedService(WorkerExitHandler::class);
+
         // Not tied to the task worker: a messenger worker keeps one coroutine - or none at all - across
         // every message it handles either way, so the pools need resetting between them wherever
         // messenger:consume is run from.
@@ -298,7 +321,11 @@ final class SwooleExtension extends Extension
             : [];
         $swooleSettings += $this->configureHttpServer($config['http_server'], $container);
         $swooleSettings += isset($config['task_worker'])
-            ? $this->configureTaskWorker($config['task_worker'], $container)
+            ? $this->configureTaskWorker(
+                $config['task_worker'],
+                $config['http_server']['settings']['worker_max_request'] ?? 0,
+                $container,
+            )
             : [];
         $this->configureSession($config['session'] ?? [], $container);
         $this->assignSwooleConfiguration($swooleSettings, $runningMode, $maxConcurrency, $fiberContext, $container);
@@ -476,6 +503,34 @@ final class SwooleExtension extends Extension
 
         $container->setParameter(ContainerConstants::PARAM_COROUTINES_MAX_SVC_INSTANCES, $maxServiceInstances);
 
+        if ($maxConcurrency !== null) {
+            // Outermost of the request handlers, outside even the xdebug handler (-1100): a request turned
+            // away costs nothing but its 503, and one waiting has not started anything yet. As many may wait as run,
+            // unless max_queued_requests says otherwise: a worker then holds at most twice max_concurrency requests.
+            $container->register(ConcurrencyLimitingRequestHandler::class)
+                ->setPublic(false)
+                ->setAutowired(false)
+                ->setAutoconfigured(false)
+                ->setArgument('$decorated', new Reference(ConcurrencyLimitingRequestHandler::class . '.inner'))
+                ->setArgument('$maxConcurrency', $maxConcurrency)
+                ->setArgument('$maxQueued', $coroutineSettings['max_queued_requests'] ?? $maxConcurrency)
+                ->setDecoratedService(RequestHandler::class, null, -3000);
+
+            // Outermost of the worker start handlers, so an http worker has the runtime's limit lifted before anything
+            // of it starts a coroutine.
+            $container->register(CoroutineLimitLiftingWorkerStartHandler::class)
+                ->setPublic(false)
+                ->setAutowired(false)
+                ->setAutoconfigured(false)
+                ->setArgument('$decorated', new Reference(CoroutineLimitLiftingWorkerStartHandler::class . '.inner'))
+                ->setDecoratedService(WorkerStartHandler::class, null, -3000);
+        }
+
+        $container->setParameter(
+            ContainerConstants::PARAM_COROUTINES_MAX_IDLE_SVC_INSTANCES,
+            $coroutineSettings['max_idle_service_instances'] ?? null,
+        );
+
         if (isset($coroutineSettings['stateful_services'])) {
             $container->setParameter(
                 ContainerConstants::PARAM_COROUTINES_STATEFUL_SERVICES,
@@ -492,6 +547,8 @@ final class SwooleExtension extends Extension
 
         $container->registerForAutoconfiguration(StabilityChecker::class)
             ->addTag(ContainerConstants::TAG_STABILITY_CHECKER);
+        $container->registerForAutoconfiguration(Disposer::class)
+            ->addTag(ContainerConstants::TAG_DISPOSER);
 
         if (isset($coroutineSettings['doctrine_processor_config'])) {
             $container->setParameter(
@@ -986,10 +1043,14 @@ final class SwooleExtension extends Extension
 
     /**
      * @param TaskWorkerConfig $config
+     * @param int|string $workerMaxRequest the http workers' setting; a string while it is an env placeholder
      * @return SwooleSettings
      */
-    private function configureTaskWorker(array $config, ContainerBuilder $container): array
-    {
+    private function configureTaskWorker(
+        array $config,
+        int|string $workerMaxRequest,
+        ContainerBuilder $container,
+    ): array {
         $commandGroups = array_values($config['commands'] ?? []);
         $workerCount = $config['settings']['worker_count'] ?? null;
         $coroutinesEnabled = (bool) $container->getParameter(ContainerConstants::PARAM_COROUTINES_ENABLED);
@@ -1002,6 +1063,7 @@ final class SwooleExtension extends Extension
                 $commandGroups,
                 $workerCount,
                 $coroutinesEnabled,
+                $workerMaxRequest,
                 $container,
             );
         }
@@ -1033,9 +1095,23 @@ final class SwooleExtension extends Extension
         array $commandGroups,
         ?int $workerCount,
         bool $coroutinesEnabled,
+        int|string $workerMaxRequest,
         ContainerBuilder $container,
     ): int {
         $this->assertCommandGroupsRunnable($commandGroups, $coroutinesEnabled);
+
+        if (!$coroutinesEnabled) {
+            $this->assertNoMaxRequestForBlockingCommands($workerMaxRequest);
+
+            // The same check again before the server starts, for the value the line above could not see:
+            // an env placeholder is only a number once the server runs.
+            $container->register(RefuseMaxRequestWithBlockingCommands::class)
+                ->setPublic(false)
+                ->setAutowired(false)
+                ->setAutoconfigured(false)
+                ->setArgument('$configuration', new Reference(HttpServerConfiguration::class))
+                ->addTag('swoole_bundle.server_configurator');
+        }
 
         $required = count($commandGroups);
         $workerCount ??= $required;
@@ -1061,6 +1137,20 @@ final class SwooleExtension extends Extension
             ->setAutowired(false)
             ->setAutoconfigured(false);
 
+        // Registered with the rest of the task worker services and nowhere else, so an application
+        // configuring no commands has no flag, no shared memory and a server:run that can only ever
+        // exit the way it always did. The commands take it nullOnInvalid for exactly that.
+        //
+        // What makes the Atomic inside it shared is that the server command holds it: the command is
+        // built, and so the flag allocated, in the process that then calls start() and forks the
+        // workers, which inherit it. A worker that built one of its own would have a flag nobody else
+        // can see - TaskWorkerCommandsUnrunnableTest is what would notice, since the exit code it
+        // asserts is read in that first process.
+        $container->register(TaskWorkerFailure::class)
+            ->setPublic(false)
+            ->setAutowired(false)
+            ->setAutoconfigured(false);
+
         $container->register(WithWorkerStopSignal::class)
             ->setPublic(false)
             ->setAutowired(false)
@@ -1068,7 +1158,14 @@ final class SwooleExtension extends Extension
             ->setArgument('$stopSignal', new Reference(WorkerStopSignal::class))
             ->addTag('swoole_bundle.server_configurator');
 
-        $container->register(RaiseStopSignalOnWorkerShutdown::class)
+        // Who raises the stop flag depends on the mode, because it depends on who can hear the server stop.
+        // With coroutines on, the task worker is back in its event loop while its commands run and raises
+        // for itself - and http workers must not, since one recycled by worker_max_request leaves through
+        // the same callbacks. With coroutines off the task worker is blocked in its command and hears
+        // nothing, so an http worker is the only one that can.
+        $container->register(
+            $coroutinesEnabled ? RaiseStopSignalOnTaskWorkerExit::class : RaiseStopSignalOnWorkerShutdown::class,
+        )
             ->setPublic(false)
             ->setAutowired(false)
             ->setAutoconfigured(false)
@@ -1123,7 +1220,10 @@ final class SwooleExtension extends Extension
             ->setArgument('$retirement', new Reference(WorkerRetirement::class))
             ->setArgument('$runningCommand', new Reference(RunningCommand::class))
             ->setArgument('$swoole', new Reference(Swoole::class))
+            ->setArgument('$failure', new Reference(TaskWorkerFailure::class))
             ->setArgument('$logger', new Reference('logger'))
+            ->setArgument('$servicePools', new Reference(ServicePoolContainer::class))
+            ->setArgument('$stopCheck', new Reference(StopCheck::class))
             ->addTag('monolog.logger', [
                 'channel' => 'swoole',
             ]);
@@ -1152,11 +1252,30 @@ final class SwooleExtension extends Extension
                 ->setPublic(false)
                 ->setAutowired(false)
                 ->setAutoconfigured(false)
-                ->setArgument('$stopSignal', new Reference(WorkerStopSignal::class))
+                ->setArgument('$stopCheck', new Reference(StopCheck::class))
                 ->addTag('kernel.event_subscriber');
         }
 
         return $workerCount;
+    }
+
+    /**
+     * Only a number can be checked here. An env placeholder is a string until the server runs, and is
+     * left to RefuseMaxRequestWithBlockingCommands, which sees the resolved value.
+     *
+     * @throws WorkerMaxRequestUnsupported
+     */
+    private function assertNoMaxRequestForBlockingCommands(int|string $workerMaxRequest): void
+    {
+        if (is_string($workerMaxRequest) && !ctype_digit($workerMaxRequest)) {
+            return;
+        }
+
+        if ((int) $workerMaxRequest <= 0) {
+            return;
+        }
+
+        throw WorkerMaxRequestUnsupported::forBlockingCommands((int) $workerMaxRequest);
     }
 
     /**

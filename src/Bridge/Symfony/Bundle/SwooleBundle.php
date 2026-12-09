@@ -7,19 +7,24 @@ namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle;
 use Assert\Assertion;
 use RuntimeException;
 use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\{BlackfireMonitoringPass,
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\{
+    BlackfireMonitoringPass,
     CacheWarmupFixerPass,
     ControllerResolverPass,
     DebugContainerRedumpPass,
+    DebugHandlersListenerPass,
     ExceptionHandlerPass,
     FinalizeDefinitionsAfterRemovalPass,
     HealthCheckPass,
     MessengerTransportFactoryPass,
+    PdoSessionKeepAlivePass,
     RouterOptimizerPass,
+    SecureSessionCookiePass,
     SessionHandlerStorageConfiguratorPass,
     StatefulServicesPass,
     StreamedResponseListenerPass,
-    SwooleTableStorageConfiguratorPass};
+    SwooleTableStorageConfiguratorPass
+};
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\ErrorHandler\ContextualErrorHandler;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -33,6 +38,7 @@ final class SwooleBundle extends Bundle
     public function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new BlackfireMonitoringPass());
+        $container->addCompilerPass(new DebugHandlersListenerPass());
         $container->addCompilerPass(new StreamedResponseListenerPass());
         $container->addCompilerPass(new MessengerTransportFactoryPass());
         $container->addCompilerPass(new ExceptionHandlerPass());
@@ -45,6 +51,8 @@ final class SwooleBundle extends Bundle
         $container->addCompilerPass(new FinalizeDefinitionsAfterRemovalPass(), PassConfig::TYPE_AFTER_REMOVING, -10000);
         $container->addCompilerPass(new SwooleTableStorageConfiguratorPass());
         $container->addCompilerPass(new SessionHandlerStorageConfiguratorPass());
+        $container->addCompilerPass(new PdoSessionKeepAlivePass());
+        $container->addCompilerPass(new SecureSessionCookiePass());
         $container->addCompilerPass(new CacheWarmupFixerPass());
     }
 

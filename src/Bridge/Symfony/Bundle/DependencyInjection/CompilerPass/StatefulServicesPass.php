@@ -12,12 +12,15 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
     ClassModificationProcessor,
     CompileProcessor,
     Proxifier,
+    ResetMethods,
     Tags,
     UnmanagedFactoryProxifier,
 };
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Cache\CacheAdapterProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\BlockingContainer;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Disposer;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\PooledServicesResetter;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\StabilityChecker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\EventDispatcherProcessor;
@@ -30,15 +33,22 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Security\SecurityProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\TaskWorkerProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Twig\TwigProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\WebProfiler\WebProfilerProcessor;
+use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\DependencyInjection\Argument\AbstractArgument;
+use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Contracts\Service\ResetInterface;
 use UnexpectedValueException;
 
 final class StatefulServicesPass implements CompilerPassInterface
 {
+    private const string POOLED_SERVICES_RESETTER = 'swoole_bundle.pooled_services_resetter';
+
     private const array IGNORED_SERVICES = [
         BlockingContainer::class => true,
     ];
@@ -49,7 +59,6 @@ final class StatefulServicesPass implements CompilerPassInterface
         'annotations.reader',
         'logger',
         'profiler_listener',
-        'debug.debug_handlers_listener',
         'debug.stopwatch',
         'request_stack',
         'router.request_context',
@@ -258,8 +267,10 @@ final class StatefulServicesPass implements CompilerPassInterface
         $resetters = $this->getServiceResetters($container);
         $this->proxifyKnownStatefulServices($container, $proxifier, $resetters);
         $this->proxifyUnmanagedFactories($container, $modificationProcessor, $resetters);
+        $this->makeLazyHandlesOfPooledServicesEager($container);
         $this->reduceServiceResetters($container);
         $this->configureServicePoolContainer($container, $proxifier);
+        $this->resetPooledServicesWhereAssigned($container, $proxifier);
     }
 
     private function runCompileProcessors(ContainerBuilder $container, Proxifier $proxifier): void
@@ -331,8 +342,11 @@ final class StatefulServicesPass implements CompilerPassInterface
         Proxifier $proxifier,
         array $resetters,
     ): void {
-        /** @var array<string, array<string, mixed>|null> $resettableStatefulServices */
-        $resettableStatefulServices = $container->findTaggedServiceIds('kernel.reset');
+        /** @var array<string, array<array<string, mixed>>> $resettableStatefulServices */
+        $resettableStatefulServices = array_filter(
+            $container->findTaggedServiceIds('kernel.reset'),
+            ResetMethods::tagsResetBetweenRequests(...),
+        );
         /** @var array<string, array<string, mixed>|null> $taggedStatefulServices */
         $taggedStatefulServices = $container->findTaggedServiceIds(ContainerConstants::TAG_STATEFUL_SERVICE);
         /** @var array<string> $configuredStatefulServices */
@@ -355,6 +369,10 @@ final class StatefulServicesPass implements CompilerPassInterface
             }
 
             if (!$container->has($serviceId)) {
+                continue;
+            }
+
+            if ($this->isTemplate($container, $serviceId)) {
                 continue;
             }
 
@@ -419,6 +437,81 @@ final class StatefulServicesPass implements CompilerPassInterface
     }
 
     /**
+     * Symfony 8.2 hands the profiler listener a lazy handle on the profiler instead of the profiler itself:
+     *
+     * ```php
+     * ->set('.lazy_profiler', Profiler::class)
+     *     ->factory('current')
+     *     ->args([[service('profiler')]])
+     *     ->lazy()
+     * ```
+     *
+     * The profiler is pooled, and what `service('profiler')` gives is the pool's proxy - a subclass of Profiler
+     * holding the pool in a property of its own. A native lazy proxy takes over the object its factory returns,
+     * and PHP refuses one that is not of the proxied class itself, or a subclass adding no property:
+     * "The real instance class ... is not compatible with the proxy class". The first request that reaches
+     * the profiler fails with it.
+     *
+     * Such a handle has nothing left to be lazy about - the pool's proxy defers everything to the instance of
+     * the coroutine that calls it, and is cheap to build - so it is made eager.
+     */
+    private function makeLazyHandlesOfPooledServicesEager(ContainerBuilder $container): void
+    {
+        foreach ($container->getDefinitions() as $definition) {
+            if (!$definition->isLazy() || $definition->getFactory() !== 'current') {
+                continue;
+            }
+
+            $handled = $definition->getArguments()[0][0] ?? null;
+
+            if (!$handled instanceof Reference) {
+                continue;
+            }
+
+            if (!$container->hasDefinition(sprintf('%s.swoole_coop.wrapped', $handled))) {
+                continue;
+            }
+
+            $definition->setLazy(false);
+        }
+    }
+
+    /**
+     * Bundles that build one service per firewall - or per anything else configured more than once - register
+     * a template for the copies to be made from, and leave whatever only a copy can know as an `abstract_arg()`.
+     * SecurityBundle does it for its context listener, scheb/2fa-bundle for its provider preparation listener
+     * and its authenticator. Some mark the template abstract, many do not, and the tags on it stay where they
+     * are - a copy does not inherit them - so a `kernel.reset` on the template is enough to put its id among
+     * the services to proxify.
+     *
+     * Such a definition can never be instantiated, so there is nothing to pool. Nothing uses it either, and
+     * Symfony would remove it, but a pool built around it refers to it for real, and the container then fails
+     * to dump:
+     *
+     *     Argument N of service "scheb_two_factor.security.provider_preparation_listener" is abstract:
+     *     Firewall name.
+     *
+     * So the template is left exactly as the bundle registered it, and each copy is pooled or not by the tags
+     * on its own definition.
+     */
+    private function isTemplate(ContainerBuilder $container, string $serviceId): bool
+    {
+        $definition = $container->findDefinition($serviceId);
+
+        if ($definition->isAbstract()) {
+            return true;
+        }
+
+        foreach ($definition->getArguments() as $argument) {
+            if ($argument instanceof AbstractArgument) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * A service cannot be proxified when there is no concrete class to generate the proxy from, which happens
      * when the service definition class is an interface or when it is not known at all.
      */
@@ -451,6 +544,10 @@ final class StatefulServicesPass implements CompilerPassInterface
                 continue;
             }
 
+            if ($this->isTemplate($container, $serviceId)) {
+                continue;
+            }
+
             $factoryProxifier->proxifyService($serviceId);
         }
     }
@@ -459,38 +556,62 @@ final class StatefulServicesPass implements CompilerPassInterface
         ContainerBuilder $container,
         ClassModificationProcessor $modificationProcessor,
     ): Proxifier {
-        $stabilityCheckerDefs = $container->findTaggedServiceIds(ContainerConstants::TAG_STABILITY_CHECKER);
-        /** @var array<class-string, class-string<StabilityChecker>|string> $stabilityCheckers */
-        $stabilityCheckers = [];
-
-        foreach (array_keys($stabilityCheckerDefs) as $svcId) {
-            $definition = $container->findDefinition($svcId);
-            /** @var class-string<StabilityChecker> $svcClass */
-            $svcClass = $definition->getClass();
-            /** @var class-string $supportedClass */
-            $supportedClass = call_user_func([$svcClass, 'getSupportedClass']);
-            $stabilityCheckers[$supportedClass] = $svcId;
-        }
-
-        return new Proxifier($container, $modificationProcessor, $stabilityCheckers);
+        return new Proxifier(
+            $container,
+            $modificationProcessor,
+            $this->findPairedServices($container, ContainerConstants::TAG_STABILITY_CHECKER),
+            $this->findPairedServices($container, ContainerConstants::TAG_DISPOSER),
+        );
     }
 
     /**
+     * The services of a tag, by the class each says it supports: what a pool of that class is paired with.
+     *
+     * @return array<class-string, string>
+     */
+    private function findPairedServices(ContainerBuilder $container, string $tag): array
+    {
+        $paired = [];
+
+        foreach (array_keys($container->findTaggedServiceIds($tag)) as $svcId) {
+            /** @var class-string<Disposer|StabilityChecker> $svcClass */
+            $svcClass = $container->findDefinition($svcId)->getClass();
+            $paired[$svcClass::getSupportedClass()] = $svcId;
+        }
+
+        return $paired;
+    }
+
+    /**
+     * The method each service listed by `services_resetter` is reset with between requests, "?"-prefixed
+     * when the service may not have it. A service whose methods all run only on shutdown is left out.
+     *
      * @return array<string, string>
      */
     private function getServiceResetters(ContainerBuilder $container): array
     {
         $resetterDef = $container->findDefinition('services_resetter');
-        /** @var array<string, list<string>> $resetters */
-        $resetters = $resetterDef->getArgument(1);
+        $resetMethods = $resetterDef->getArgument(1);
+        Assertion::isArray($resetMethods);
+        $resetters = [];
 
-        return array_map(static fn(array $r): string => $r[0], $resetters);
+        foreach ($resetMethods as $serviceId => $methods) {
+            $resetter = ResetMethods::betweenRequests((string) $serviceId, $methods);
+
+            if ($resetter === null) {
+                continue;
+            }
+
+            $resetters[(string) $serviceId] = $resetter;
+        }
+
+        return $resetters;
     }
 
     private function reduceServiceResetters(ContainerBuilder $container): void
     {
         $resetterDef = $container->findDefinition('services_resetter');
-        /** @var ServiceLocatorArgument $resetters */
+        /** @var IteratorArgument $resetters */
         $resetters = $resetterDef->getArgument(0);
         $resetMethods = $resetterDef->getArgument(1);
         Assertion::isArray($resetMethods);
@@ -513,6 +634,68 @@ final class StatefulServicesPass implements CompilerPassInterface
 
         $resetters->setValues($newResetters);
         $resetterDef->setArgument(1, $newResetMethods);
+    }
+
+    /**
+     * Takes the services whose pool has a resetter out of services_resetter and hands them to
+     * PooledServicesResetter, which services_resetter resets in their place. Their pool resets every instance a
+     * coroutine gives back, so a free instance never needs it, and the one a coroutine holds is reached in the
+     * pool without going through the proxy. services_resetter stays Symfony's own, so whatever type-hints it on
+     * any Symfony version still gets it.
+     */
+    private function resetPooledServicesWhereAssigned(ContainerBuilder $container, Proxifier $proxifier): void
+    {
+        $resetterDef = $container->findDefinition('services_resetter');
+        $resetters = $resetterDef->getArgument(0);
+        $resetMethods = $resetterDef->getArgument(1);
+
+        if (
+            !(
+                $resetters instanceof IteratorArgument
+                || $resetters instanceof ServiceLocatorArgument
+            )
+            || !is_array($resetMethods)
+        ) {
+            return;
+        }
+
+        $kept = [];
+        $keptMethods = [];
+        $pooled = [];
+
+        foreach ($resetters->getValues() as $serviceId => $value) {
+            $poolId = $proxifier->getPoolWithResetter((string) $value);
+
+            if ($poolId === null || !isset($resetMethods[$serviceId])) {
+                $kept[$serviceId] = $value;
+                $keptMethods[$serviceId] = $resetMethods[$serviceId] ?? null;
+
+                continue;
+            }
+
+            // PooledServicesResetter runs the methods by name - Symfony 8.2 lists them as triples, and marks those
+            // it runs only when the kernel shuts down, which a pooled instance must not get after every request
+            $methods = ResetMethods::allBetweenRequests((string) $serviceId, $resetMethods[$serviceId]);
+
+            if ($methods === []) {
+                continue;
+            }
+
+            $pooled[] = [new Reference($poolId), $methods];
+        }
+
+        if ($pooled === []) {
+            return;
+        }
+
+        $container->setDefinition(
+            self::POOLED_SERVICES_RESETTER,
+            new Definition(PooledServicesResetter::class, [$pooled, new Reference(Swoole::class)]),
+        );
+        $kept[self::POOLED_SERVICES_RESETTER] = new Reference(self::POOLED_SERVICES_RESETTER);
+        $keptMethods[self::POOLED_SERVICES_RESETTER] = ['reset'];
+        $resetters->setValues($kept);
+        $resetterDef->setArgument(1, array_filter($keptMethods, static fn(mixed $methods): bool => $methods !== null));
     }
 
     private function configureServicePoolContainer(ContainerBuilder $container, Proxifier $proxifier): void

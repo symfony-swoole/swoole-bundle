@@ -23,13 +23,14 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\MethodGe
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\MethodGenerator\MagicSet;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\MethodGenerator\StaticProxyConstructor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\MethodGenerator\Unserialize;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\PropertyGenerator\AssignedInstancesProperty;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\PropertyGenerator\ServicePoolProperty;
 
 /**
  * Generator for proxies with service pool.
  *
  * A readonly class can only be extended by a readonly class, so its proxy is generated readonly too.
- * That is possible because the proxy's one piece of state - the service pool - is written once, when
+ * That is possible because the proxy's state - the service pool and its assigned instances - is written once, when
  * the proxy is built, and the only other writes to it happen in __clone and __unserialize, where PHP
  * allows a readonly property to be initialized. What a readonly class cannot have is a static property,
  * so the public properties map becomes a constant, and the signature too, through
@@ -79,6 +80,7 @@ final readonly class ContextualAccessForwarderGenerator implements ProxyGenerato
         $publicProperties = new PublicPropertiesMap(Properties::fromReflectionClass($originalClass));
         $classGenerator->setImplementedInterfaces($interfaces);
         $classGenerator->addPropertyFromGenerator($servicePoolProperty = new ServicePoolProperty());
+        $classGenerator->addPropertyFromGenerator($assignedProperty = new AssignedInstancesProperty());
         $isPublicProperty = PublicPropertiesLookup::add($classGenerator, $publicProperties);
         $closure = static function (MethodGenerator $generatedMethod) use ($originalClass, $classGenerator): void {
             ClassGeneratorUtils::addMethodIfNotFinal($originalClass, $classGenerator, $generatedMethod);
@@ -88,17 +90,21 @@ final readonly class ContextualAccessForwarderGenerator implements ProxyGenerato
             $closure,
             array_merge(
                 array_map(
-                    $this->forwarderBuilder->buildMethodInterceptor($servicePoolProperty),
+                    $this->forwarderBuilder->buildMethodInterceptor($servicePoolProperty, $assignedProperty),
                     ProxiedMethodsFilter::getProxiedMethods($originalClass, $this->excludedMethods),
                 ),
                 [
-                    new StaticProxyConstructor($servicePoolProperty, Properties::fromReflectionClass($originalClass)),
+                    new StaticProxyConstructor(
+                        $servicePoolProperty,
+                        $assignedProperty,
+                        $originalClass,
+                    ),
                     new GetWrappedServicePoolValue($servicePoolProperty),
                     new GetContextualObject($servicePoolProperty),
                     new MagicGet($originalClass, $servicePoolProperty, $isPublicProperty),
                     new MagicSet($originalClass, $servicePoolProperty, $publicProperties, $isPublicProperty),
-                    new MagicClone($originalClass, $servicePoolProperty),
-                    new Unserialize($originalClass, $servicePoolProperty),
+                    new MagicClone($originalClass, $servicePoolProperty, $assignedProperty),
+                    new Unserialize($originalClass, $servicePoolProperty, $assignedProperty),
                 ]
             )
         );

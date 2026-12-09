@@ -47,7 +47,7 @@
         "symfony/process": "^7.4|^8.1",
         "friendsofphp/proxy-manager-lts": "^1.0.19",
         "upscale/ext-openswoole": "^26.2.0",
-        "upscale/ext-swoole": "^6.2.2"
+        "upscale/ext-swoole": "^6.2.3"
     },
     "require-dev": {
         "ext-ffi": "^8.3",
@@ -87,7 +87,7 @@
         "symfony/doctrine-messenger": "^7.4|^8.1",
         "symfony/error-handler": "^7.4|^8.1",
         "symfony/flex": "^2.4.7",
-        "symfony/form": "^7.4|^8.1",
+        "symfony/form": "^7.4.22|^8.1.10",
         "symfony/framework-bundle": "^7.4|^8.1",
         "symfony/http-client": "^7.4|^8.1",
         "symfony/mailer": "^7.4|^8.1",
@@ -128,6 +128,7 @@
         "amphp/parallel": "<2.3.3",
         "amphp/process": "<2.0.3",
         "amphp/socket": "<2.3.1",
+        "doctrine/orm": ">=3.0,<3.2",
         "doctrine/persistence": "<3.4.3",
         "laravel/serializable-closure": "<2.0.9",
         "revolt/event-loop": "<1.0.8",
@@ -144,6 +145,7 @@
         "symfony/event-dispatcher-contracts": "<3.5.1",
         "symfony/expression-language": "<6.4.32",
         "symfony/filesystem": "<6.4.24",
+        "symfony/form": "<7.4.22 || >=8.0,<8.1.10",
         "symfony/framework-bundle": "<6.4.33",
         "symfony/http-foundation": "<6.4.33",
         "symfony/http-kernel": "<6.4.33",
@@ -245,7 +247,7 @@
         "sort-packages": true,
         "platform": {
             "ext-openswoole": "v26.2.0",
-            "ext-swoole": "6.2.2"
+            "ext-swoole": "6.2.3"
         },
         "allow-plugins": {
             "phpstan/extension-installer": true,

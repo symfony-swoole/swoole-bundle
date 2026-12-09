@@ -173,15 +173,18 @@ final class SwooleServerHMRRestartRequiredTest extends ServerTestCase
             $serverRun->stop();
         }
 
-        // Deliberately no assertion that HMR never paused here, although that was the first thing this
-        // control tried to say. The container tracks the controller directory through a GlobResource,
-        // so rewriting the controller - the very edit that proves the reload works - also makes the
-        // container stale, and a pause on a later tick is then correct rather than a defect. Which of
-        // the two ticks comes first depends on timing, so the assertion held locally and failed under
-        // coverage on CI.
-        //
-        // The response assertion above already carries this test's meaning: the change was applied, so
-        // HMR was not paused at the moment that mattered.
+        // Nothing in this test makes the container stale, so HMR must not have paused at any point. An
+        // in-place rewrite of the controller does not count: it sits in a directory the container
+        // excludes whole, and the GlobResource over the rest hashes paths, not mtimes. This assertion
+        // was dropped once, as a race between a reload and a pause, but the pause came from another
+        // parallel worker rendering its own controller copy beside this one while a file-pattern
+        // exclude was in place - which also failed the response assertion above, now and then, when
+        // the pause got in first.
+        self::assertStringNotContainsString(
+            self::PAUSE_MESSAGE,
+            $this->serverLog(),
+            'HMR paused while nothing had made the container stale.',
+        );
     }
 
     private function startServer(): Process

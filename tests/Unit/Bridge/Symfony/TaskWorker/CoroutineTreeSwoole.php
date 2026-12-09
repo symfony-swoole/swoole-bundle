@@ -57,6 +57,14 @@ final class CoroutineTreeSwoole implements Swoole
     }
 
     /**
+     * The coroutine running when it is asked: code generated from it does not follow later switches.
+     */
+    public function coroutineIdExpression(): string
+    {
+        return (string) $this->running;
+    }
+
+    /**
      * @return ArrayObject<array-key, mixed>|null
      */
     public function getCoroutineContext(int $cid): ?ArrayObject

@@ -7,6 +7,8 @@ use ProxyManager\FileLocator\FileLocator;
 use ProxyManager\GeneratorStrategy\FileWriterGeneratorStrategy;
 use ProxyManager\Signature\SignatureGenerator;
 use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
+use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\ConnectionDisposer;
+use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\ConnectionStabilityChecker;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\ORM\EntityManagerStabilityChecker;
 use SwooleBundle\SwooleBundle\Bridge\OpenSwoole\Metrics\MetricsProvider as OpenSwooleMetricsProvider;
 use SwooleBundle\SwooleBundle\Bridge\Swoole\Metrics\MetricsProvider as SwooleMetricsProvider;
@@ -25,6 +27,11 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Signature\ReadonlyA
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Signature\ReadonlyAwareSignatureChecker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\UnmanagedFactoryInstantiator;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Event\WorkerExitedEvent;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Event\WorkerStartedEvent;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\EventDispatcherStabilityChecker;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\HttpKernelTraceableEventDispatcherStabilityChecker;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\EventDispatcher\TraceableEventDispatcherStabilityChecker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\DefaultRequestFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\DefaultResponseProcessorInjector;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\EndResponseProcessor;
@@ -45,10 +52,13 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\ServiceResettingTransport
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Router\LockingConfigCacheFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Router\LockingLoader;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RunningCommand;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\StopCheck;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WorkerStopSignal;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use SwooleBundle\SwooleBundle\Common\System\Extension;
 use SwooleBundle\SwooleBundle\Common\System\System;
 use SwooleBundle\SwooleBundle\Component\AtomicCounter;
+use SwooleBundle\SwooleBundle\Component\Concurrency\ConsumerRetention;
 use SwooleBundle\SwooleBundle\Component\ExceptionArrayTransformer;
 use SwooleBundle\SwooleBundle\Component\GeneratedCollection;
 use SwooleBundle\SwooleBundle\Component\Locking\Channel\ChannelMutex;
@@ -132,6 +142,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $parameters->set('swoole_bundle.coroutines_support.stability_checkers', []);
 
     $parameters->set('swoole_bundle.coroutines_support.max_service_instances', 100000);
+
+    $parameters->set('swoole_bundle.coroutines_support.max_idle_service_instances', null);
 
     $parameters->set('swoole_bundle.cache_dir_name', 'swoole_bundle');
 
@@ -446,7 +458,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->arg('$containerFile', '%kernel.cache_dir%/%kernel.container_class%.php');
 
     $services->set(Generator::class)
-        ->arg('$configuration', service('swoole_bundle.service_proxy_configuration'));
+        ->arg('$configuration', service('swoole_bundle.service_proxy_configuration'))
+        ->arg('$swoole', service(Swoole::class));
 
     $services->set(
         'swoole_bundle.unmanaged_factory_proxy_factory',
@@ -496,10 +509,26 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->arg('$servicePoolContainer', service(ServicePoolContainer::class));
 
     $services->set(ServicePoolContainer::class)
-        ->arg('$poolEntries', []);
+        ->arg('$poolEntries', [])
+        ->arg('$swoole', service(Swoole::class));
 
     $services->set(EntityManagerStabilityChecker::class)
         ->tag('swoole_bundle.stability_checker');
+
+    $services->set(ConnectionStabilityChecker::class)
+        ->tag('swoole_bundle.stability_checker');
+
+    $services->set(EventDispatcherStabilityChecker::class)
+        ->tag('swoole_bundle.stability_checker');
+
+    $services->set(TraceableEventDispatcherStabilityChecker::class)
+        ->tag('swoole_bundle.stability_checker');
+
+    $services->set(HttpKernelTraceableEventDispatcherStabilityChecker::class)
+        ->tag('swoole_bundle.stability_checker');
+
+    $services->set(ConnectionDisposer::class)
+        ->tag('swoole_bundle.disposer');
 
     $services->set(KernelCloner::class)
         ->arg('$kernel', service('kernel_original'));
@@ -565,6 +594,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->arg('$swoole', service(Swoole::class))
         ->public();
 
+    // EXPERIMENTAL. Registered whether or not task worker commands are configured, for the same reason:
+    // a command written against it has to run unchanged under a supervisor, where it answers no and the
+    // command's own signal handling does the stopping. The stop signal only exists alongside commands.
+    $services->set(StopCheck::class)
+        ->arg('$swoole', service(Swoole::class))
+        ->arg('$stopSignal', service(WorkerStopSignal::class)->nullOnInvalid());
+
     $services->set(LockingLoader::class)
         ->arg(
             '$mutex',
@@ -578,4 +614,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             inline_service(ChannelMutex::class)
                 ->factory([service('swoole_bundle.service_pool.locking'), 'newMutex']),
         );
+
+    // What a write queue's consumer holds - a log file - is kept from a worker's start until it begins to exit,
+    // which is what lets it go: an exiting worker waits for its coroutines.
+    $services->set(ConsumerRetention::class)
+        ->tag('kernel.event_listener', [
+            'event' => WorkerStartedEvent::NAME,
+            'method' => 'retain',
+        ])
+        ->tag('kernel.event_listener', [
+            'event' => WorkerExitedEvent::NAME,
+            'method' => 'release',
+        ]);
 };

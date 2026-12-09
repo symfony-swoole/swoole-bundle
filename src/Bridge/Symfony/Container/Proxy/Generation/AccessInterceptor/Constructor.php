@@ -8,11 +8,10 @@ use Laminas\Code\Generator\PropertyGenerator;
 use Laminas\Code\Reflection\MethodReflection;
 use Laminas\Code\Reflection\ParameterReflection;
 use ProxyManager\Generator\MethodGenerator;
-use ProxyManager\ProxyGenerator\Util\Properties;
-use ProxyManager\ProxyGenerator\Util\UnsetPropertiesGenerator;
 use ReflectionClass;
 use ReflectionMethod;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\AccessInterceptorState;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\UnsetProperties;
 
 /**
  * The `__construct()` of a readonly access interceptor proxy, for a proxy built with `new` rather than
@@ -43,7 +42,7 @@ final class Constructor extends MethodGenerator
             . ");\n"
             . '    $this->' . $stateName . ' = new \\' . AccessInterceptorState::class
             . '($reflection->newInstanceWithoutConstructor());' . "\n"
-            . UnsetPropertiesGenerator::generateSnippet(Properties::fromReflectionClass($originalClass), 'this')
+            . UnsetProperties::generateSnippet($originalClass, 'this')
             . '}'
             . ($originalConstructor !== null ? self::originalConstructorCall($originalConstructor, $stateName) : '')
         );
