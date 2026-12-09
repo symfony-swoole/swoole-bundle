@@ -145,6 +145,16 @@ final class StatefulServicesPass implements CompilerPassInterface
         // Both properties are cleared in a finally at the end of a root dispatch, so a coroutine's
         // instance comes back to the pool empty and no resetter is needed.
         'messenger.middleware.dispatch_after_current_bus',
+        // New in Symfony 8.2, and the same shape: the flow context middleware keeps the envelopes being
+        // handled on itself, in $handling - pushed before the rest of the bus runs and popped in a finally
+        // after - and a message dispatched while one is handled takes its propagated stamps from end() of
+        // that stack, and its CausationStamp too when identity stamps are on. Shared, the stack holds
+        // every coroutine's handling at once: a request dispatching while a consumer handles a message is
+        // stamped as caused by it, and carries its stamps on.
+        //
+        // The stack balances itself, so a coroutine's instance comes back to the pool empty and no
+        // resetter is needed.
+        'messenger.middleware.flow_context',
         // Messenger's own reset listener, which holds per-consumer state from Symfony 8.1 on: every
         // messenger:consume calls setInterval() at start-up, and a counter of its own decides which
         // message the reset falls on. Two consumers in one task worker share both, so the second one's
