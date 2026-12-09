@@ -84,7 +84,9 @@ final class Symfony63PlusBuilder implements Builder
         }
 
         $codeExtractor = new ContainerSourceCodeExtractor($containerSource);
-        $overriddenSource = str_replace('class ' . $containerClass, 'class ' . $overriddenClass, $containerSource);
+        $overriddenSource = LazyClosureCodeRewriter::rewrite(
+            str_replace('class ' . $containerClass, 'class ' . $overriddenClass, $containerSource),
+        );
 
         // dump opcache.blacklist_filename
         $blacklistFile = implode(
@@ -426,6 +428,7 @@ final class Symfony63PlusBuilder implements Builder
         $codeExtractor = new ContainerSourceCodeExtractor($origContent);
         $overriddenContent = str_replace($class, $overriddenClass, $origContent);
         $overriddenContent = str_replace('self::do(', 'static::do(', $overriddenContent);
+        $overriddenContent = LazyClosureCodeRewriter::rewrite($overriddenContent);
         // Written, not renamed into place. The rename that used to be here moved the generated factory out
         // of the way and was then overwritten by this same dump, so its only lasting effect was a moment in
         // which the path Symfony's container includes did not exist at all - long enough for another process
