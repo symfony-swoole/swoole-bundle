@@ -19,7 +19,7 @@ final class SwooleHttpServerMockFactory
             return SwooleHttpServerMockOpenSwoole26::make();
         }
 
-        if ($system->extension()->isSwoole() && str_starts_with($system->version()->toString(), '6.2.')) {
+        if ($system->extension()->isSwoole() && str_starts_with($system->version()->toString(), '6.3.')) {
             return SwooleHttpServerMockSwoole6::make();
         }
 
