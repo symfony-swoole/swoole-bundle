@@ -324,12 +324,14 @@ final class LazyObjectMemory
     }
 
     /**
-     * How many references there are to the object, not counting the ones this call makes itself.
+     * How many references there are to the object, not counting the one this call makes itself.
+     *
+     * @phpstan-impure the answer is another one once something else holds the object
      */
     public static function referenceCount(object $object): int
     {
-        // this method's argument, and raw()'s
-        return self::raw($object)->gc->refcount - 2;
+        // This method's argument. The one raw() had is gone again: the count is read when raw() has returned.
+        return self::raw($object)->gc->refcount - 1;
     }
 
     /**
