@@ -13,7 +13,7 @@ use SwooleBundle\SwooleBundle\Common\Adapter\WaitGroup;
  */
 // phpcs:disable SlevomatCodingStandard.Classes.ForbiddenPublicProperty.ForbiddenPublicProperty
 // phpcs:ignore SlevomatCodingStandard.Classes.RequireAbstractOrFinal.ClassNeitherAbstractNorFinal
-class Service
+class Service implements Describable
 {
     public static int $destructed = 0;
 

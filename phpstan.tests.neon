@@ -26,7 +26,17 @@ parameters:
             path: tests/Unit/Bridge/Symfony/Container/LazyObjectsTest.php
             reportUnmatched: false
         -
-            message: '#Call to an undefined method ReflectionClass<.+>::(isUninitializedLazyObject|getLazyInitializer)\(\)\.#'
-            path: tests/Unit/Bridge/Symfony/Container/CoroutineSafeLazyGhostTest.php
+            message: '#Call to an undefined method ReflectionClass<.+>::(isUninitializedLazyObject|getLazyInitializer|initializeLazyObject)\(\)\.#'
+            paths:
+                - tests/Unit/Bridge/Symfony/Container/CoroutineSafeLazyGhostTest.php
+                - tests/Unit/Bridge/Symfony/Container/CoroutineSafeLazyProxyTest.php
+            reportUnmatched: false
+        # var-exporter generates lazy ghosts, and lazy proxies of classes, up to Symfony 7.4 only. The tests
+        # ask whether it does: an analysis with 7.4 knows that it does, and one with 8 that it does not.
+        -
+            message: '#(Call to function (method_exists|trait_exists)\(\) with .+ will always evaluate to (true|false)|Call to an undefined static method Symfony\\Component\\VarExporter\\ProxyHelper::generateLazyGhost\(\)|Class Symfony\\Component\\VarExporter\\LazyProxyTrait not found|Unreachable statement)#'
+            paths:
+                - tests/Unit/Bridge/Symfony/Container/CoroutineSafeVarExporterLazyGhostTest.php
+                - tests/Unit/Bridge/Symfony/Container/CoroutineSafeVarExporterLazyProxyTest.php
             reportUnmatched: false
     tmpDir: /tmp/phpstan_tests

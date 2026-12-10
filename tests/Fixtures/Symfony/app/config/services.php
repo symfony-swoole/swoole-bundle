@@ -14,6 +14,8 @@ use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\Decorati
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\DefaultDummyService;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\DummyService;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\InMemoryRepository;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyService\FactoryBuiltLazyService;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyService\SlowLazyServiceFactory;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\RepositoryFactory;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\UnusedServiceToRemove;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -125,6 +127,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set('inmemory_repository_resetter', SimpleResetter::class)
         ->arg('$resetFn', 'reset');
+
+    // lazy and built by a factory, which makes it a lazy proxy and not a ghost
+    $services->set(FactoryBuiltLazyService::class)
+        ->factory([SlowLazyServiceFactory::class, 'create'])
+        ->lazy();
 
     $services->set(UnusedServiceToRemove::class)
         ->tag('kernel.reset', [

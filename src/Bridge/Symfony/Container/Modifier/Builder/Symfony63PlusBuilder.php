@@ -85,11 +85,11 @@ final class Symfony63PlusBuilder implements Builder
         }
 
         $codeExtractor = new ContainerSourceCodeExtractor($containerSource);
-        $overriddenSource = LazyClosureCodeRewriter::rewrite(
+        $overriddenSource = LazyObjectCodeRewriter::rewrite(LazyClosureCodeRewriter::rewrite(
             $this->callGettersThroughWrappers(
                 str_replace('class ' . $containerClass, 'class ' . $overriddenClass, $containerSource),
             ),
-        );
+        ));
 
         // dump opcache.blacklist_filename
         $blacklistFile = implode(
@@ -308,7 +308,11 @@ final class Symfony63PlusBuilder implements Builder
 
         // Every getter takes the container; the factory of a lazy service takes $lazyLoad as well.
         return $method->getNumberOfParameters() > 1
-            ? $this->generateLazyGetter($methodName, $internals)
+            ? $this->generateLazyGetter(
+                $methodName,
+                $internals,
+                $this->isInitializedWhenMade($extractor->getMethodCode($method)),
+            )
             : $this->generateCasualGetter($methodName, $internals);
     }
 
@@ -334,9 +338,23 @@ final class Symfony63PlusBuilder implements Builder
     }
 
     /**
+     * Whether the lazy service a factory makes has to be initialized there and then: a lazy object other than
+     * the ones {@see LazyObjectCodeRewriter} puts into the factory, which are safe to initialize on first use
+     * and stay lazy.
+     *
+     * `if (true === $lazyLoad)` is Symfony's own marker for the factory of a lazy service: the branch that
+     * hands out the lazy object.
+     */
+    private function isInitializedWhenMade(string $factoryCode): bool
+    {
+        return str_contains($factoryCode, 'if (true === $lazyLoad)')
+            && !LazyObjectCodeRewriter::makesOnlySafeLazyObjects($factoryCode);
+    }
+
+    /**
      * @param ContainerMethodInternals $internals
      */
-    private function generateLazyGetter(string $methodName, array $internals): string
+    private function generateLazyGetter(string $methodName, array $internals, bool $isInitializedWhenMade): string
     {
         $sharedCheck = PHP_EOL;
         $registry = null;
@@ -364,7 +382,9 @@ final class Symfony63PlusBuilder implements Builder
                 EOF;
         }
 
-        [$beforeFactory, $afterFactory] = $this->generateLazyServiceInitialization($methodName, $registry);
+        [$beforeFactory, $afterFactory] = $isInitializedWhenMade
+            ? $this->generateLazyServiceInitialization($methodName, $registry)
+            : ['', ''];
 
         return <<<EOF
                     protected static function $methodName(\$container, \$lazyLoad = true) {
@@ -381,7 +401,7 @@ final class Symfony63PlusBuilder implements Builder
             {$beforeFactory}
                             \$return = parent::{$methodName}(\$container, \$lazyLoad);
             {$afterFactory}
-                            if (\$lazyLoad !== true) \$container->lazyInitializedShared['$methodName'] = \$return;
+                            if (\$lazyLoad === false) \$container->lazyInitializedShared['$methodName'] = \$return;
                         } finally {
                             self::\$mutex->release();
                         }
@@ -461,7 +481,7 @@ final class Symfony63PlusBuilder implements Builder
         $overriddenContent = str_replace($class, $overriddenClass, $origContent);
         $overriddenContent = str_replace('self::do(', 'static::do(', $overriddenContent);
         $overriddenContent = LazyClosureCodeRewriter::rewrite($overriddenContent);
-        $overriddenContent = LazyGhostCodeRewriter::rewrite($overriddenContent);
+        $overriddenContent = LazyObjectCodeRewriter::rewrite($overriddenContent);
         // Written, not renamed into place. The rename that used to be here moved the generated factory out
         // of the way and was then overwritten by this same dump, so its only lasting effect was a moment in
         // which the path Symfony's container includes did not exist at all - long enough for another process
@@ -500,12 +520,7 @@ final class Symfony63PlusBuilder implements Builder
                 EOF;
         }
 
-        // Symfony's own marker for the factory of a lazy service: the branch that hands out the lazy object.
-        // A native ghost was rewritten above into one that is safe to initialize on first use, and stays lazy.
-        // Every other kind of lazy object is initialized here and now.
-        $isInitializedHere = str_contains($overriddenContent, 'if (true === $lazyLoad)')
-            && !LazyGhostCodeRewriter::isRewritten($overriddenContent);
-        [$beforeFactory, $afterFactory] = $isInitializedHere
+        [$beforeFactory, $afterFactory] = $this->isInitializedWhenMade($overriddenContent)
             ? $this->generateLazyServiceInitialization($overriddenClass, $registry)
             : ['', ''];
 
@@ -556,14 +571,19 @@ final class Symfony63PlusBuilder implements Builder
     }
 
     /**
-     * The code a lazy service's factory gets around the call making the lazy object, which initializes the
-     * object before anything else can reach it.
+     * The code the factory of a lazy service gets around the call making the lazy object, which initializes
+     * the object before anything else can reach it. For a lazy object the bundle does not know.
      *
-     * A lazy object cannot be initialized safely once it has been handed out: PHP marks it initialized before
-     * running the initializer, on the object and not on the coroutine, so a coroutine touching it while another
-     * one is inside the initializer and has yielded reads properties the constructor has not set yet. It is
-     * therefore initialized here, while the container mutex is held - which gives up the laziness, the price
-     * of a lazy service being whole for every coroutine.
+     * The lazy objects Symfony itself generates do not come here: {@see LazyObjectCodeRewriter} replaces each
+     * with one of the bundle's, which is safe to initialize on first use, and they stay lazy. What does is a
+     * lazy object made in another way - by a proxy dumper of an application's own, or by a Symfony that
+     * generates them differently than the ones the rewrite was written for.
+     *
+     * Such an object cannot be trusted to initialize safely once it has been handed out: PHP marks a native
+     * lazy object initialized before running the initializer, on the object and not on the coroutine, so a
+     * coroutine touching it while another one is inside the initializer and has yielded reads properties the
+     * constructor has not set yet. It is therefore initialized here, while the container mutex is held -
+     * which gives up the laziness, the price of the service being whole for every coroutine.
      *
      * Symfony has already stored the object in the container by then, and some code reads it from there without
      * the mutex: a service locator, a lazy closure's initializer, BlockingContainer::get() when no get() is in
@@ -575,18 +595,6 @@ final class Symfony63PlusBuilder implements Builder
      *
      * Only `$lazyLoad === true` makes the lazy object. Called with the object, the factory is the initializer
      * constructing it; with `false`, it builds the object a lazy proxy forwards to.
-     *
-     * A native ghost does not come here: {@see LazyGhostCodeRewriter} makes it one that is safe to initialize on
-     * first use, and it stays lazy. What is still initialized here:
-     * - the lazy objects of PHP 8.3, which are var-exporter's and have no such state to put back;
-     * - a lazy service built by a factory, which PHP 8.4 makes a native proxy. The instance its factory returns
-     *   may be shared with others or of a subclass, so it cannot be moved into a ghost, and several
-     *   initializations of one proxy at once are not safe in PHP: the one finishing second releases the
-     *   proxy's initializer a second time (zend_lazy_object_init_proxy()).
-     *
-     * TODO: keep those lazy as well, with a proxy of the bundle's own in place of Symfony's lazy object,
-     * generated like the contextual proxies (Proxy\Generation\ContextualAccessForwarderGenerator), whose
-     * methods build the service on first call while holding BlockingContainer's mutex.
      *
      * @return array{string, string} the code to run before the factory call, and after it
      */

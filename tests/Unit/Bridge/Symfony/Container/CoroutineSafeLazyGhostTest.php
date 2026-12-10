@@ -14,8 +14,7 @@ use RuntimeException;
 use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\BlockingContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoroutineSafeLazyGhost;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\LazyGhostMemory;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Modifier\Builder\LazyGhostCodeRewriter;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\LazyObjectMemory;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use SwooleBundle\SwooleBundle\Coroutine\CoroutinePool;
 use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\LazyGhost\Service;
@@ -25,8 +24,7 @@ use Throwable;
  * A lazy ghost touched by several coroutines at once, the first of them yielding in the constructor.
  */
 #[CoversClass(CoroutineSafeLazyGhost::class)]
-#[CoversClass(LazyGhostMemory::class)]
-#[CoversClass(LazyGhostCodeRewriter::class)]
+#[CoversClass(LazyObjectMemory::class)]
 #[RequiresPhp('>= 8.4.0')]
 final class CoroutineSafeLazyGhostTest extends TestCase
 {
@@ -183,29 +181,26 @@ final class CoroutineSafeLazyGhostTest extends TestCase
         self::assertSame('renamed through the kept one', $ghost->name);
     }
 
-    public function testSymfonysGeneratedGhostIsRewritten(): void
+    /**
+     * The constructor runs on another instance, so the ghost has nothing to answer with meanwhile. It says so,
+     * instead of building itself again from inside its own construction.
+     */
+    public function testUsingItWhileItIsBeingConstructedFails(): void
     {
-        $initializer = 'static function ($proxy) use ($container) { static::do($container, $proxy); }';
-        $generated = "return \$container->privates['foo'] = new \\ReflectionClass('App\\Foo')"
-            . '->newLazyGhost(' . $initializer . ');';
+        $ghost = null;
+        // phpcs:ignore SlevomatCodingStandard.PHP.DisallowReference
+        $ghost = $this->ghost(static function () use (&$ghost): void {
+            self::assertInstanceOf(Service::class, $ghost);
+            $ghost->describe();
+        });
 
-        $rewritten = LazyGhostCodeRewriter::rewrite($generated);
+        $results = $this->fromCoroutines(static fn(): string => $ghost->describe());
 
-        self::assertSame(
-            "return \$container->privates['foo'] = \\" . CoroutineSafeLazyGhost::class
-                . "::create('App\\Foo', " . $initializer . ');',
-            $rewritten,
-        );
-        self::assertTrue(LazyGhostCodeRewriter::isRewritten($rewritten));
-        self::assertFalse(LazyGhostCodeRewriter::isRewritten($generated));
-    }
+        foreach ($results as $result) {
+            self::assertStringStartsWith('LogicException: The lazy service of class "' . Service::class, $result);
+        }
 
-    public function testALazyProxyOfAFactoryIsLeftAlone(): void
-    {
-        $generated = "return \$container->privates['foo'] = new \\ReflectionClass('App\\Foo')"
-            . '->newLazyProxy(static fn () => static::do($container, false));';
-
-        self::assertSame($generated, LazyGhostCodeRewriter::rewrite($generated));
+        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($ghost));
     }
 
     /**
