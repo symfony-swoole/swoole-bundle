@@ -8,23 +8,23 @@ use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SwooleBundle\SwooleBundle\Client\HttpClient;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Controller\LazyServiceController;
-use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyService\SlowlyConstructedLazyService;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ServerTestCase;
 use Throwable;
 
 /**
  * A lazy service has to be whole for every coroutine touching it, including those touching it while another
- * coroutine is still running its constructor.
+ * coroutine is still building it - and it has to stay lazy until one does.
  *
- * Symfony hands out a lazy service as an empty object - a native lazy ghost on PHP 8.4, a var-exporter ghost
- * before - and runs the constructor on it when something first touches it. PHP marks a native ghost
- * initialized before it calls the initializer, so that the constructor can set the properties, and that
- * mark is on the object, not on the coroutine. While one coroutine is running the constructor and has
- * yielded - waiting for the container mutex, or doing I/O - a second coroutine touching the object finds
- * it initialized and reads properties the constructor has not set yet: "Typed property ... must not be
- * accessed before initialization", or the default value of a property without a type.
+ * Symfony hands out a lazy service as an empty object and builds it when something first touches it: a ghost,
+ * on which it runs the constructor, or a proxy, which forwards to what a factory returns. PHP 8.4 has both
+ * natively, and var-exporter generates them before. Either way the object is marked initialized before the
+ * constructor or the factory runs, and that mark is on the object, not on the coroutine. While one coroutine
+ * is building the service and has yielded - waiting for the container mutex, or doing I/O - a second
+ * coroutine touching the object finds it initialized and reads properties nothing has set yet: "Typed
+ * property ... must not be accessed before initialization", or the default value of a property without a
+ * type. With a var-exporter proxy it calls the factory a second time instead, and gets an instance of its own.
  *
- * @see \SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Modifier\Builder\Symfony63PlusBuilder
+ * @see \SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Modifier\Builder\LazyObjectCodeRewriter
  */
 final class LazyServiceCoroutineSafetyTest extends ServerTestCase
 {
@@ -82,6 +82,8 @@ final class LazyServiceCoroutineSafetyTest extends ServerTestCase
                 $warmUp['statusCode'],
                 sprintf("warm-up #%d failed:\n%s", $i, mb_substr($warmUp['body'], 0, 2000)),
             );
+            // The bundle makes both lazy services safe to build on first use, so nothing has built them yet.
+            self::assertSame(LazyServiceController::WARMED_UP_LAZY, $warmUp['body']);
         }
 
         self::assertCount(self::CONCURRENT_REQUESTS, $responses);
@@ -92,11 +94,11 @@ final class LazyServiceCoroutineSafetyTest extends ServerTestCase
                 $response['statusCode'],
                 sprintf("response #%d failed:\n%s", $i, mb_substr($response['body'], 0, 2000)),
             );
-            self::assertSame(SlowlyConstructedLazyService::GREETING, $response['body']);
+            self::assertSame(LazyServiceController::GREETINGS, $response['body']);
         }
 
-        // A lazy service is also what breaks a circular reference between constructors, and the
-        // initialization the bundle brings forward must not build either end twice.
+        // A lazy service is also what breaks a circular reference between constructors, and neither end may
+        // be built twice.
         self::assertNotNull($cycle);
         self::assertSame(200, $cycle['statusCode']);
         self::assertSame(LazyServiceController::ONE_INSTANCE_EACH, $cycle['body']);

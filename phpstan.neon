@@ -58,4 +58,37 @@ parameters:
             message: '#Call to an undefined method ReflectionClass<object>::(isUninitializedLazyObject|initializeLazyObject)\(\)\.#'
             path: src/Bridge/Symfony/Container/LazyObjects.php
             reportUnmatched: false
+        # Fields of PHP's own structs, read and written through FFI: CData declares none of them. And the one
+        # function of PHP's the class binds, which FFI declares no more than the fields.
+        -
+            identifier: property.notFound
+            path: src/Bridge/Symfony/Container/LazyObjectMemory.php
+        -
+            message: '#Call to an undefined method FFI::zend_hash_index_find\(\)\.#'
+            path: src/Bridge/Symfony/Container/LazyObjectMemory.php
+        # PHP 8.4's lazy objects, used only by code generated for PHP 8.4: an analysis on PHP 8.3 knows
+        # neither the methods nor the constant, and one on 8.4 knows them - hence reportUnmatched.
+        -
+            message: '#(Call to an undefined method ReflectionClass<.+>::(newLazyGhost|newLazyProxy|resetAsLazyProxy|initializeLazyObject)\(\)|Access to undefined constant ReflectionClass(<object>)?::SKIP_DESTRUCTOR)\.#'
+            paths:
+                - src/Bridge/Symfony/Container/CoroutineSafeLazyGhost.php
+                - src/Bridge/Symfony/Container/CoroutineSafeLazyProxy.php
+                - src/Bridge/Symfony/Container/LazyObjectMemory.php
+            reportUnmatched: false
+        # The factories given to newLazyProxy() return whatever the service's factory did, on purpose: PHP is
+        # the one to refuse what is not an instance, with its own error. Only an analysis on PHP 8.4 knows the
+        # method - hence reportUnmatched.
+        -
+            message: '#Parameter \#1 \$factory of method ReflectionClass<object>::newLazyProxy\(\) expects callable\(object\): object#'
+            path: src/Bridge/Symfony/Container/CoroutineSafeLazyProxy.php
+            reportUnmatched: false
+        # What var-exporter's lazy ghosts keep their state in, up to Symfony 7.4, which is the only place the
+        # class is used: an analysis with Symfony 8 finds none of it - hence reportUnmatched.
+        -
+            identifiers:
+                - method.notFound
+                - property.notFound
+                - classConstant.notFound
+            path: src/Bridge/Symfony/Container/CoroutineSafeVarExporterLazyGhost.php
+            reportUnmatched: false
     tmpDir: /tmp/phpstan_src
