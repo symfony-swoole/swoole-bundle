@@ -7,6 +7,7 @@ namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container;
 use Closure;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -17,6 +18,8 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoroutineSafeLazyGhost;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\LazyObjectMemory;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use SwooleBundle\SwooleBundle\Coroutine\CoroutinePool;
+use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\LazyGhost\ReadonlySelfBoundService;
+use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\LazyGhost\SelfBoundService;
 use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\LazyGhost\Service;
 use Throwable;
 
@@ -179,6 +182,43 @@ final class CoroutineSafeLazyGhostTest extends TestCase
 
         $kept->rename('renamed through the kept one');
         self::assertSame('renamed through the kept one', $ghost->name);
+    }
+
+    /**
+     * The closure is bound to the instance the constructor ran on, whose properties the ghost has taken. It
+     * is the one reference to that instance, which is enough for it to become a proxy of the ghost.
+     *
+     * @param class-string<ReadonlySelfBoundService|SelfBoundService> $class
+     */
+    #[DataProvider('servicesKeepingThemselvesInAClosureOfTheirOwn')]
+    public function testAClosureTheConstructorKeptInTheServiceItselfReadsTheBuiltService(string $class): void
+    {
+        $ghost = CoroutineSafeLazyGhost::create($class, static function (object $instance): void {
+            self::assertTrue(method_exists($instance, '__construct'));
+            $instance->__construct('ghost', '!');
+        });
+        self::assertInstanceOf($class, $ghost);
+
+        self::assertSame(
+            array_fill(0, self::COROUTINES, 'hello ghost!'),
+            $this->fromCoroutines(static fn(): string => $ghost->greet()),
+        );
+
+        if (!$ghost instanceof SelfBoundService) {
+            return;
+        }
+
+        $ghost->rename('renamed ghost');
+        self::assertSame('hello renamed ghost!', $ghost->greet());
+    }
+
+    /**
+     * @return iterable<string, array{class-string<ReadonlySelfBoundService|SelfBoundService>}>
+     */
+    public static function servicesKeepingThemselvesInAClosureOfTheirOwn(): iterable
+    {
+        yield 'a class' => [SelfBoundService::class];
+        yield 'a readonly class' => [ReadonlySelfBoundService::class];
     }
 
     /**
