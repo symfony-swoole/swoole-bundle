@@ -1,3 +1,36 @@
+# [0.36.0](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.6...v0.36.0) (2026-12-10)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.6...v0.36.0)
+
+### Bug Fixes
+
+* **bundle:** the extension extends the DependencyInjection component's Extension ([#466](https://github.com/symfony-swoole/swoole-bundle/issues/466)) ([4388f2e](https://github.com/symfony-swoole/swoole-bundle/commit/4388f2ef900b5e5f3753daaa026dafc3c401437e))
+* **container:** inline container factories work with coroutines again ([#462](https://github.com/symfony-swoole/swoole-bundle/issues/462)) ([012d09b](https://github.com/symfony-swoole/swoole-bundle/commit/012d09b5e96bfe783c98eaef57478df7f9db8c8c))
+* **container:** template definitions are not pooled as stateful services ([#451](https://github.com/symfony-swoole/swoole-bundle/issues/451)) ([893c481](https://github.com/symfony-swoole/swoole-bundle/commit/893c481e182aaa47310f1366eede5cc548dc8c4e))
+* **coroutines:** a closure a lazy service's constructor kept reads the built service ([#465](https://github.com/symfony-swoole/swoole-bundle/issues/465)) ([646d065](https://github.com/symfony-swoole/swoole-bundle/commit/646d065da6a0ed330285f4cd45193ab6ef7616a2))
+* **coroutines:** a lazy closure answers coroutines calling it while it is initialized ([#460](https://github.com/symfony-swoole/swoole-bundle/issues/460)) ([f152670](https://github.com/symfony-swoole/swoole-bundle/commit/f152670075b0bc0ee4ee5ea65e05bdc317ef1bb3))
+* **coroutines:** a lazy service is whole for every coroutine touching it ([#461](https://github.com/symfony-swoole/swoole-bundle/issues/461)) ([06c813f](https://github.com/symfony-swoole/swoole-bundle/commit/06c813f347b7e74bc6e80a1069958fe3d7b7f07d))
+* **coroutines:** a pooled instance is not taken while the coroutine that gave it back still runs ([#450](https://github.com/symfony-swoole/swoole-bundle/issues/450)) ([e06a5c5](https://github.com/symfony-swoole/swoole-bundle/commit/e06a5c5fd34b8e01d7d1a278e91b86b699704101))
+* **coroutines:** max_concurrency limits requests in the bundle, with a bounded queue ([#456](https://github.com/symfony-swoole/swoole-bundle/issues/456)) ([f839376](https://github.com/symfony-swoole/swoole-bundle/commit/f839376075d1413d19cab1eff76005c917b9b34f))
+* **coroutines:** Symfony 8.2's new per-request state is per coroutine ([#459](https://github.com/symfony-swoole/swoole-bundle/issues/459)) ([a926c54](https://github.com/symfony-swoole/swoole-bundle/commit/a926c54503131bca568a0b632dfd04c9989f962c))
+* **doctrine:** the alive keeper keeps its ping times in a safer property ([#448](https://github.com/symfony-swoole/swoole-bundle/issues/448)) ([c618644](https://github.com/symfony-swoole/swoole-bundle/commit/c6186441dc0e71ba9d83567194c913cb6f25c2e7))
+* **form:** the form renderer is pooled without a resetter, as symfony/form 7.4.22 and 8.1.10 clean up after a failed render ([#446](https://github.com/symfony-swoole/swoole-bundle/issues/446)) ([d4db003](https://github.com/symfony-swoole/swoole-bundle/commit/d4db0036de136cbd7661fdf291c0fee186a86a79))
+* **session:** a session the request left as it was is not written back ([#453](https://github.com/symfony-swoole/swoole-bundle/issues/453)) ([c09777d](https://github.com/symfony-swoole/swoole-bundle/commit/c09777dbb928ef4b169c9dc4c87214defa73c12e))
+* **session:** the session cookie is Secure on an HTTPS request when cookie_secure is auto ([#452](https://github.com/symfony-swoole/swoole-bundle/issues/452)) ([ecc577b](https://github.com/symfony-swoole/swoole-bundle/commit/ecc577b7464ea9aec9f1f8018527950b95f76e32))
+* support Symfony 8.2 ([#454](https://github.com/symfony-swoole/swoole-bundle/issues/454)) ([f054de6](https://github.com/symfony-swoole/swoole-bundle/commit/f054de610172c5aaa1649e3514740ad586b01d3c))
+
+
+### Features
+
+* **coroutines:** a service pool keeps only so many instances given back ([#449](https://github.com/symfony-swoole/swoole-bundle/issues/449)) ([2e1f527](https://github.com/symfony-swoole/swoole-bundle/commit/2e1f5278f92d884ff99396ce14aa2f2e3a6b958d))
+* **coroutines:** lazy services stay lazy, and are whole for every coroutine ([#464](https://github.com/symfony-swoole/swoole-bundle/issues/464)) ([3b712af](https://github.com/symfony-swoole/swoole-bundle/commit/3b712af46f08157549282fdf727aba62c6209318))
+
+
+### Performance Improvements
+
+* **coroutines:** a request through pooled services costs less CPU ([#455](https://github.com/symfony-swoole/swoole-bundle/issues/455)) ([bb9c955](https://github.com/symfony-swoole/swoole-bundle/commit/bb9c955b37bc6db659e5e58695c641d99403e3e8))
+* **monolog:** a worker keeps its log files open from one request to the next ([#447](https://github.com/symfony-swoole/swoole-bundle/issues/447)) ([2586321](https://github.com/symfony-swoole/swoole-bundle/commit/25863210c9558594a154aa067a1562202258b60a))
+
 ## [0.35.6](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.5...v0.35.6) (2026-10-21)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.5...v0.35.6)
