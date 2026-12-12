@@ -60,7 +60,10 @@ final class UnwrappingTwigDataCollector extends DataCollector implements LateDat
         private readonly ?Environment $twig = null,
     ) {}
 
-    public function collect(Request $request, Response $response, ?Throwable $exception = null): void {}
+    public function collect(Request $request, Response $response, ?Throwable $exception = null): void
+    {
+        // nothing to collect before the response is sent: the profile is complete only in lateCollect()
+    }
 
     public function lateCollect(): void
     {

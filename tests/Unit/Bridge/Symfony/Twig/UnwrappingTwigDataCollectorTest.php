@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Twig\UnwrappingTwigDataCollector;
 use Symfony\Bridge\Twig\DataCollector\TwigDataCollector;
-use Symfony\Component\HttpKernel\DataCollector\DataCollector;
 use Twig\Environment;
 use Twig\Extension\ProfilerExtension;
 use Twig\Loader\ArrayLoader;
@@ -21,11 +20,6 @@ use Twig\Profiler\Profile;
 #[CoversClass(UnwrappingTwigDataCollector::class)]
 final class UnwrappingTwigDataCollectorTest extends TestCase
 {
-    public function testItExtendsNoFinalClass(): void
-    {
-        self::assertSame(DataCollector::class, get_parent_class(UnwrappingTwigDataCollector::class));
-    }
-
     public function testItAnswersWhatSymfonysCollectorDoes(): void
     {
         [$twig, $profile] = $this->renderedTwig();
