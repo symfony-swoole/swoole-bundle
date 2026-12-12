@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6d0cda81c7c03eb2d81a4f1fc1d5fe2e",
+    "content-hash": "11bf3383449776e2c04aef82ecdcaf60",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -6198,16 +6198,16 @@
         },
         {
             "name": "openswoole/core",
-            "version": "26.2.0",
+            "version": "26.11.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/openswoole/core.git",
-                "reference": "8bb110ec7ba6ca8b0d9d40bf8d8aa0b790d1bf22"
+                "reference": "bd3f3f2f5c44a6ed65996c805dd0d764d1a70370"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openswoole/core/zipball/8bb110ec7ba6ca8b0d9d40bf8d8aa0b790d1bf22",
-                "reference": "8bb110ec7ba6ca8b0d9d40bf8d8aa0b790d1bf22",
+                "url": "https://api.github.com/repos/openswoole/core/zipball/bd3f3f2f5c44a6ed65996c805dd0d764d1a70370",
+                "reference": "bd3f3f2f5c44a6ed65996c805dd0d764d1a70370",
                 "shasum": ""
             },
             "require": {
@@ -6265,20 +6265,20 @@
                 "pull-request": "https://github.com/openswoole/openswoole/pulls",
                 "source": "https://github.com/openswoole/openswoole"
             },
-            "time": "2026-02-28T15:02:48+00:00"
+            "time": "2026-11-20T14:56:20+00:00"
         },
         {
             "name": "openswoole/ide-helper",
-            "version": "26.2.0",
+            "version": "26.11.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/openswoole/ide-helper.git",
-                "reference": "f5cb2ba6d3108b1e158fbff1e1b44e5782f0f4ff"
+                "reference": "b1c7c6a677a588cf183e50d760807c826cb079f1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openswoole/ide-helper/zipball/f5cb2ba6d3108b1e158fbff1e1b44e5782f0f4ff",
-                "reference": "f5cb2ba6d3108b1e158fbff1e1b44e5782f0f4ff",
+                "url": "https://api.github.com/repos/openswoole/ide-helper/zipball/b1c7c6a677a588cf183e50d760807c826cb079f1",
+                "reference": "b1c7c6a677a588cf183e50d760807c826cb079f1",
                 "shasum": ""
             },
             "require": {
@@ -6302,9 +6302,9 @@
             "description": "IDE helper for OpenSwoole.",
             "support": {
                 "issues": "https://github.com/openswoole/ide-helper/issues",
-                "source": "https://github.com/openswoole/ide-helper/tree/26.2.0"
+                "source": "https://github.com/openswoole/ide-helper/tree/26.11.1"
             },
-            "time": "2026-02-28T15:02:47+00:00"
+            "time": "2026-11-20T14:56:18+00:00"
         },
         {
             "name": "phar-io/manifest",
@@ -14215,7 +14215,7 @@
         "ext-intl": "*"
     },
     "platform-overrides": {
-        "ext-openswoole": "v26.2.0",
+        "ext-openswoole": "v26.11.1",
         "ext-swoole": "6.3.0"
     },
     "plugin-api-version": "2.9.0"

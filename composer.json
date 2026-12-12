@@ -46,7 +46,7 @@
         "symfony/http-kernel": "^7.4|^8.1",
         "symfony/process": "^7.4|^8.1",
         "friendsofphp/proxy-manager-lts": "^1.0.19",
-        "upscale/ext-openswoole": "^26.2.0",
+        "upscale/ext-openswoole": "^26.11.1",
         "upscale/ext-swoole": "^6.3.0"
     },
     "require-dev": {
@@ -63,8 +63,8 @@
         "donatj/mock-webserver": "^2.9",
         "friendsofphp/php-cs-fixer": "^3.94",
         "jangregor/phpstan-prophecy": "^2.3",
-        "openswoole/core": "^26.2.0",
-        "openswoole/ide-helper": "^26.2",
+        "openswoole/core": "^26.11.1",
+        "openswoole/ide-helper": "^26.11",
         "phpro/grumphp": "^2.19",
         "phpspec/prophecy": "^1.26",
         "phpspec/prophecy-phpunit": "^2.5",
@@ -246,7 +246,7 @@
         "process-timeout": 1200,
         "sort-packages": true,
         "platform": {
-            "ext-openswoole": "v26.2.0",
+            "ext-openswoole": "v26.11.1",
             "ext-swoole": "6.3.0"
         },
         "allow-plugins": {

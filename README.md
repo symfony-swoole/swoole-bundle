@@ -128,7 +128,7 @@ Symfony integration with [Open Swoole](https://openswoole.com/) and [Swoole](htt
 ### Current version
 
 -   PHP version `>= 8.3 && <= 8.5`
--   Open Swoole PHP Extension `^v26.2.0`
+-   Open Swoole PHP Extension `^v26.11.1`
 -   Swoole PHP Extension `^6.3.0`
 -   Symfony `^7.4 || ^8.1` - tested on 7.4, 8.1 and 8.2
     -   Symfony `^8.1` needs PHP `>= 8.4.1`
@@ -142,7 +142,7 @@ Additional requirements to enable specific features:
 
 The bundle requires one of those extensions:
 - [Swoole PHP Extension](https://github.com/swoole/swoole-src) version `6.3.0` or higher. Active bug fixes are provided only for the latest version.
-- [Open Swoole PHP Extension](https://github.com/openswoole/ext-openswoole) version `22.0.0` or higher. Active bug fixes are provided only for the latest version.
+- [Open Swoole PHP Extension](https://github.com/openswoole/ext-openswoole) version `26.11.1` or higher. Active bug fixes are provided only for the latest version.
 
 #### Version check
 
@@ -157,7 +157,7 @@ php -r "echo swoole_version() . \PHP_EOL;"
 // OpenSwoole
 php -r "echo OpenSwoole\Util::getVersion() . \PHP_EOL;"
 
-# 22.0.0+
+# 26.11.1+
 ```
 
 #### Installation
