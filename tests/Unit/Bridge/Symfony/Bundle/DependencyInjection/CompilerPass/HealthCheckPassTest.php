@@ -22,7 +22,7 @@ final class HealthCheckPassTest extends TestCase
     {
         $container = $this->containerWithHealthEnabled();
 
-        (new HealthCheckPass())->process($container);
+        new HealthCheckPass()->process($container);
 
         self::assertFalse($container->hasDefinition(WithHealthEvaluatorProcess::class));
         self::assertFalse($container->hasDefinition(HealthStatusTable::class));
@@ -37,7 +37,7 @@ final class HealthCheckPassTest extends TestCase
         $container->register('check.two', FlaggedHealthCheck::class)
             ->addTag(ContainerConstants::TAG_HEALTH_CHECK);
 
-        (new HealthCheckPass())->process($container);
+        new HealthCheckPass()->process($container);
 
         self::assertTrue($container->hasDefinition(WithHealthEvaluatorProcess::class));
         self::assertSame(2, $container->getDefinition(HealthStatusTable::class)->getArgument('$checkCount'));
@@ -49,7 +49,7 @@ final class HealthCheckPassTest extends TestCase
         $container->register('check.one', FlaggedHealthCheck::class)
             ->addTag(ContainerConstants::TAG_HEALTH_CHECK);
 
-        (new HealthCheckPass())->process($container);
+        new HealthCheckPass()->process($container);
 
         self::assertContains('check.one', array_keys($container->getDefinitions()));
         self::assertFalse($container->hasDefinition(HealthStatusTable::class));

@@ -34,7 +34,7 @@ final class ContainerFreshnessTest extends TestCase
         $this->containerFile = $this->directory . '/TestContainer.php';
         $this->watchedFile = $this->directory . '/config.php';
 
-        (new Filesystem())->mkdir($this->directory);
+        new Filesystem()->mkdir($this->directory);
         file_put_contents($this->watchedFile, '<?php // a config file the container was built from');
         file_put_contents($this->containerFile, '<?php // the compiled container');
         file_put_contents($this->containerFile . '.meta', serialize([new FileResource($this->watchedFile)]));
@@ -43,7 +43,7 @@ final class ContainerFreshnessTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->directory);
+        new Filesystem()->remove($this->directory);
     }
 
     public function testThatAContainerNewerThanEverythingItWasBuiltFromIsFresh(): void
@@ -94,7 +94,7 @@ final class ContainerFreshnessTest extends TestCase
         $this->touchWatchedFileAfterTheContainer();
 
         self::assertTrue(
-            (new ConfigCache($this->containerFile, true))->isFresh(),
+            new ConfigCache($this->containerFile, true)->isFresh(),
             'SelfCheckingResourceChecker still memoizes across instances - keep reading the metadata '
             . 'directly. If this fails, ConfigCache became usable for polling.',
         );

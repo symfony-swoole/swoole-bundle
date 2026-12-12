@@ -40,7 +40,7 @@ final readonly class PdoConnectionFactory
 
         $username = null;
         $password = null;
-        $params = array_map('rawurldecode', $params); // @phpstan-ignore-line
+        $params = array_map(rawurldecode(...), $params); // @phpstan-ignore-line
 
         // Override the default username and password.
         // Values passed through options will still win over these in the constructor.

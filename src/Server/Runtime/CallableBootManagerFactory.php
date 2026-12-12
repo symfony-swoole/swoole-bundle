@@ -25,7 +25,7 @@ final class CallableBootManagerFactory
         };
 
         return new CallableBootManager(
-            (new GeneratedCollection($bootableCollection, ...$bootables))
+            new GeneratedCollection($bootableCollection, ...$bootables)
                 ->filter(static function ($bootable) use ($isAlreadyRegistered): bool {
                     Assertion::isInstanceOf($bootable, Bootable::class);
 

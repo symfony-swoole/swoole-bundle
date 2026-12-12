@@ -22,7 +22,7 @@ final class SessionHandlerStorageConfiguratorPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->prependExtensionConfig('framework', ['session' => []]);
 
-        (new SessionHandlerStorageConfiguratorPass())->process($container);
+        new SessionHandlerStorageConfiguratorPass()->process($container);
 
         $this->assertFalse($container->hasDefinition('swoole_bundle.session.session_handler_storage'));
     }
@@ -36,7 +36,7 @@ final class SessionHandlerStorageConfiguratorPassTest extends TestCase
             ],
         ]);
 
-        (new SessionHandlerStorageConfiguratorPass())->process($container);
+        new SessionHandlerStorageConfiguratorPass()->process($container);
 
         $this->assertFalse($container->hasDefinition('swoole_bundle.session.session_handler_storage'));
         $this->assertFalse($container->hasAlias(Storage::class));
@@ -53,7 +53,7 @@ final class SessionHandlerStorageConfiguratorPassTest extends TestCase
         ]);
         $container->setDefinition('my_handler', new Definition(SessionHandlerInterface::class));
 
-        (new SessionHandlerStorageConfiguratorPass())->process($container);
+        new SessionHandlerStorageConfiguratorPass()->process($container);
 
         $this->assertTrue($container->hasDefinition('swoole_bundle.session.session_handler_storage'));
         $storageDef = $container->getDefinition('swoole_bundle.session.session_handler_storage');
@@ -84,7 +84,7 @@ final class SessionHandlerStorageConfiguratorPassTest extends TestCase
         $container->setDefinition('my_handler', new Definition(SessionHandlerInterface::class));
         $container->setAlias('my_handler_alias', 'my_handler');
 
-        (new SessionHandlerStorageConfiguratorPass())->process($container);
+        new SessionHandlerStorageConfiguratorPass()->process($container);
 
         $this->assertTrue($container->hasDefinition('swoole_bundle.session.session_handler_storage'));
         $this->assertTrue($container->hasAlias(Storage::class));

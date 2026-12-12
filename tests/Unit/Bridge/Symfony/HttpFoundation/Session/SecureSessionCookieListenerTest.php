@@ -77,7 +77,7 @@ final class SecureSessionCookieListenerTest extends TestCase
         $response = new Response();
         $response->headers->setCookie(Cookie::create(self::SESSION_NAME, 'abc'));
 
-        (new SecureSessionCookieListener())->onKernelResponse(
+        new SecureSessionCookieListener()->onKernelResponse(
             new ResponseEvent(
                 $this->createStub(HttpKernelInterface::class),
                 $request,
@@ -108,7 +108,7 @@ final class SecureSessionCookieListenerTest extends TestCase
         );
         $response->headers->setCookie(Cookie::create('other', 'x'));
 
-        (new SecureSessionCookieListener())->onKernelResponse(
+        new SecureSessionCookieListener()->onKernelResponse(
             new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, $requestType, $response),
         );
 

@@ -102,7 +102,7 @@ final class SwooleServerStopLeavesNothingBehindTest extends ServerTestCase
     {
         // Whatever the test did, nothing of the server may outlive it.
         if ($this->server instanceof Process) {
-            (new ProcessStopper())->stop($this->server, 5.0);
+            new ProcessStopper()->stop($this->server, 5.0);
             $this->server = null;
         }
 
@@ -175,7 +175,7 @@ final class SwooleServerStopLeavesNothingBehindTest extends ServerTestCase
         $pid = $server->getPid();
         self::assertIsInt($pid);
 
-        $tree = (new ProcessTree())->of($pid);
+        $tree = new ProcessTree()->of($pid);
 
         self::assertGreaterThan(
             1,
@@ -224,7 +224,7 @@ final class SwooleServerStopLeavesNothingBehindTest extends ServerTestCase
                 // Long enough for the requests to have reached the workers and started blocking.
                 Coroutine::sleep(self::SECONDS_UNTIL_WORKERS_ARE_BUSY);
 
-                $this->killed = (new ProcessStopper())->stop($server, $timeout);
+                $this->killed = new ProcessStopper()->stop($server, $timeout);
             });
         });
 

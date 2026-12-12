@@ -43,14 +43,14 @@ final class Symfony63PlusBuilderEntryPointTest extends TestCase
 
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->cacheDir);
+        new Filesystem()->remove($this->cacheDir);
     }
 
     public function testTheEntryPointLoadsTheCopyTheWrapperExtends(): void
     {
         $container = $this->writeContainer();
 
-        (new Symfony63PlusBuilder())->overrideGeneratedContainer($container, $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($container, $this->cacheDir, false);
 
         self::assertFileExists($this->overriddenFile());
         self::assertStringContainsString('extends ' . $this->class . '_Overridden', $this->containerSource());
@@ -97,7 +97,7 @@ final class Symfony63PlusBuilderEntryPointTest extends TestCase
     private function writeContainer(): ReflectionClass
     {
         $directory = $this->cacheDir . '/' . $this->namespace;
-        (new Filesystem())->mkdir($directory);
+        new Filesystem()->mkdir($directory);
         $containerFile = $directory . '/' . $this->class . '.php';
         file_put_contents($containerFile, sprintf(
             "<?php\n\nnamespace %s;\n\nclass %s extends \\Symfony\\Component\\DependencyInjection\\Container\n{\n}\n",

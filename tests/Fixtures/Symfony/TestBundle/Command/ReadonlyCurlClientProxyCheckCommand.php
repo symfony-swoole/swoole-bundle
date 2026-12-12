@@ -45,7 +45,7 @@ final class ReadonlyCurlClientProxyCheckCommand extends Command
         ));
         $output->writeln(sprintf(
             'Client class is %s.',
-            (new ReflectionClass($this->client))->isReadOnly() ? 'readonly' : 'not readonly',
+            new ReflectionClass($this->client)->isReadOnly() ? 'readonly' : 'not readonly',
         ));
         $output->writeln(sprintf('Base URI: %s', $this->client->baseUri));
 

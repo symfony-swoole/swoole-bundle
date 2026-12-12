@@ -61,11 +61,11 @@ final class SwooleCommandsRegisteredTest extends ServerTestCase
      */
     private function assertSwooleCommandsRegisteredAfterCacheClear(array $options): void
     {
-        $commandTester = new CommandTester((new Application(self::createKernel($options)))->find('cache:clear'));
+        $commandTester = new CommandTester(new Application(self::createKernel($options))->find('cache:clear'));
         $commandTester->execute([]);
         self::assertSame(0, $commandTester->getStatusCode());
 
-        $commandTester = new CommandTester((new Application(self::createKernel($options)))->find('list'));
+        $commandTester = new CommandTester(new Application(self::createKernel($options))->find('list'));
         $commandTester->execute(['swoole']);
 
         self::assertSame(0, $commandTester->getStatusCode());

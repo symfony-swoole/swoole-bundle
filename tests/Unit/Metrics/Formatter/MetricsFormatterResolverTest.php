@@ -34,8 +34,8 @@ final class MetricsFormatterResolverTest extends TestCase
 
     private function formatter(string $supportedMediaType): MetricsFormatter
     {
-        return new class ($supportedMediaType) implements MetricsFormatter {
-            public function __construct(private readonly string $supportedMediaType) {}
+        return new readonly class ($supportedMediaType) implements MetricsFormatter {
+            public function __construct(private string $supportedMediaType) {}
 
             public function supports(string $accept): bool
             {

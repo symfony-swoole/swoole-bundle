@@ -50,7 +50,7 @@ final class CoroutineSafeLazyGhostTest extends TestCase
     {
         $ghost = $this->ghost();
 
-        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($ghost));
+        self::assertTrue(new ReflectionClass(Service::class)->isUninitializedLazyObject($ghost));
         self::assertSame(0, $this->builds);
     }
 
@@ -122,7 +122,7 @@ final class CoroutineSafeLazyGhostTest extends TestCase
             array_fill(0, self::COROUTINES, RuntimeException::class . ': never built'),
             $this->fromCoroutines(static fn(): string => $ghost->describe()),
         );
-        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($ghost));
+        self::assertTrue(new ReflectionClass(Service::class)->isUninitializedLazyObject($ghost));
         self::assertSame(self::COROUTINES, $this->builds);
     }
 
@@ -238,7 +238,7 @@ final class CoroutineSafeLazyGhostTest extends TestCase
             self::assertStringStartsWith('LogicException: The lazy service of class "' . Service::class, $result);
         }
 
-        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($ghost));
+        self::assertTrue(new ReflectionClass(Service::class)->isUninitializedLazyObject($ghost));
     }
 
     /**

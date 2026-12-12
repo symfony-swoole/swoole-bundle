@@ -35,7 +35,7 @@ final class SecureSessionCookiePass implements CompilerPassInterface
 
         $container->setDefinition(
             self::LISTENER_SERVICE_ID,
-            (new Definition(SecureSessionCookieListener::class))
+            new Definition(SecureSessionCookieListener::class)
                 ->addTag('kernel.event_subscriber'),
         );
     }

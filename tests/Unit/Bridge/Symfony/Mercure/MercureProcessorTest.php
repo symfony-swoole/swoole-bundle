@@ -124,7 +124,7 @@ final class MercureProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new MercureProcessor())->process(
+        new MercureProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );

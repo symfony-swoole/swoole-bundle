@@ -168,11 +168,11 @@ final class MailerProcessorTest extends TestCase
 
         $container->setDefinition(
             self::FACTORY_ID,
-            (new Definition($factoryClass))->addTag('mailer.transport_factory'),
+            new Definition($factoryClass)->addTag('mailer.transport_factory'),
         );
         $container->setDefinition(
             self::TRANSPORTS_ID,
-            (new Definition(TransportInterface::class))
+            new Definition(TransportInterface::class)
                 ->setFactory([new Reference('mailer.transport_factory'), 'fromStrings'])
                 ->setArguments([['main' => 'smtp://localhost:25']]),
         );
@@ -182,7 +182,7 @@ final class MailerProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new MailerProcessor())->process($container, new class implements ServiceProxifier {
+        new MailerProcessor()->process($container, new class implements ServiceProxifier {
             #[Override]
             public function proxifyService(
                 string $serviceId,

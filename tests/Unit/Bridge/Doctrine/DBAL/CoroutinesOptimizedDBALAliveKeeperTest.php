@@ -212,10 +212,10 @@ final class CoroutinesOptimizedDBALAliveKeeperTest extends TestCase
     private function newProxiedConnection(Connection $connection): Connection
     {
         /** @var Connection&ContextualProxy<Connection> $proxy */
-        $proxy = (new Generator(
+        $proxy = new Generator(
             new ProxyManagerConfiguration(),
             SystemSwooleFactory::newFactoryInstance()->newInstance()
-        ))
+        )
             ->createProxy(new StaticServicePool($connection), Connection::class);
 
         self::assertSame($connection, $proxy->getContextualObject());

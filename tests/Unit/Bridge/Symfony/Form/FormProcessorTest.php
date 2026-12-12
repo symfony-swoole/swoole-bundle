@@ -323,7 +323,7 @@ final class FormProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new FormProcessor())->process(
+        new FormProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );

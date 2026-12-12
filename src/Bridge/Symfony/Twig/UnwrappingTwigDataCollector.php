@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Twig;
 
+use Override;
 use ReflectionClass;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\ContextualProxy;
 use Symfony\Bridge\Twig\DataCollector\TwigDataCollector;
@@ -74,6 +75,7 @@ final class UnwrappingTwigDataCollector extends DataCollector implements LateDat
         $this->collected = $collector;
     }
 
+    #[Override]
     public function reset(): void
     {
         $this->profile->reset();
@@ -153,7 +155,7 @@ final class UnwrappingTwigDataCollector extends DataCollector implements LateDat
         }
 
         // as the profiler reads a stored collector: no constructor, the data alone
-        $collector = (new ReflectionClass(TwigDataCollector::class))->newInstanceWithoutConstructor();
+        $collector = new ReflectionClass(TwigDataCollector::class)->newInstanceWithoutConstructor();
         $collector->__unserialize(['data' => $this->data]);
 
         return $this->collected = $collector;

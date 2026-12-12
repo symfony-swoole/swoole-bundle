@@ -22,7 +22,7 @@ final class LazyObjectsTest extends TestCase
 
     public function testANativeGhostIsInitialized(): void
     {
-        $ghost = (new ReflectionClass(LazyGhostExample::class))->newLazyGhost(
+        $ghost = new ReflectionClass(LazyGhostExample::class)->newLazyGhost(
             static function (LazyGhostExample $object): void {
                 $object->__construct('ghost');
             },
@@ -38,7 +38,7 @@ final class LazyObjectsTest extends TestCase
 
     public function testANativeProxyIsInitialized(): void
     {
-        $proxy = (new ReflectionClass(LazyGhostExample::class))->newLazyProxy(
+        $proxy = new ReflectionClass(LazyGhostExample::class)->newLazyProxy(
             static fn(): LazyGhostExample => new LazyGhostExample('proxied'),
         );
 

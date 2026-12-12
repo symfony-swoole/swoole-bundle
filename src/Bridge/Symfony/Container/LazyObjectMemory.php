@@ -344,7 +344,7 @@ final class LazyObjectMemory
         self::$infos = FFI::addr($executorGlobals->lazy_objects_store->infos);
 
         $factory = static fn(): object => new LazyObjectLayoutProbe();
-        $proxy = (new ReflectionClass(LazyObjectLayoutProbe::class))->newLazyProxy($factory);
+        $proxy = new ReflectionClass(LazyObjectLayoutProbe::class)->newLazyProxy($factory);
         $entry = self::$lazyObjects->zend_hash_index_find(self::$infos, self::raw($proxy)->handle);
         $info = $entry === null ? null : $entry[0];
 

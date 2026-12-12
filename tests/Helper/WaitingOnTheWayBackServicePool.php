@@ -43,7 +43,7 @@ final readonly class WaitingOnTheWayBackServicePool implements ServicePool
 
     public function releaseFromCoroutine(?int $coroutineId = null): void
     {
-        (new Channel(1))->pop($this->waitSeconds);
+        new Channel(1)->pop($this->waitSeconds);
     }
 
     public function discardUnstableAssigned(): void

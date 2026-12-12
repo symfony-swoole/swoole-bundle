@@ -23,7 +23,7 @@ final class DebugHandlersListenerPassTest extends TestCase
     {
         $container = $this->containerWithSymfonyListener(coroutinesEnabled: true);
 
-        (new DebugHandlersListenerPass())->process($container);
+        new DebugHandlersListenerPass()->process($container);
 
         $listener = $container->getDefinition(DebugHandlersListenerPass::SERVICE_ID);
         self::assertSame(ConsoleOnlyDebugHandlersListener::class, $listener->getClass());
@@ -50,7 +50,7 @@ final class DebugHandlersListenerPassTest extends TestCase
     {
         $container = $this->containerWithSymfonyListener(coroutinesEnabled: false);
 
-        (new DebugHandlersListenerPass())->process($container);
+        new DebugHandlersListenerPass()->process($container);
 
         self::assertSame(
             DebugHandlersListener::class,
@@ -63,7 +63,7 @@ final class DebugHandlersListenerPassTest extends TestCase
         $container = $this->containerWithSymfonyListener(coroutinesEnabled: true);
         $container->getDefinition(DebugHandlersListenerPass::SERVICE_ID)->setClass(self::class);
 
-        (new DebugHandlersListenerPass())->process($container);
+        new DebugHandlersListenerPass()->process($container);
 
         self::assertSame(self::class, $container->getDefinition(DebugHandlersListenerPass::SERVICE_ID)->getClass());
     }

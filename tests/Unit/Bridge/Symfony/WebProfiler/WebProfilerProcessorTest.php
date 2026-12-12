@@ -73,7 +73,7 @@ final class WebProfilerProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new WebProfilerProcessor())->process(
+        new WebProfilerProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );

@@ -396,7 +396,7 @@ final class CoroutineSafeWritesTest extends TestCase
      */
     private static function streamOf(StreamHandler $handler): mixed
     {
-        return (new ReflectionProperty(OriginalStreamHandler::class, 'stream'))->getValue($handler);
+        return new ReflectionProperty(OriginalStreamHandler::class, 'stream')->getValue($handler);
     }
 
     private static function message(int $coroutine, int $record): string

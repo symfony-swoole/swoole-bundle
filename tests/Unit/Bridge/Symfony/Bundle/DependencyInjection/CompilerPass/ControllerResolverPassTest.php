@@ -22,7 +22,7 @@ final class ControllerResolverPassTest extends TestCase
     {
         $container = $this->containerWithSymfonyResolver(coroutinesEnabled: true);
 
-        (new ControllerResolverPass())->process($container);
+        new ControllerResolverPass()->process($container);
 
         self::assertSame(
             NonMutatingControllerResolver::class,
@@ -38,7 +38,7 @@ final class ControllerResolverPassTest extends TestCase
     {
         $container = $this->containerWithSymfonyResolver(coroutinesEnabled: false);
 
-        (new ControllerResolverPass())->process($container);
+        new ControllerResolverPass()->process($container);
 
         self::assertSame(ControllerResolver::class, $container->getDefinition(self::SERVICE_ID)->getClass());
     }
@@ -51,7 +51,7 @@ final class ControllerResolverPassTest extends TestCase
     {
         $container = $this->containerWithSymfonyResolver(coroutinesEnabled: true);
 
-        (new ControllerResolverPass())->process($container);
+        new ControllerResolverPass()->process($container);
 
         $definition = $container->getDefinition(self::SERVICE_ID);
 
@@ -72,7 +72,7 @@ final class ControllerResolverPassTest extends TestCase
         $container = $this->containerWithSymfonyResolver(coroutinesEnabled: true);
         $container->getDefinition(self::SERVICE_ID)->setClass('App\OwnControllerResolver');
 
-        (new ControllerResolverPass())->process($container);
+        new ControllerResolverPass()->process($container);
 
         self::assertSame('App\OwnControllerResolver', $container->getDefinition(self::SERVICE_ID)->getClass());
     }
@@ -82,7 +82,7 @@ final class ControllerResolverPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->setParameter(ContainerConstants::PARAM_COROUTINES_ENABLED, true);
 
-        (new ControllerResolverPass())->process($container);
+        new ControllerResolverPass()->process($container);
 
         self::assertFalse($container->hasDefinition(self::SERVICE_ID));
     }

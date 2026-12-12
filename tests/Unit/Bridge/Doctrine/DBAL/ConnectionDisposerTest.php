@@ -19,14 +19,14 @@ final class ConnectionDisposerTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects(self::once())->method('close');
 
-        (new ConnectionDisposer())->dispose($connection);
+        new ConnectionDisposer()->dispose($connection);
     }
 
     public function testAnythingButAConnectionIsRefused(): void
     {
         $this->expectException(UnexpectedValueException::class);
 
-        (new ConnectionDisposer())->dispose(new stdClass());
+        new ConnectionDisposer()->dispose(new stdClass());
     }
 
     public function testItDisposesOfDbalConnections(): void

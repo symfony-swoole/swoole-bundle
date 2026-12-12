@@ -17,7 +17,7 @@ final class SecureSessionCookiePassTest extends TestCase
     {
         $container = $this->containerWithSessions(['cookie_secure' => 'auto']);
 
-        (new SecureSessionCookiePass())->process($container);
+        new SecureSessionCookiePass()->process($container);
 
         $this->assertTrue($container->hasDefinition(SecureSessionCookiePass::LISTENER_SERVICE_ID));
         $definition = $container->getDefinition(SecureSessionCookiePass::LISTENER_SERVICE_ID);
@@ -45,7 +45,7 @@ final class SecureSessionCookiePassTest extends TestCase
     {
         $container = $this->containerWithSessions($options);
 
-        (new SecureSessionCookiePass())->process($container);
+        new SecureSessionCookiePass()->process($container);
 
         $this->assertFalse($container->hasDefinition(SecureSessionCookiePass::LISTENER_SERVICE_ID));
     }
@@ -58,7 +58,7 @@ final class SecureSessionCookiePassTest extends TestCase
         $container->setAlias('session_listener', 'test.session.listener');
         $container->setParameter('session.storage.options', ['cookie_secure' => 'auto']);
 
-        (new SecureSessionCookiePass())->process($container);
+        new SecureSessionCookiePass()->process($container);
 
         $this->assertTrue($container->hasDefinition(SecureSessionCookiePass::LISTENER_SERVICE_ID));
     }
@@ -67,7 +67,7 @@ final class SecureSessionCookiePassTest extends TestCase
     {
         $container = new ContainerBuilder();
 
-        (new SecureSessionCookiePass())->process($container);
+        new SecureSessionCookiePass()->process($container);
 
         $this->assertFalse($container->hasDefinition(SecureSessionCookiePass::LISTENER_SERVICE_ID));
     }

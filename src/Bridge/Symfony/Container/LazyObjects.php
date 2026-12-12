@@ -32,7 +32,7 @@ final class LazyObjects
             return !$object->isLazyObjectInitialized();
         }
 
-        return (new ReflectionClass($object))->isUninitializedLazyObject($object);
+        return new ReflectionClass($object)->isUninitializedLazyObject($object);
     }
 
     public static function initialize(object $object): void
@@ -43,6 +43,6 @@ final class LazyObjects
             return;
         }
 
-        (new ReflectionClass($object))->initializeLazyObject($object);
+        new ReflectionClass($object)->initializeLazyObject($object);
     }
 }

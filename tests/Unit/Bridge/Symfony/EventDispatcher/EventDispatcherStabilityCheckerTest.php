@@ -89,7 +89,7 @@ final class EventDispatcherStabilityCheckerTest extends TestCase
         $dispatcher->dispatch(new stdClass(), self::EVENT);
         $inner->addListener(self::EVENT, $this->listener('late'), -10);
 
-        self::assertTrue((new HttpKernelTraceableEventDispatcherStabilityChecker())->isStable($dispatcher));
+        self::assertTrue(new HttpKernelTraceableEventDispatcherStabilityChecker()->isStable($dispatcher));
     }
 
     /**
@@ -102,7 +102,7 @@ final class EventDispatcherStabilityCheckerTest extends TestCase
 
         $this->dispatchFailing($dispatcher);
 
-        self::assertTrue((new EventDispatcherStabilityChecker())->isStable($dispatcher));
+        self::assertTrue(new EventDispatcherStabilityChecker()->isStable($dispatcher));
         $this->assertTheVerdictMatchesTheListenersGiven($dispatcher, ['after', 'before', 'lazy'], true);
     }
 
@@ -131,7 +131,7 @@ final class EventDispatcherStabilityCheckerTest extends TestCase
 
         $this->expectException(UnexpectedValueException::class);
 
-        (new $checker())->isStable(new stdClass());
+        new $checker()->isStable(new stdClass());
     }
 
     /**

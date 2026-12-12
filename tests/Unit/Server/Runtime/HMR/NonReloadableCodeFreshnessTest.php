@@ -34,7 +34,7 @@ final class NonReloadableCodeFreshnessTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/swoole-bundle-nonreloadable-' . bin2hex(random_bytes(6));
         $this->loadedFile = $this->directory . '/LoadedBeforeTheFork.php';
 
-        (new Filesystem())->mkdir($this->directory);
+        new Filesystem()->mkdir($this->directory);
         file_put_contents($this->loadedFile, "<?php\n// loaded before the workers forked\n");
 
         require $this->loadedFile;
@@ -43,7 +43,7 @@ final class NonReloadableCodeFreshnessTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->directory);
+        new Filesystem()->remove($this->directory);
     }
 
     public function testThatUntouchedCodeNeedsNoRestart(): void

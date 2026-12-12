@@ -399,7 +399,7 @@ abstract class ServerTestCase extends KernelTestCase
 
     protected function currentUnixTimestamp(): int
     {
-        return (new DateTimeImmutable())->getTimestamp();
+        return new DateTimeImmutable()->getTimestamp();
     }
 
     /**

@@ -48,7 +48,7 @@ final class CoroutineSafeLazyProxyTest extends TestCase
     {
         $proxy = $this->proxy();
 
-        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($proxy));
+        self::assertTrue(new ReflectionClass(Service::class)->isUninitializedLazyObject($proxy));
         self::assertSame(0, $this->builds);
     }
 
@@ -175,7 +175,7 @@ final class CoroutineSafeLazyProxyTest extends TestCase
             array_fill(0, self::COROUTINES, RuntimeException::class . ': never built'),
             $this->fromCoroutines(static fn(): string => $proxy->describe()),
         );
-        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($proxy));
+        self::assertTrue(new ReflectionClass(Service::class)->isUninitializedLazyObject($proxy));
         self::assertSame(self::COROUTINES, $this->builds);
     }
 
@@ -199,7 +199,7 @@ final class CoroutineSafeLazyProxyTest extends TestCase
             self::assertStringStartsWith('TypeError: The real instance class stdClass is not compatible', $result);
         }
 
-        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($proxy));
+        self::assertTrue(new ReflectionClass(Service::class)->isUninitializedLazyObject($proxy));
         self::assertSame(self::COROUTINES, $this->builds);
     }
 
@@ -240,7 +240,7 @@ final class CoroutineSafeLazyProxyTest extends TestCase
             self::assertStringStartsWith('LogicException: The lazy service of class "' . Service::class, $result);
         }
 
-        self::assertTrue((new ReflectionClass(Service::class))->isUninitializedLazyObject($proxy));
+        self::assertTrue(new ReflectionClass(Service::class)->isUninitializedLazyObject($proxy));
     }
 
     /**

@@ -77,7 +77,7 @@ final class HealthConfigurationTest extends TestCase
      */
     private function process(array $httpServer): array
     {
-        return (new Processor())->processConfiguration(
+        return new Processor()->processConfiguration(
             Configuration::fromTreeBuilder(),
             [['http_server' => $httpServer]],
         );

@@ -32,13 +32,13 @@ final class TaskWorkerCommandsTest extends TestCase
 
     public function testThatItReportsHowManyTaskWorkersTheGroupsNeed(): void
     {
-        self::assertSame(2, (new TaskWorkerCommands([['a'], ['b', 'c']]))->taskWorkersRequired());
-        self::assertSame(0, (new TaskWorkerCommands([]))->taskWorkersRequired());
+        self::assertSame(2, new TaskWorkerCommands([['a'], ['b', 'c']])->taskWorkersRequired());
+        self::assertSame(0, new TaskWorkerCommands([])->taskWorkersRequired());
     }
 
     public function testThatItKnowsWhenNothingIsConfigured(): void
     {
-        self::assertTrue((new TaskWorkerCommands([]))->isEmpty());
-        self::assertFalse((new TaskWorkerCommands([['a']]))->isEmpty());
+        self::assertTrue(new TaskWorkerCommands([])->isEmpty());
+        self::assertFalse(new TaskWorkerCommands([['a']])->isEmpty());
     }
 }

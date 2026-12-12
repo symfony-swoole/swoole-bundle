@@ -40,7 +40,7 @@ final class CoroutineLimitLiftingWorkerStartHandlerTest extends TestCase
             }
         };
 
-        (new CoroutineLimitLiftingWorkerStartHandler($decorated))
+        new CoroutineLimitLiftingWorkerStartHandler($decorated)
             ->handle(TaskWorkerServerMock::make(taskworker: false), 0);
 
         self::assertSame(0, $decorated->limitSeen());
@@ -62,7 +62,7 @@ final class CoroutineLimitLiftingWorkerStartHandlerTest extends TestCase
             }
         };
 
-        (new CoroutineLimitLiftingWorkerStartHandler($decorated))
+        new CoroutineLimitLiftingWorkerStartHandler($decorated)
             ->handle(TaskWorkerServerMock::make(taskworker: true), 1);
 
         self::assertSame(7, $decorated->limitSeen());

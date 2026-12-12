@@ -191,7 +191,7 @@ final class DoctrineProcessorTest extends TestCase
         $proxifier = $this->createMock(ServiceProxifier::class);
         $proxifier->expects(self::never())->method('proxifyService');
 
-        (new DoctrineProcessor())->process($container, $proxifier);
+        new DoctrineProcessor()->process($container, $proxifier);
     }
 
     private function process(ContainerBuilder $container): void
@@ -200,7 +200,7 @@ final class DoctrineProcessorTest extends TestCase
         // initializes once per PHP process and would settle that for every test running after this
         // one. What the processor does to the container is the whole subject here; that the proxy
         // itself works is what tests/Feature is for.
-        (new DoctrineProcessor())->process($container, $this->createStub(ServiceProxifier::class));
+        new DoctrineProcessor()->process($container, $this->createStub(ServiceProxifier::class));
     }
 
     private function containerWithOneConnection(): ContainerBuilder

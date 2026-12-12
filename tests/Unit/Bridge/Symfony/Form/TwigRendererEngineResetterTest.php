@@ -34,7 +34,7 @@ final class TwigRendererEngineResetterTest extends TestCase
 
         self::assertNotSame([self::THEME], self::defaultThemesOf($engine));
 
-        (new TwigRendererEngineResetter())->reset($engine);
+        new TwigRendererEngineResetter()->reset($engine);
 
         self::assertSame([self::THEME], self::defaultThemesOf($engine));
     }
@@ -52,7 +52,7 @@ final class TwigRendererEngineResetterTest extends TestCase
 
         self::assertTrue($template->isInitialized($engine));
 
-        (new TwigRendererEngineResetter())->reset($engine);
+        new TwigRendererEngineResetter()->reset($engine);
 
         self::assertFalse($template->isInitialized($engine));
     }
@@ -72,7 +72,7 @@ final class TwigRendererEngineResetterTest extends TestCase
 
         self::assertNotNull(self::propertyOf($engine, 'defaultChain'));
 
-        (new TwigRendererEngineResetter())->reset($engine);
+        new TwigRendererEngineResetter()->reset($engine);
 
         self::assertNull(self::propertyOf($engine, 'defaultChain'));
     }
@@ -85,7 +85,7 @@ final class TwigRendererEngineResetterTest extends TestCase
     {
         $engine = $this->engineThatHasRenderedAForm();
 
-        (new TwigRendererEngineResetter())->reset($engine);
+        new TwigRendererEngineResetter()->reset($engine);
 
         self::assertSame([], self::propertyOf($engine, 'resources'));
         self::assertSame([], self::propertyOf($engine, 'themes'));
@@ -107,10 +107,10 @@ final class TwigRendererEngineResetterTest extends TestCase
 
         self::assertSame($first, self::environmentTheEngineRendersThrough($engine));
 
-        (new TwigRendererEngineResetter())->reset($engine);
+        new TwigRendererEngineResetter()->reset($engine);
 
         $second = $this->environment();
-        (new ReflectionProperty(TwigRendererEngine::class, 'environment'))->setValue($engine, $second);
+        new ReflectionProperty(TwigRendererEngine::class, 'environment')->setValue($engine, $second);
         $this->renderAForm($engine);
 
         self::assertSame($second, self::environmentTheEngineRendersThrough($engine));
@@ -120,7 +120,7 @@ final class TwigRendererEngineResetterTest extends TestCase
     {
         $engine = new TwigRendererEngine([self::THEME], $this->environment());
 
-        (new TwigRendererEngineResetter())->reset($engine);
+        new TwigRendererEngineResetter()->reset($engine);
 
         self::assertSame([self::THEME], self::defaultThemesOf($engine));
     }
@@ -129,7 +129,7 @@ final class TwigRendererEngineResetterTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new TwigRendererEngineResetter())->reset(new stdClass());
+        new TwigRendererEngineResetter()->reset(new stdClass());
     }
 
     public function testResetReusesItsReflectionAndClosureAcrossCalls(): void
@@ -191,11 +191,11 @@ final class TwigRendererEngineResetterTest extends TestCase
         if (self::usesBlockChains()) {
             $chain = self::propertyOf($engine, 'defaultChain');
             self::assertIsObject($chain);
-            $environment = (new ReflectionProperty($chain, 'env'))->getValue($chain);
+            $environment = new ReflectionProperty($chain, 'env')->getValue($chain);
         } else {
             $template = self::propertyOf($engine, 'template');
             self::assertInstanceOf(Template::class, $template);
-            $environment = (new ReflectionProperty(Template::class, 'env'))->getValue($template);
+            $environment = new ReflectionProperty(Template::class, 'env')->getValue($template);
         }
 
         self::assertInstanceOf(Environment::class, $environment);
@@ -230,7 +230,7 @@ final class TwigRendererEngineResetterTest extends TestCase
             return;
         }
 
-        if ((new ReflectionMethod(TemplateWrapper::class, 'unwrap'))->getNumberOfRequiredParameters() === 0) {
+        if (new ReflectionMethod(TemplateWrapper::class, 'unwrap')->getNumberOfRequiredParameters() === 0) {
             return;
         }
 
@@ -272,6 +272,6 @@ final class TwigRendererEngineResetterTest extends TestCase
 
     private static function propertyOf(TwigRendererEngine $engine, string $property): mixed
     {
-        return (new ReflectionProperty(TwigRendererEngine::class, $property))->getValue($engine);
+        return new ReflectionProperty(TwigRendererEngine::class, $property)->getValue($engine);
     }
 }

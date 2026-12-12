@@ -21,7 +21,7 @@ final class ContentSecurityPolicyHandlerResetterTest extends TestCase
         $handler = new ContentSecurityPolicyHandler(new NonceGenerator());
         $handler->disableCsp();
 
-        (new ContentSecurityPolicyHandlerResetter())->reset($handler);
+        new ContentSecurityPolicyHandlerResetter()->reset($handler);
 
         self::assertFalse(self::cspDisabledOf($handler));
     }
@@ -37,7 +37,7 @@ final class ContentSecurityPolicyHandlerResetterTest extends TestCase
 
         self::assertSame([], $handler->updateResponseHeaders(new Request(), new Response()));
 
-        (new ContentSecurityPolicyHandlerResetter())->reset($handler);
+        new ContentSecurityPolicyHandlerResetter()->reset($handler);
 
         self::assertNotSame([], $handler->updateResponseHeaders(new Request(), new Response()));
     }
@@ -46,7 +46,7 @@ final class ContentSecurityPolicyHandlerResetterTest extends TestCase
     {
         $handler = new ContentSecurityPolicyHandler(new NonceGenerator());
 
-        (new ContentSecurityPolicyHandlerResetter())->reset($handler);
+        new ContentSecurityPolicyHandlerResetter()->reset($handler);
 
         self::assertFalse(self::cspDisabledOf($handler));
     }
@@ -55,7 +55,7 @@ final class ContentSecurityPolicyHandlerResetterTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new ContentSecurityPolicyHandlerResetter())->reset(new stdClass());
+        new ContentSecurityPolicyHandlerResetter()->reset(new stdClass());
     }
 
     public function testResetReusesTheSameReflectionPropertyInstanceAcrossCalls(): void
@@ -80,7 +80,7 @@ final class ContentSecurityPolicyHandlerResetterTest extends TestCase
 
     private static function cspDisabledOf(ContentSecurityPolicyHandler $handler): bool
     {
-        return (bool) (new ReflectionProperty(ContentSecurityPolicyHandler::class, 'cspDisabled'))
+        return (bool) new ReflectionProperty(ContentSecurityPolicyHandler::class, 'cspDisabled')
             ->getValue($handler);
     }
 }

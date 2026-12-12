@@ -53,7 +53,7 @@ final class PdoSessionKeepAlivePass implements CompilerPassInterface
 
             $aliveKeeperId = sprintf(self::ALIVE_KEEPER_SERVICE_ID, $id);
             $container->setDefinition($aliveKeeperId, new Definition(PingingPDOAliveKeeper::class, [
-                (new Definition('array', [$dsnOrUrl]))
+                new Definition('array', [$dsnOrUrl])
                     ->setFactory([PdoConnectionFactory::class, 'constructorArgumentsFromDsnOrUrl']),
                 new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
             ]));
@@ -82,7 +82,7 @@ final class PdoSessionKeepAlivePass implements CompilerPassInterface
         );
         $container->setDefinition(
             self::CONNECTIONS_HANDLER_SERVICE_ID,
-            (new Definition(ConnectionsHandler::class, [[new Reference(self::PLATFORM_ALIVE_KEEPER_SERVICE_ID)]]))
+            new Definition(ConnectionsHandler::class, [[new Reference(self::PLATFORM_ALIVE_KEEPER_SERVICE_ID)]])
                 ->addTag(self::RESETTER_INITIALIZER_TAG),
         );
     }

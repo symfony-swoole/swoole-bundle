@@ -68,7 +68,7 @@ final class HMRWorkerStartHandlerTest extends TestCase
         $this->hmrWorkerStartHandler->handle($serverMock, $workerId);
         self::assertTrue($this->timer->isRunning());
 
-        (new HMRWorkerExitHandler($this->timer))->handle($serverMock, $workerId);
+        new HMRWorkerExitHandler($this->timer)->handle($serverMock, $workerId);
 
         self::assertSame([$this->swooleFacade->timerId()], $this->swooleFacade->clearedTimerIds());
         self::assertFalse($this->timer->isRunning());
@@ -136,7 +136,7 @@ final class HMRWorkerStartHandlerTest extends TestCase
         $workerId = IntMother::random();
 
         $this->hmrWorkerStartHandler->handle($serverMock, $workerId);
-        (new HMRWorkerExitHandler($this->timer))->handle($serverMock, $workerId);
+        new HMRWorkerExitHandler($this->timer)->handle($serverMock, $workerId);
 
         self::assertSame([], $this->swooleFacade->clearedTimerIds());
     }

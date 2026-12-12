@@ -22,7 +22,7 @@ final class HookedPropertyProxyTest extends TestCase
     public function testAClassWithAHookedPropertyIsProxiedAndReachesThePooledInstance(): void
     {
         $pooled = new HookedPropertyHolder(['pooled']);
-        $proxy = (new Generator(new Configuration(), SystemSwooleFactory::newFactoryInstance()->newInstance()))
+        $proxy = new Generator(new Configuration(), SystemSwooleFactory::newFactoryInstance()->newInstance())
             ->createProxy(new StaticServicePool($pooled), $pooled::class);
 
         self::assertSame(['pooled'], $proxy->items());

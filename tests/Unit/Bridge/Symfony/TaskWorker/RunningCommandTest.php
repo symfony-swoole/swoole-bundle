@@ -15,7 +15,7 @@ final class RunningCommandTest extends TestCase
 {
     public function testThatACoroutineIsToldWhatItIsRunning(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(1)->switchTo(1);
+        $swoole = new CoroutineTreeSwoole()->spawn(1)->switchTo(1);
         $runningCommand = new RunningCommand($swoole);
 
         $runningCommand->record('messenger:consume default');
@@ -29,7 +29,7 @@ final class RunningCommandTest extends TestCase
      */
     public function testThatTheCommandsOfAGroupDoNotOverwriteEachOther(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(1)->spawn(2);
+        $swoole = new CoroutineTreeSwoole()->spawn(1)->spawn(2);
         $runningCommand = new RunningCommand($swoole);
 
         $swoole->switchTo(1);
@@ -50,7 +50,7 @@ final class RunningCommandTest extends TestCase
      */
     public function testThatASpawnedCoroutineIsAttributedToTheCommandAboveIt(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(1)->spawn(2, parent: 1)->spawn(3, parent: 2);
+        $swoole = new CoroutineTreeSwoole()->spawn(1)->spawn(2, parent: 1)->spawn(3, parent: 2);
         $runningCommand = new RunningCommand($swoole);
 
         $swoole->switchTo(1);
@@ -66,9 +66,9 @@ final class RunningCommandTest extends TestCase
      */
     public function testThatACoroutineUnderNoCommandIsAttributedToNothing(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(1)->spawn(2, parent: 1)->switchTo(2);
+        $swoole = new CoroutineTreeSwoole()->spawn(1)->spawn(2, parent: 1)->switchTo(2);
 
-        self::assertNull((new RunningCommand($swoole))->current());
+        self::assertNull(new RunningCommand($swoole)->current());
     }
 
     /**

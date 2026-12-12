@@ -17,12 +17,12 @@ final class StopCheckTest extends TestCase
      */
     public function testThatItAnswersNoWithoutAStopSignal(): void
     {
-        self::assertFalse((new StopCheck(new CoroutineTreeSwoole()))->shouldStop());
+        self::assertFalse(new StopCheck(new CoroutineTreeSwoole())->shouldStop());
     }
 
     public function testThatItAnswersNoUntilTheServerIsStopping(): void
     {
-        self::assertFalse((new StopCheck(new CoroutineTreeSwoole(), new WorkerStopSignal()))->shouldStop());
+        self::assertFalse(new StopCheck(new CoroutineTreeSwoole(), new WorkerStopSignal())->shouldStop());
     }
 
     public function testThatItAnswersYesOnceTheServerIsStopping(): void
@@ -30,7 +30,7 @@ final class StopCheckTest extends TestCase
         $signal = new WorkerStopSignal();
         $signal->raise();
 
-        self::assertTrue((new StopCheck(new CoroutineTreeSwoole(), $signal))->shouldStop());
+        self::assertTrue(new StopCheck(new CoroutineTreeSwoole(), $signal)->shouldStop());
     }
 
     /**
@@ -38,7 +38,7 @@ final class StopCheckTest extends TestCase
      */
     public function testThatAGroupBoundOutsideACoroutineIsHeardWhenItStops(): void
     {
-        $check = new StopCheck((new CoroutineTreeSwoole())->switchTo(-1), new WorkerStopSignal());
+        $check = new StopCheck(new CoroutineTreeSwoole()->switchTo(-1), new WorkerStopSignal());
         $state = new StopState();
         $check->bind($state);
 
@@ -55,7 +55,7 @@ final class StopCheckTest extends TestCase
      */
     public function testThatAGroupIsHeardFromACoroutineTheCommandSpawned(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(5)
+        $swoole = new CoroutineTreeSwoole()->spawn(5)
             ->spawn(6, 5);
         $check = new StopCheck($swoole->switchTo(5), new WorkerStopSignal());
         $state = new StopState();
@@ -73,7 +73,7 @@ final class StopCheckTest extends TestCase
      */
     public function testThatAnotherCoroutinesGroupIsNotHeard(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(5)
+        $swoole = new CoroutineTreeSwoole()->spawn(5)
             ->spawn(7);
         $check = new StopCheck($swoole->switchTo(5), new WorkerStopSignal());
         $state = new StopState();

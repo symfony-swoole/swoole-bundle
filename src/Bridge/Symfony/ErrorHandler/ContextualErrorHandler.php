@@ -199,23 +199,23 @@ final class ContextualErrorHandler
     private static function redefineHandlerFunctions(): void
     {
         // phpcs:disable SlevomatCodingStandard.Functions.UnusedParameter
-        (new ReflectionFunction('set_error_handler'))->redefine(
+        new ReflectionFunction('set_error_handler')->redefine(
             static fn(?callable $callback, int $error_levels = E_ALL) // phpcs:ignore
                 => self::instance()->setErrorHandler($callback, $error_levels),
         );
 
-        (new ReflectionFunction('set_exception_handler'))->redefine(
+        new ReflectionFunction('set_exception_handler')->redefine(
             static fn(?callable $callback) => self::instance()->setExceptionHandler($callback),
         );
         // phpcs:enable SlevomatCodingStandard.Functions.UnusedParameter
 
-        (new ReflectionFunction('restore_error_handler'))->redefine(static function (): true {
+        new ReflectionFunction('restore_error_handler')->redefine(static function (): true {
             self::instance()->restoreErrorHandler();
 
             return true;
         });
 
-        (new ReflectionFunction('restore_exception_handler'))->redefine(static function (): true {
+        new ReflectionFunction('restore_exception_handler')->redefine(static function (): true {
             self::instance()->restoreExceptionHandler();
 
             return true;
@@ -224,7 +224,7 @@ final class ContextualErrorHandler
         // php 8.5+ provides these natively, on older versions the symfony polyfill implements them
         // on top of the set_*()/restore_*() pair, which is contextual already
         if (self::isNativeFunction('get_error_handler')) {
-            (new ReflectionFunction('get_error_handler'))->redefine(
+            new ReflectionFunction('get_error_handler')->redefine(
                 static fn(): ?callable => self::instance()->getErrorHandler(),
             );
         }
@@ -233,14 +233,14 @@ final class ContextualErrorHandler
             return;
         }
 
-        (new ReflectionFunction('get_exception_handler'))->redefine(
+        new ReflectionFunction('get_exception_handler')->redefine(
             static fn(): ?callable => self::instance()->getExceptionHandler(),
         );
     }
 
     private static function isNativeFunction(string $functionName): bool
     {
-        return function_exists($functionName) && (new NativeReflectionFunction($functionName))->isInternal();
+        return function_exists($functionName) && new NativeReflectionFunction($functionName)->isInternal();
     }
 
     /**

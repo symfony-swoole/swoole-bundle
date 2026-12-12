@@ -38,6 +38,6 @@ final class WorkerIdentityTest extends TestCase
      */
     public function testThatAProcessThatIsNoWorkerHasNoLabel(): void
     {
-        self::assertNull((new WorkerIdentity())->label());
+        self::assertNull(new WorkerIdentity()->label());
     }
 }

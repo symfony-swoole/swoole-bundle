@@ -59,7 +59,7 @@ final class DebugContainerRedumpPass implements CompilerPassInterface
 
         @unlink($file);
 
-        (new ContainerBuilderDebugDumpPass())->process($container);
+        new ContainerBuilderDebugDumpPass()->process($container);
 
         $container->log($this, sprintf(
             'Rewrote "%s" after the stateful services were proxified, so that debug:container reports '

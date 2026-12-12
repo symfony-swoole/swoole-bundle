@@ -246,7 +246,7 @@ final class HttpClientProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new HttpClientProcessor())->process(
+        new HttpClientProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );

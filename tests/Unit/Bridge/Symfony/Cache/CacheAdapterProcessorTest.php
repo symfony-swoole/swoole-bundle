@@ -172,7 +172,7 @@ final class CacheAdapterProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new CacheAdapterProcessor())->process(
+        new CacheAdapterProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );

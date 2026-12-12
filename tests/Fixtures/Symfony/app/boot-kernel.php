@@ -51,6 +51,6 @@ if ($existingHandler !== null) {
     exit(2);
 }
 
-(new TestAppKernel($environment, true))->boot();
+new TestAppKernel($environment, true)->boot();
 
 echo 'BOOTED';

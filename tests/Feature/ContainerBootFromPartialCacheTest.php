@@ -51,7 +51,7 @@ final class ContainerBootFromPartialCacheTest extends TestCase
     {
         // A failing run leaves exactly the cache this test is about, and the next test in this worker to use the
         // environment would boot from it. Rebuilt from scratch instead.
-        (new Filesystem())->remove($this->cacheDir());
+        new Filesystem()->remove($this->cacheDir());
 
         parent::tearDown();
     }
@@ -87,7 +87,7 @@ final class ContainerBootFromPartialCacheTest extends TestCase
      */
     public function testThatABootFromACompleteCacheKeepsTheContainer(): void
     {
-        (new Filesystem())->remove($this->cacheDir());
+        new Filesystem()->remove($this->cacheDir());
 
         $this->assertBoots('the first boot, which compiles the container');
 

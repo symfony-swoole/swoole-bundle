@@ -270,11 +270,11 @@ final class BaseServicePoolIdleLimitTest extends TestCase
             },
             null,
             $idleLimit,
-            new class ($this->recordDisposal(...)) implements Disposer {
+            new readonly class ($this->recordDisposal(...)) implements Disposer {
                 /**
                  * @param Closure(object): void $record
                  */
-                public function __construct(private readonly Closure $record) {}
+                public function __construct(private Closure $record) {}
 
                 #[Override]
                 public function dispose(object $service): void

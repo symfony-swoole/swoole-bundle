@@ -40,7 +40,7 @@ final class DebugContainerRedumpPassTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->buildDir);
+        new Filesystem()->remove($this->buildDir);
     }
 
     public function testTheDumpIsRewrittenWithWhatWasAddedAfterTheFrameworkWroteIt(): void
@@ -49,7 +49,7 @@ final class DebugContainerRedumpPassTest extends TestCase
         self::assertStringNotContainsString(self::LATE_SERVICE_ID, $this->dumpedXml());
 
         $container->setDefinition(self::LATE_SERVICE_ID, new Definition(self::class));
-        (new DebugContainerRedumpPass())->process($container);
+        new DebugContainerRedumpPass()->process($container);
 
         self::assertStringContainsString(self::LATE_SERVICE_ID, $this->dumpedXml());
         self::assertStringContainsString(self::EARLY_SERVICE_ID, $this->dumpedXml());
@@ -66,7 +66,7 @@ final class DebugContainerRedumpPassTest extends TestCase
         self::assertFileExists($serializedTwin);
 
         $container->setDefinition(self::LATE_SERVICE_ID, new Definition(self::class));
-        (new DebugContainerRedumpPass())->process($container);
+        new DebugContainerRedumpPass()->process($container);
 
         /** @var ContainerBuilder $dumped */
         $dumped = unserialize((string) file_get_contents($serializedTwin), ['allowed_classes' => true]);
@@ -83,7 +83,7 @@ final class DebugContainerRedumpPassTest extends TestCase
         $container = $this->containerAlreadyDumpedByTheFramework(coroutinesEnabled: false);
 
         $container->setDefinition(self::LATE_SERVICE_ID, new Definition(self::class));
-        (new DebugContainerRedumpPass())->process($container);
+        new DebugContainerRedumpPass()->process($container);
 
         self::assertStringNotContainsString(self::LATE_SERVICE_ID, $this->dumpedXml());
     }
@@ -93,7 +93,7 @@ final class DebugContainerRedumpPassTest extends TestCase
         $container = $this->containerAlreadyDumpedByTheFramework(coroutinesEnabled: null);
 
         $container->setDefinition(self::LATE_SERVICE_ID, new Definition(self::class));
-        (new DebugContainerRedumpPass())->process($container);
+        new DebugContainerRedumpPass()->process($container);
 
         self::assertStringNotContainsString(self::LATE_SERVICE_ID, $this->dumpedXml());
     }
@@ -108,7 +108,7 @@ final class DebugContainerRedumpPassTest extends TestCase
         $container->setParameter(ContainerConstants::PARAM_COROUTINES_ENABLED, true);
         $container->setDefinition(self::LATE_SERVICE_ID, new Definition(self::class));
 
-        (new DebugContainerRedumpPass())->process($container);
+        new DebugContainerRedumpPass()->process($container);
 
         self::assertFileDoesNotExist($this->dumpFile);
     }
@@ -120,7 +120,7 @@ final class DebugContainerRedumpPassTest extends TestCase
         $container->setParameter('debug.container.dump', false);
         $container->setDefinition(self::LATE_SERVICE_ID, new Definition(self::class));
 
-        (new DebugContainerRedumpPass())->process($container);
+        new DebugContainerRedumpPass()->process($container);
 
         self::assertFileDoesNotExist($this->dumpFile);
     }
@@ -139,7 +139,7 @@ final class DebugContainerRedumpPassTest extends TestCase
         }
 
         $container->setDefinition(self::EARLY_SERVICE_ID, new Definition(self::class));
-        (new ContainerBuilderDebugDumpPass())->process($container);
+        new ContainerBuilderDebugDumpPass()->process($container);
 
         return $container;
     }

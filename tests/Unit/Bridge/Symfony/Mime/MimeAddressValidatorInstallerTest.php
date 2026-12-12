@@ -29,7 +29,7 @@ final class MimeAddressValidatorInstallerTest extends TestCase
     {
         $validator = new EmailValidator();
 
-        (new MimeAddressValidatorInstaller($validator))->boot();
+        new MimeAddressValidatorInstaller($validator)->boot();
 
         self::assertSame($validator, self::installedValidator());
     }
@@ -40,11 +40,11 @@ final class MimeAddressValidatorInstallerTest extends TestCase
      */
     public function testItReplacesAValidatorSymfonyMimeBuiltForItself(): void
     {
-        (new ReflectionProperty(Address::class, self::VALIDATOR_PROPERTY))
+        new ReflectionProperty(Address::class, self::VALIDATOR_PROPERTY)
             ->setValue(null, new EmailValidator());
         $validator = new EmailValidator();
 
-        (new MimeAddressValidatorInstaller($validator))->boot();
+        new MimeAddressValidatorInstaller($validator)->boot();
 
         self::assertSame($validator, self::installedValidator());
     }
@@ -70,10 +70,10 @@ final class MimeAddressValidatorInstallerTest extends TestCase
      */
     public function testItInstallsADifferentValidatorOverAnEarlierOne(): void
     {
-        (new MimeAddressValidatorInstaller(new EmailValidator()))->boot();
+        new MimeAddressValidatorInstaller(new EmailValidator())->boot();
         $replacement = new EmailValidator();
 
-        (new MimeAddressValidatorInstaller($replacement))->boot();
+        new MimeAddressValidatorInstaller($replacement)->boot();
 
         self::assertSame($replacement, self::installedValidator());
     }
@@ -83,9 +83,9 @@ final class MimeAddressValidatorInstallerTest extends TestCase
      */
     public function testItLeavesAddressValidatingAsBefore(): void
     {
-        (new MimeAddressValidatorInstaller(new EmailValidator()))->boot();
+        new MimeAddressValidatorInstaller(new EmailValidator())->boot();
 
-        self::assertSame('noreply@example.com', (new Address('noreply@example.com'))->getAddress());
+        self::assertSame('noreply@example.com', new Address('noreply@example.com')->getAddress());
 
         $this->expectException(RfcComplianceException::class);
 
@@ -94,7 +94,7 @@ final class MimeAddressValidatorInstallerTest extends TestCase
 
     private static function installedValidator(): EmailValidator
     {
-        $installed = (new ReflectionProperty(Address::class, self::VALIDATOR_PROPERTY))->getValue();
+        $installed = new ReflectionProperty(Address::class, self::VALIDATOR_PROPERTY)->getValue();
         self::assertInstanceOf(EmailValidator::class, $installed);
 
         return $installed;
