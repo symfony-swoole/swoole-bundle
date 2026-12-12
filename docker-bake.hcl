@@ -1,5 +1,5 @@
 variable "PHP_VERSION" {
-    default = "8.3"
+    default = "8.4"
 }
 
 variable "SWOOLE" {

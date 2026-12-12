@@ -7,7 +7,6 @@ namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container;
 use Closure;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use RuntimeException;
@@ -26,7 +25,6 @@ use Throwable;
  */
 #[CoversClass(CoroutineSafeLazyProxy::class)]
 #[CoversClass(LazyObjectMemory::class)]
-#[RequiresPhp('>= 8.4.0')]
 final class CoroutineSafeLazyProxyTest extends TestCase
 {
     private const int COROUTINES = 4;

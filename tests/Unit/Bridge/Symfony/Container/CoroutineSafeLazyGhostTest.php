@@ -8,7 +8,6 @@ use Closure;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use RuntimeException;
@@ -28,7 +27,6 @@ use Throwable;
  */
 #[CoversClass(CoroutineSafeLazyGhost::class)]
 #[CoversClass(LazyObjectMemory::class)]
-#[RequiresPhp('>= 8.4.0')]
 final class CoroutineSafeLazyGhostTest extends TestCase
 {
     private const int COROUTINES = 4;

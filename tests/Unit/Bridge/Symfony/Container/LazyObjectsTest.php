@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use stdClass;
@@ -21,7 +20,6 @@ final class LazyObjectsTest extends TestCase
         self::assertFalse(LazyObjects::isUninitialized(new stdClass()));
     }
 
-    #[RequiresPhp('>= 8.4.0')]
     public function testANativeGhostIsInitialized(): void
     {
         $ghost = (new ReflectionClass(LazyGhostExample::class))->newLazyGhost(
@@ -38,7 +36,6 @@ final class LazyObjectsTest extends TestCase
         self::assertSame('ghost is constructed', $ghost->describe());
     }
 
-    #[RequiresPhp('>= 8.4.0')]
     public function testANativeProxyIsInitialized(): void
     {
         $proxy = (new ReflectionClass(LazyGhostExample::class))->newLazyProxy(

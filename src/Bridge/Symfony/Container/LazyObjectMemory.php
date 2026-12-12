@@ -121,9 +121,7 @@ final class LazyObjectMemory
         [$holder, $guard] = self::guardAt(0);
         unset($guard, $holder);
 
-        if (PHP_VERSION_ID >= 80400) {
-            self::warmUpLazyObjects();
-        }
+        self::warmUpLazyObjects();
 
         self::$warm = true;
     }
@@ -240,7 +238,7 @@ final class LazyObjectMemory
      * reading a property of an object that is still being built, without being made to wait.
      *
      * The guards are kept as zend_get_property_guard() in Zend/zend_object_handlers.c keeps them, which is
-     * the same from PHP 8.3 to 8.5.
+     * the same in PHP 8.4 and 8.5.
      *
      * @return list<array{int, int}> the address of each guard taken away, and what it held
      */

@@ -11,7 +11,7 @@
   <arg value="ps"/>
 
   <config name="installed_paths" value="../../slevomat/coding-standard"/>
-  <config name="testVersion" value="8.3"/>
+  <config name="testVersion" value="8.4"/>
 
   <rule ref="PSR12">
     <exclude name="PSR2.Classes.ClassDeclaration.OpenBraceNewLine"/>
@@ -135,6 +135,8 @@
   <exclude-pattern>/src/Bridge/Monolog/StreamHandler\.php$</exclude-pattern>
   <exclude-pattern>/tests/Fixtures/Symfony/app/config/reference.php</exclude-pattern>
   <exclude-pattern>/tests/Fixtures/Symfony/app/var/*</exclude-pattern>
+  <!-- property hooks, which PHP_CodeSniffer does not parse yet -->
+  <exclude-pattern>/tests/Unit/Bridge/Symfony/Container/Proxy/HookedPropertyHolder\.php$</exclude-pattern>
   <!-- one var directory per parallel test worker, holding the same generated caches -->
   <exclude-pattern>/tests/Fixtures/Symfony/app/var-*/*</exclude-pattern>
   <!-- the per-worker copies of the controller the reload and HMR tests rewrite -->

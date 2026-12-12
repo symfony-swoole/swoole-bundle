@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "11bf3383449776e2c04aef82ecdcaf60",
+    "content-hash": "b2c6a8602ca3141c13b3f458042d2f65",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -10123,24 +10123,24 @@
         },
         {
             "name": "swoole-bundle/z-engine",
-            "version": "8.3.2",
+            "version": "8.4.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony-swoole/z-engine.git",
-                "reference": "03fa1715e7b5f1669deabed803b1ab72ffc7fc8f"
+                "reference": "ee754b83a500a09494e66b6e7363f9b4ca2fc0aa"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony-swoole/z-engine/zipball/03fa1715e7b5f1669deabed803b1ab72ffc7fc8f",
-                "reference": "03fa1715e7b5f1669deabed803b1ab72ffc7fc8f",
+                "url": "https://api.github.com/repos/symfony-swoole/z-engine/zipball/ee754b83a500a09494e66b6e7363f9b4ca2fc0aa",
+                "reference": "ee754b83a500a09494e66b6e7363f9b4ca2fc0aa",
                 "shasum": ""
             },
             "require": {
                 "ext-ffi": "*",
-                "php": "8.3.*"
+                "php": "8.4.*"
             },
             "require-dev": {
-                "phpunit/phpunit": "^8.5.15 || ^9.0.0"
+                "phpunit/phpunit": "^11.5"
             },
             "type": "library",
             "autoload": {
@@ -10160,9 +10160,9 @@
             ],
             "description": "Library that provides direct access to native PHP structures",
             "support": {
-                "source": "https://github.com/symfony-swoole/z-engine/tree/8.3.2"
+                "source": "https://github.com/symfony-swoole/z-engine/tree/8.4.2"
             },
-            "time": "2026-08-28T07:56:20+00:00"
+            "time": "2026-08-28T09:15:27+00:00"
         },
         {
             "name": "swoole/ide-helper",
@@ -14207,11 +14207,11 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.3",
+        "php": "^8.4",
         "ext-json": "*"
     },
     "platform-dev": {
-        "ext-ffi": "^8.3",
+        "ext-ffi": "^8.4",
         "ext-intl": "*"
     },
     "platform-overrides": {

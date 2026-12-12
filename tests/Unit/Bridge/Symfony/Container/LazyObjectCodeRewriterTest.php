@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoroutineSafeLazyGhost;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoroutineSafeLazyProxy;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoroutineSafeVarExporterLazyGhost;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoroutineSafeVarExporterLazyProxy;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Modifier\Builder\LazyObjectCodeRewriter;
 
@@ -62,21 +61,6 @@ final class LazyObjectCodeRewriterTest extends TestCase
             'return \\' . CoroutineSafeLazyGhost::class . "::create('App\\Foo', " . self::GHOST_INITIALIZER . ');',
             LazyObjectCodeRewriter::rewrite($generated),
         );
-    }
-
-    public function testVarExportersGhostIsRewritten(): void
-    {
-        $generated = "return \$container->privates['foo'] = \$container->createProxy('FooGhost1a2b3c4', "
-            . 'static fn () => \\FooGhost1a2b3c4::createLazyGhost('
-            . 'static fn ($proxy) => self::do($container, $proxy)));';
-
-        self::assertSame(
-            "return \$container->privates['foo'] = \$container->createProxy('FooGhost1a2b3c4', "
-                . 'static fn () => \\' . CoroutineSafeVarExporterLazyGhost::class
-                . "::create('FooGhost1a2b3c4', static fn (\$proxy) => self::do(\$container, \$proxy)));",
-            LazyObjectCodeRewriter::rewrite($generated),
-        );
-        self::assertTrue(LazyObjectCodeRewriter::makesOnlySafeLazyObjects($generated));
     }
 
     public function testVarExportersProxyIsRewritten(): void

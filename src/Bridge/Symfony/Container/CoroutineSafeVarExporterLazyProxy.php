@@ -12,9 +12,8 @@ use WeakReference;
  * A lazy proxy of var-exporter's - an object of a class Symfony generated, which forwards to what its
  * initializer returns - whose initializer runs once however many coroutines touch the proxy at the same time.
  *
- * It is what Symfony makes a lazy service built by a factory of before PHP 8.4, and on every version a lazy
- * service that is proxied by its interfaces. The generated class calls the initializer wherever it finds no
- * instance, and stores what it returns:
+ * It is what Symfony makes a lazy service that is proxied by its interfaces. The generated class calls the
+ * initializer wherever it finds no instance, and stores what it returns:
  *
  *     $this->lazyObjectState->realInstance ??= ($this->lazyObjectState->initializer)()
  *

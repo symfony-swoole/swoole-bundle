@@ -7,43 +7,25 @@ namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\Proxy;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionProperty;
 use stdClass;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\UnsetProperties;
 
 /**
- * PHP refuses to unset a property that has hooks, so what a proxy unsets leaves them out. Hooks are PHP 8.4
- * syntax and ReflectionProperty::hasHooks() is 8.4 too: what asks is tested here with stand-ins that answer
- * as a property would, and a class with a real hooked property is proxied in HookedPropertyProxyTest.
+ * PHP refuses to unset a property that has hooks, so what a proxy unsets leaves them out. A class with a
+ * hooked property is proxied in HookedPropertyProxyTest.
  */
 #[CoversClass(UnsetProperties::class)]
 final class UnsetPropertiesTest extends TestCase
 {
-    public function testAPropertyThatSaysItHasHooksHasThem(): void
+    public function testAHookedPropertyHasHooks(): void
     {
-        self::assertTrue(UnsetProperties::hasHooks(new class {
-            public function hasHooks(): bool
-            {
-                return true;
-            }
-        }));
+        self::assertTrue(UnsetProperties::hasHooks(new ReflectionProperty(HookedPropertyHolder::class, 'items')));
     }
 
-    public function testAPropertyThatSaysItHasNoHooksHasNone(): void
+    public function testAPlainPropertyHasNoHooks(): void
     {
-        self::assertFalse(UnsetProperties::hasHooks(new class {
-            public function hasHooks(): bool
-            {
-                return false;
-            }
-        }));
-    }
-
-    /**
-     * What every ReflectionProperty is before PHP 8.4: there is nobody to ask, and nothing could have hooks.
-     */
-    public function testAPropertyThatCannotBeAskedHasNoHooks(): void
-    {
-        self::assertFalse(UnsetProperties::hasHooks(new stdClass()));
+        self::assertFalse(UnsetProperties::hasHooks(new ReflectionProperty(HookedPropertyHolder::class, 'store')));
     }
 
     public function testEveryInstancePropertyOfAClassWithoutHooksIsUnset(): void

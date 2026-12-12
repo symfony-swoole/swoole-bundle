@@ -32,7 +32,7 @@ final class LazyObjects
             return !$object->isLazyObjectInitialized();
         }
 
-        return PHP_VERSION_ID >= 80400 && (new ReflectionClass($object))->isUninitializedLazyObject($object);
+        return (new ReflectionClass($object))->isUninitializedLazyObject($object);
     }
 
     public static function initialize(object $object): void

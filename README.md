@@ -127,7 +127,7 @@ Symfony integration with [Open Swoole](https://openswoole.com/) and [Swoole](htt
 
 ### Current version
 
--   PHP version `>= 8.3 && <= 8.5`
+-   PHP version `>= 8.4 && <= 8.5`
 -   Open Swoole PHP Extension `^v26.11.1`
 -   Swoole PHP Extension `^6.3.0`
 -   Symfony `^7.4 || ^8.1` - tested on 7.4, 8.1 and 8.2
