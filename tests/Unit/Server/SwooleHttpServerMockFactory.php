@@ -15,7 +15,7 @@ final class SwooleHttpServerMockFactory
     {
         $system = System::create();
 
-        if ($system->extension()->isOpenswoole() && str_starts_with($system->version()->toString(), '26.2.')) {
+        if ($system->extension()->isOpenswoole() && str_starts_with($system->version()->toString(), '26.11.')) {
             return SwooleHttpServerMockOpenSwoole26::make();
         }
 
