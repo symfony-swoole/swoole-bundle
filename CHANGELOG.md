@@ -1,3 +1,11 @@
+## [0.36.2](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.1...v0.36.2) (2026-12-12)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.1...v0.36.2)
+
+### Bug Fixes
+
+* **twig:** the profiler's Twig collector wraps Symfony's [@final](https://github.com/final) one instead of extending it ([#469](https://github.com/symfony-swoole/swoole-bundle/issues/469)) ([b3401c6](https://github.com/symfony-swoole/swoole-bundle/commit/b3401c62d6b26684053c0d1865f4958bb7d81ad0))
+
 # [0.36.0](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.6...v0.36.0) (2026-12-10)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.35.6...v0.36.0)
