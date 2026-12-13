@@ -11,7 +11,6 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\SimpleResetter;
-use SwooleBundle\SwooleBundle\Reflection\ClassModifier;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestAppKernel;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyGhostExample;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
@@ -299,7 +298,6 @@ final class StatefulServicesPassTest extends TestCase
      */
     private function process(callable $writeServicesResetter, ?callable $customize = null): ContainerBuilder
     {
-        ClassModifier::initialize();
         $container = new ContainerBuilder();
         $container->setParameter('kernel.cache_dir', sys_get_temp_dir());
         $container->setParameter('kernel.debug', false);
