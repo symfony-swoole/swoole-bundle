@@ -30,9 +30,7 @@ final class NameGenerator
 
     private static function getSystem(): System
     {
-        if (self::$system === null) {
-            self::$system = System::create();
-        }
+        self::$system ??= System::create();
 
         return self::$system;
     }

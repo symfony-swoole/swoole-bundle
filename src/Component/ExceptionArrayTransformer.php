@@ -31,7 +31,7 @@ use Throwable;
  *     class?: class-string,
  *     type?: '->'|'::',
  *     args: array<string>|null,
- *     object?: object
+ *     object?: object,
  *   }>,
  * }
  * @phpstan-type ExceptionArray = DefaultExceptionArray|VerboseExceptionArray|VerboseWithTraceExceptionArray

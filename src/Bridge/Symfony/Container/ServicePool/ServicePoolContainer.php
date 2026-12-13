@@ -71,9 +71,7 @@ final class ServicePoolContainer
             return;
         }
 
-        if (!isset($this->poolEntriesToReset[$poolEntry->resetPriority])) {
-            $this->poolEntriesToReset[$poolEntry->resetPriority] = [];
-        }
+        $this->poolEntriesToReset[$poolEntry->resetPriority] ??= [];
 
         $this->poolEntriesToReset[$poolEntry->resetPriority][] = $poolEntry;
         $this->indexTrackedEntriesToReset($poolEntry->resetPriority);

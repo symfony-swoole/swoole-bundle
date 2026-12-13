@@ -33,8 +33,8 @@ final class SessionHandlerStorageConfiguratorPass implements CompilerPassInterfa
     {
         /**
          * @var array<array{session?: array{
-         *   handler_id?: string|null
-         * }}> $frameworkConfigs
+         *   handler_id?: string|null,
+         * },}> $frameworkConfigs
          */
         $frameworkConfigs = $container->getExtensionConfig('framework');
 

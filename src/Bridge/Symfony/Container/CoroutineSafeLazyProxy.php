@@ -87,9 +87,7 @@ final class CoroutineSafeLazyProxy
             BlockingContainer::acquireMutex();
 
             try {
-                if (!isset(self::$instances[$proxy])) {
-                    self::$instances[$proxy] = self::build($proxy, $reflector, $factory);
-                }
+                self::$instances[$proxy] ??= self::build($proxy, $reflector, $factory);
             } finally {
                 // can yield, to a coroutine waiting for the mutex
                 BlockingContainer::releaseMutex();

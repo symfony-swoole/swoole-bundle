@@ -46,9 +46,9 @@ final class SwooleServerCompressionTest extends ServerTestCase
              *    body: array{
              *      server: array{
              *        http_compression: bool,
-             *        http_compression_level: int
-             *      }
-             *    }
+             *        http_compression_level: int,
+             *      },
+             *    },
              *  } $response
              */
             $response = $client->send('/settings')['response'];
@@ -85,9 +85,9 @@ final class SwooleServerCompressionTest extends ServerTestCase
              *   body: array{
              *     server: array{
              *       http_compression: bool,
-             *       http_compression_level: int
-             *     }
-             *   }
+             *       http_compression_level: int,
+             *     },
+             *   },
              * } $response
              */
             $response = $client->send('/settings')['response'];

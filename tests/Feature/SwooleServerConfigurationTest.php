@@ -46,9 +46,9 @@ final class SwooleServerConfigurationTest extends ServerTestCase
              *    body: array{
              *      server: array{
              *        upload_tmp_dir: string,
-             *        dispatch_mode: int
-             *      }
-             *    }
+             *        dispatch_mode: int,
+             *      },
+             *    },
              *  } $response
              */
             $response = $client->send('/settings')['response'];

@@ -125,7 +125,7 @@ use ZEngine\Core;
  * @phpstan-type SwooleSettings = array{
  *   hook_flags?: int,
  *   max_coroutine?: int,
- *   fiber_context?: 'auto'|'off'|'on'
+ *   fiber_context?: 'auto'|'off'|'on',
  * }
  * @phpstan-type HttpServerRuntimeConfig = array{
  *   serve_static: 'auto'|'off'|'advanced'|'default',

@@ -73,9 +73,7 @@ final class RequestMonitoring
 
     private function getBlackfireVersion(): string
     {
-        if ($this->blackfireVersion === null) {
-            $this->blackfireVersion = (($v = phpversion('blackfire')) === false ? '' : $v);
-        }
+        $this->blackfireVersion ??= ($v = phpversion('blackfire')) === false ? '' : $v;
 
         return $this->blackfireVersion;
     }

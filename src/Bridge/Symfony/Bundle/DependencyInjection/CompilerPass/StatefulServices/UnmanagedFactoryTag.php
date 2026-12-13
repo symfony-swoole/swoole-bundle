@@ -12,7 +12,7 @@ final class UnmanagedFactoryTag
      *     returnType?: class-string|string,
      *     limit?: int,
      *     resetter?: string,
-     *     initializer?: string
+     *     initializer?: string,
      * } $tag
      */
     public function __construct(private array $tag) {}
@@ -49,7 +49,7 @@ final class UnmanagedFactoryTag
      * @return array{
      *     factoryMethod: string,
      *     returnType?: class-string|string,
-     *     limit?: int
+     *     limit?: int,
      * }
      */
     public function toArray(): array

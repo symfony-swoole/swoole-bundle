@@ -70,9 +70,7 @@ if (version_compare(InstalledVersions::getVersion('doctrine/orm'), '3.0.0', '<')
 
         private function getMutex(string $className): FirstTimeOnlyMutex
         {
-            if (!isset($this->mutexes[$className])) {
-                $this->mutexes[$className] = $this->mutexFactory->newMutex();
-            }
+            $this->mutexes[$className] ??= $this->mutexFactory->newMutex();
 
             return $this->mutexes[$className];
         }
@@ -128,9 +126,7 @@ if (version_compare(InstalledVersions::getVersion('doctrine/orm'), '3.0.0', '<')
 
         private function getMutex(string $className): FirstTimeOnlyMutex
         {
-            if (!isset($this->mutexes[$className])) {
-                $this->mutexes[$className] = $this->mutexFactory->newMutex();
-            }
+            $this->mutexes[$className] ??= $this->mutexFactory->newMutex();
 
             return $this->mutexes[$className];
         }

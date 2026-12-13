@@ -61,7 +61,7 @@ final readonly class UnmanagedFactoryInstantiator
      *     returnType: class-string,
      *     limit?: int,
      *     resetter?: Resetter,
-     *     initializer?: Initializer
+     *     initializer?: Initializer,
      * }> $factoryConfigs
      * @return AccessInterceptorInterface<RealObjectType>&AccessInterceptorValueHolderInterface<RealObjectType>&RealObjectType&ValueHolderInterface<RealObjectType>
      */

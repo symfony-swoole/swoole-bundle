@@ -243,20 +243,14 @@ abstract class ServerTestCase extends KernelTestCase
         $command = array_merge([self::COMMAND], $this->withWorkerPidFile($args));
         $referenceFile = realpath(__DIR__ . '/../../app/config/reference.php');
 
-        if (!isset($envs['APP_RUNTIME_MODE'])) {
-            $envs['APP_RUNTIME_MODE'] = 'web=1&worker=1';
-        }
+        $envs['APP_RUNTIME_MODE'] ??= 'web=1&worker=1';
 
         // The fixture app reads its database from here, so that a worker migrating and dropping its
         // schema cannot reach into a sibling's. Outside ParaTest this is the "db" it always was.
-        if (!isset($envs['DATABASE_NAME'])) {
-            $envs['DATABASE_NAME'] = TestToken::databaseName();
-        }
+        $envs['DATABASE_NAME'] ??= TestToken::databaseName();
 
         // The health process binds a second socket, configured rather than passed on the command line.
-        if (!isset($envs['HEALTH_PORT'])) {
-            $envs['HEALTH_PORT'] = (string) self::port(2);
-        }
+        $envs['HEALTH_PORT'] ??= (string) self::port(2);
 
         if (is_string($referenceFile) && file_exists($referenceFile)) {
             // the reference.php file is not compatible with phpunit process isolation
@@ -299,9 +293,7 @@ abstract class ServerTestCase extends KernelTestCase
     #[Override]
     protected static function createKernel(array $options = []): KernelInterface
     {
-        if (static::$class === null) {
-            static::$class = static::getKernelClass();
-        }
+        static::$class ??= static::getKernelClass();
 
         $options['environment'] = self::resolveEnvironment($options['environment'] ?? null);
         $env = $options['environment'];
@@ -339,9 +331,7 @@ abstract class ServerTestCase extends KernelTestCase
 
     protected function getSwoole(): Swoole
     {
-        if ($this->swoole === null) {
-            $this->swoole = SwooleFactoryFactory::newInstance();
-        }
+        $this->swoole ??= SwooleFactoryFactory::newInstance();
 
         return $this->swoole;
     }

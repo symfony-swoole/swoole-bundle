@@ -10,7 +10,7 @@ use ZEngine\Reflection\ReflectionMethod;
  * @phpstan-type ContainerMethodInternals array{
  *   type?: string,
  *   key?: string,
- *   key2?: string
+ *   key2?: string,
  * }
  */
 final readonly class ContainerSourceCodeExtractor

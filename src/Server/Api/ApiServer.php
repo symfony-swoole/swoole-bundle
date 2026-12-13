@@ -78,7 +78,7 @@ final readonly class ApiServer implements Api
      * @return array{
      *   manager: array{pid: int},
      *   master: array{pid: int},
-     *   worker: array{id: int, pid: int}
+     *   worker: array{id: int, pid: int},
      * }
      */
     private function extractProcessesStatus(HttpServer $server): array

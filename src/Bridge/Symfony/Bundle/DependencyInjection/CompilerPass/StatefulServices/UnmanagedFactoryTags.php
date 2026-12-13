@@ -29,7 +29,7 @@ final class UnmanagedFactoryTags
      *     factoryMethod: string,
      *     returnType?: class-string|string,
      *     limit?: int,
-     *     resetter?: string
+     *     resetter?: string,
      * }> $tags
      */
     public function __construct(
@@ -45,35 +45,31 @@ final class UnmanagedFactoryTags
      *     returnType: class-string,
      *     limit?: int,
      *     resetter?: string,
-     *     initializer?: string
+     *     initializer?: string,
      * }>
      */
     public function getFactoryMethodConfigs(ContainerBuilder $container): array
     {
-        if ($this->factoryMethodConfigs === null) {
-            $this->factoryMethodConfigs = array_map(
-                function (UnmanagedFactoryTag $tag) use ($container): array {
-                    $config = $tag->toArray();
+        $this->factoryMethodConfigs ??= array_map(
+            function (UnmanagedFactoryTag $tag) use ($container): array {
+                $config = $tag->toArray();
 
-                    if (!isset($config['returnType'])) {
-                        $config['returnType'] = $this->getReturnTypeForClassMethod(
-                            $this->serviceClass,
-                            $config['factoryMethod']
-                        );
-                    }
+                $config['returnType'] ??= $this->getReturnTypeForClassMethod(
+                    $this->serviceClass,
+                    $config['factoryMethod']
+                );
 
-                    if (str_starts_with($config['returnType'], '%')) {
-                        $returnType = $container->getParameter(trim($config['returnType'], '%'));
-                        $config['returnType'] = $returnType;
-                    }
+                if (str_starts_with($config['returnType'], '%')) {
+                    $returnType = $container->getParameter(trim($config['returnType'], '%'));
+                    $config['returnType'] = $returnType;
+                }
 
-                    Assertion::classExists($config['returnType']);
+                Assertion::classExists($config['returnType']);
 
-                    return $config;
-                },
-                $this->tags
-            );
-        }
+                return $config;
+            },
+            $this->tags
+        );
 
         return $this->factoryMethodConfigs;
     }

@@ -127,7 +127,7 @@ final class MonologCoroutineSafetyTest extends ServerTestCase
      *     APP_DEBUG: string,
      *     WORKER_COUNT: string,
      *     REACTOR_COUNT: string,
-     * }}>
+     * },}>
      */
     public static function loggingEnvironmentDataProvider(): iterable
     {
