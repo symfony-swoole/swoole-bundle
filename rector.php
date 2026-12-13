@@ -46,7 +46,7 @@ return RectorConfig::configure()
         // its methods take their arguments as they come, so that they override Swoole's and OpenSwoole's
         // differing signatures alike: copying the parameters of the installed stubs breaks the other extension
         AddParamBasedOnParentClassMethodRector::class => [
-            __DIR__ . '/src/Bridge/Upscale/Blackfire/Profiling/ProfiledResponse.php',
+            __DIR__ . '/src/Bridge/Blackfire/Profiling/ProfiledResponse.php',
         ],
     ])
     ->withTypeCoverageLevel(0)

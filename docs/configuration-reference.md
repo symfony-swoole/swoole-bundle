@@ -97,10 +97,10 @@ swoole:
       # see: \SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\CloudFrontRequestFactory
       cloudfront_proto_header_handler: true
 
-      # see: \SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\WithProfiler
+      # see: \SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\WithProfiler
       blackfire_profiler: false
 
-      # see: \SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\WithApm
+      # see: \SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\WithApm
       blackfire_monitoring: false
 
       # see: \SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\WithApm

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Feature;
 
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\Profiler;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\WithProfiler;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Profiler;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\WithProfiler;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ServerTestCase;
 use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Upscale\Blackfire\Profiling;
+namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Blackfire\Profiling;
 
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ExtensionProbe;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ExtensionProbeFactory;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ExtensionProbe;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ExtensionProbeFactory;
 
 final class ExtensionProbeFactoryTest extends TestCase
 {

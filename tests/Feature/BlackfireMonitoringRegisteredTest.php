@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Tests\Feature;
 
 use Override;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring\Apm;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring\WithApm;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\Apm;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\WithApm;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ServerTestCase;
 use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
 

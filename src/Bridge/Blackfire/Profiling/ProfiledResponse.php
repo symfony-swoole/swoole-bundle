@@ -1,36 +1,25 @@
 <?php
 
-/**
- * Based on Response\Proxy and Response\Observable of upscale/swoole-reflection 3.2
- * (https://github.com/upscalesoftware/swoole-reflection). Copyright © Upscale Software. Licensed under the
- * Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
- */
-
 declare(strict_types=1);
 
-namespace SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling;
+namespace SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling;
 
-use Closure;
 use Swoole\Http\Response;
 
 /**
- * The response of a profiled request: it is sent by the response it wraps, and it tells the profiler right
- * before the headers go out, while there is still time to add the profile's header to them.
+ * The response a profiled request is handled with. It sends through the extension's response it wraps, and
+ * stops the profile right before the headers go out, while the profile can still add its own.
  *
- * The methods take their arguments as they come, because Swoole and OpenSwoole declare them differently -
- * and Swoole 6.3 differently from earlier versions - while an override has to accept whatever the
- * extension's own method does.
+ * Its methods take their arguments as they come: Swoole and OpenSwoole declare them differently, and Swoole 6.3
+ * differently again, while an override has to accept whatever the installed extension's method does.
  */
 final class ProfiledResponse extends Response
 {
-    private bool $headersSent = false;
+    private bool $profileStopped = false;
 
-    /**
-     * @param Closure(): void $beforeHeadersSent
-     */
     public function __construct(
         private readonly Response $response,
-        private readonly Closure $beforeHeadersSent,
+        private readonly Profile $profile,
     ) {
         $this->fd = $response->fd;
     }
@@ -66,32 +55,35 @@ final class ProfiledResponse extends Response
 
     public function write(mixed ...$arguments): bool
     {
-        $this->sendHeaders();
+        $this->stopProfile();
 
         return $this->response->write(...$arguments);
     }
 
     public function end(mixed ...$arguments): bool
     {
-        $this->sendHeaders();
+        $this->stopProfile();
 
         return $this->response->end(...$arguments);
     }
 
     public function sendfile(mixed ...$arguments): bool
     {
-        $this->sendHeaders();
+        $this->stopProfile();
 
         return $this->response->sendfile(...$arguments);
     }
 
-    private function sendHeaders(): void
+    /**
+     * Stops the profile, unless sending the headers already did.
+     */
+    public function stopProfile(): void
     {
-        if ($this->headersSent) {
+        if ($this->profileStopped) {
             return;
         }
 
-        $this->headersSent = true;
-        ($this->beforeHeadersSent)();
+        $this->profileStopped = true;
+        $this->profile->stop($this->response);
     }
 }

@@ -2,15 +2,19 @@
 
 declare(strict_types=1);
 
-namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Upscale\Blackfire\Profiling;
+namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Blackfire\Profiling;
 
 use PHPUnit\Framework\TestCase;
 use Swoole\Http\Response;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProfiledResponse;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ProfiledResponse;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Blackfire\CallbackProfile;
 
 final class ProfiledResponseTest extends TestCase
 {
-    private int $headersAnnounced = 0;
+    /**
+     * @var list<Response>
+     */
+    private array $stoppedWith = [];
 
     public function testHeadersStatusAndCookiesGoToTheWrappedResponse(): void
     {
@@ -26,10 +30,10 @@ final class ProfiledResponseTest extends TestCase
         self::assertTrue($profiled->status(201));
         self::assertTrue($profiled->cookie('name', 'value'));
         self::assertTrue($profiled->rawcookie('raw', 'value'));
-        self::assertSame(0, $this->headersAnnounced);
+        self::assertSame([], $this->stoppedWith);
     }
 
-    public function testTheFirstWriteAnnouncesTheHeadersOnce(): void
+    public function testTheFirstWriteStopsTheProfileOnce(): void
     {
         $response = $this->createMock(Response::class);
         $response->expects($this->exactly(2))->method('write')->willReturn(true);
@@ -40,16 +44,19 @@ final class ProfiledResponseTest extends TestCase
         self::assertTrue($profiled->write('first'));
         self::assertTrue($profiled->write('second'));
         self::assertTrue($profiled->end());
-        self::assertSame(1, $this->headersAnnounced);
+        $profiled->stopProfile();
+
+        // The profile adds its header to the response that sends it, not to the wrapper.
+        self::assertSame([$response], $this->stoppedWith);
     }
 
-    public function testSendingAFileAnnouncesTheHeaders(): void
+    public function testSendingAFileStopsTheProfile(): void
     {
         $response = $this->createMock(Response::class);
         $response->expects($this->once())->method('sendfile')->with('/tmp/file', 1, 2)->willReturn(true);
 
         self::assertTrue($this->profiled($response)->sendfile('/tmp/file', 1, 2));
-        self::assertSame(1, $this->headersAnnounced);
+        self::assertCount(1, $this->stoppedWith);
     }
 
     public function testItIsTheConnectionOfTheWrappedResponse(): void
@@ -62,8 +69,8 @@ final class ProfiledResponseTest extends TestCase
 
     private function profiled(Response $response): ProfiledResponse
     {
-        return new ProfiledResponse($response, function (): void {
-            ++$this->headersAnnounced;
-        });
+        return new ProfiledResponse($response, new CallbackProfile(function (Response $response): void {
+            $this->stoppedWith[] = $response;
+        }));
     }
 }

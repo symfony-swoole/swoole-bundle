@@ -11,6 +11,11 @@ use Monolog\Formatter\LineFormatter;
 use Override;
 use ReflectionMethod;
 use RuntimeException;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\BlackfireProfiler;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ExtensionProbeFactory;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ProbeFactory;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Profiler as BlackfireProfilerInterface;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\WithProfiler;
 use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
 use SwooleBundle\SwooleBundle\Bridge\Log\AccessLogFormatter;
 use SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter;
@@ -60,12 +65,6 @@ use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestDataProvider;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestProfiler;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\TidewaysMiddlewareFactory;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\WithApm;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ExtensionProbeFactory;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProbeFactory;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\Profiler as BlackfireProfiler;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProfilerActivator;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\UpscaleProfilerActivator;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\WithProfiler;
 use SwooleBundle\SwooleBundle\Bridge\Xdebug\AttachXdebugRequestHandler;
 use SwooleBundle\SwooleBundle\Bridge\Xdebug\AttachXdebugTaskHandler;
 use SwooleBundle\SwooleBundle\Bridge\Xdebug\AttachXdebugWorkerStartHandler;
@@ -888,23 +887,20 @@ final class SwooleExtension extends Extension
                 ->setAutoconfigured(false)
                 ->setPublic(false);
 
-            $container->register(BlackfireProfiler::class)
+            $container->register(BlackfireProfilerInterface::class)
                 ->setClass(BlackfireProfiler::class)
-                ->setArgument('$probeFactory', new Reference(ProbeFactory::class));
-
-            $container->register(ProfilerActivator::class)
-                ->setClass(UpscaleProfilerActivator::class)
                 ->setAutowired(false)
                 ->setAutoconfigured(false)
                 ->setPublic(false)
-                ->addArgument(new Reference(BlackfireProfiler::class));
+                ->setArgument('$probeFactory', new Reference(ProbeFactory::class));
 
             $container->register(WithProfiler::class)
                 ->setClass(WithProfiler::class)
                 ->setAutowired(false)
                 ->setAutoconfigured(false)
                 ->setPublic(false)
-                ->addArgument(new Reference(ProfilerActivator::class));
+                ->setArgument('$middlewareInjector', new Reference(MiddlewareInjector::class))
+                ->setArgument('$profiler', new Reference(BlackfireProfilerInterface::class));
             $def = $container->getDefinition('swoole_bundle.server.http_server.configurator.for_server_run_command');
             $def->addArgument(new Reference(WithProfiler::class));
             $def = $container->getDefinition('swoole_bundle.server.http_server.configurator.for_server_start_command');

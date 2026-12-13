@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProbeFactory;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ProbeFactory;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Blackfire\FakeProbeFactory;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 

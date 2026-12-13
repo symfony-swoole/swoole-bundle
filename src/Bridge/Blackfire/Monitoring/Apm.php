@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring;
+namespace SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring;
 
 use Swoole\Http\Server;
 use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareInjector;

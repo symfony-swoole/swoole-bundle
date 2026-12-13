@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling;
+namespace SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling;
 
 interface ProbeFactory
 {

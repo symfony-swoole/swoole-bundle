@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Blackfire;
 
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProbeFactory;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ProbeFactory;
 
 final class FakeProbeFactory implements ProbeFactory
 {

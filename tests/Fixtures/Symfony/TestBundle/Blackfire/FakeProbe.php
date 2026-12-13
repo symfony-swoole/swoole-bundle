@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Blackfire;
 
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\Probe;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Probe;
 
 /**
  * Stands in for the Blackfire extension's probe, which needs the extension and an agent to talk to.
  */
 final class FakeProbe implements Probe
 {
+    public const string ERROR = '101 Another probe is already profiling';
+
     private bool $enabled = false;
 
     private int $closeCount = 0;
@@ -27,20 +29,22 @@ final class FakeProbe implements Probe
         return $this->enabled;
     }
 
-    public function isEnabled(): bool
-    {
-        return $this->enabled;
-    }
-
     public function close(): void
     {
         $this->enabled = false;
         ++$this->closeCount;
     }
 
-    public function getResponseLine(): string
+    public function responseLine(): string
     {
-        return 'Blackfire-Response: ' . self::responseFor($this->query);
+        return $this->enables
+            ? 'Blackfire-Response: ' . self::responseFor($this->query)
+            : 'Blackfire-Error: ' . self::ERROR;
+    }
+
+    public function isEnabled(): bool
+    {
+        return $this->enabled;
     }
 
     public function closeCount(): int

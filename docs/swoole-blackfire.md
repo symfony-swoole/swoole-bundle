@@ -2,7 +2,7 @@
 
 Blackfire (https://blackfire.io/docs/) is a profiler for PHP applications.
 
-By default, blackfire does not work with Swoole Server, however, the bundle can instrument the Swoole server to produce data for blackfire. The profiler comes from the work of [https://github.com/upscalesoftware/swoole-blackfire](https://github.com/upscalesoftware/swoole-blackfire) and [https://github.com/upscalesoftware/swoole-reflection](https://github.com/upscalesoftware/swoole-reflection), which the bundle now carries itself, so that it follows the Swoole and OpenSwoole versions the bundle supports and needs no other library.
+By default, blackfire does not work with Swoole Server, however, the bundle can instrument the Swoole server to produce data for blackfire. It needs no library for that, only the Blackfire PHP extension.
 
 ## How to use?
 
@@ -18,3 +18,28 @@ swoole:
 ```
 
 The bundle then instruments the server, and every request that carries Blackfire's `X-Blackfire-Query` header (sent by the Blackfire CLI and browser extension) is profiled. The Blackfire SDK is not needed for this, only the Blackfire PHP extension; without the extension, requests are served as if they had not asked for a profile.
+
+## Deciding what to profile
+
+`BlackfireProfiler` profiles the requests that ask for it with the `X-Blackfire-Query` header. To decide differently - profile a run of requests as one profile, or start a profile on a condition of your own - implement `SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Profiler` and register your class as that service:
+
+```php
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Profile;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Profiler;
+use Swoole\Http\Request;
+
+final class MyProfiler implements Profiler
+{
+    public function start(Request $request): ?Profile
+    {
+        // null: this request is not profiled. Otherwise start profiling and return the profile:
+        // its stop() is called once, right before the response sends its headers.
+    }
+}
+```
+
+```yaml
+services:
+  SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Profiler:
+    class: App\Profiling\MyProfiler
+```

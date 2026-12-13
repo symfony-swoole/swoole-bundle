@@ -32,7 +32,7 @@ parameters:
             path: src/Bridge/Doctrine/BlockingProxyFactory.php
         -
             message: '#Static method BlackfireProbe::startTransaction\(\) invoked with 1 parameter, 0 required\.#'
-            path: src/Bridge/Upscale/Blackfire/Monitoring/RequestMonitoring.php
+            path: src/Bridge/Blackfire/Monitoring/RequestMonitoring.php
         # OpenSwoole declares no arginfo for Timer::clear(), so reflection reports it as taking no
         # arguments - as it does for Timer::exists(), which plainly takes an id as well. The runtime
         # takes the id and clears that timer alone: on OpenSwoole 26.2.0, tick() twice and clear() the
@@ -57,11 +57,11 @@ parameters:
             identifiers:
                 - argument.type
                 - return.type
-            path: src/Bridge/Upscale/Blackfire/Profiling/ProfiledResponse.php
+            path: src/Bridge/Blackfire/Profiling/ProfiledResponse.php
             reportUnmatched: false
         -
             message: "#Call to function method_exists\\(\\) with 'BlackfireProbe' and 'setAttribute' will always evaluate to false.#"
-            path: src/Bridge/Upscale/Blackfire/Monitoring/RequestMonitoring.php
+            path: src/Bridge/Blackfire/Monitoring/RequestMonitoring.php
         # Fields of PHP's own structs, read and written through FFI: CData declares none of them. And the one
         # function of PHP's the class binds, which FFI declares no more than the fields.
         -
