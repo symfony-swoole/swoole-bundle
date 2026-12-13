@@ -43,6 +43,27 @@ final class DebugHandlersListenerPassTest extends TestCase
     }
 
     /**
+     * Symfony 8.2 tags the listener kernel.reset, to put back the handler it installed for a request. The wrapper
+     * installs one for the command and keeps it, so it is neither pooled nor reset for it - it has no reset().
+     */
+    public function testWithCoroutinesTheListenerIsNotResetBetweenRequests(): void
+    {
+        $container = $this->containerWithSymfonyListener(coroutinesEnabled: true);
+        $container->getDefinition(DebugHandlersListenerPass::SERVICE_ID)->addTag('kernel.reset', ['method' => 'reset']);
+
+        new DebugHandlersListenerPass()->process($container);
+
+        $listener = $container->getDefinition(DebugHandlersListenerPass::SERVICE_ID);
+        self::assertSame(ConsoleOnlyDebugHandlersListener::class, $listener->getClass());
+        self::assertTrue($listener->hasTag('kernel.event_subscriber'));
+        self::assertFalse($listener->hasTag('kernel.reset'));
+
+        $inner = $listener->getArgument(0);
+        self::assertInstanceOf(Reference::class, $inner);
+        self::assertSame([], $container->getDefinition((string) $inner)->getTags());
+    }
+
+    /**
      * Without coroutines the bundle may share the kernel with a front controller that is not a Swoole server, where
      * the kernel.request subscription still matters.
      */
