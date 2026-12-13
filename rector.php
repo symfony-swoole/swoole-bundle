@@ -7,6 +7,7 @@ use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php71\Rector\FuncCall\RemoveExtraParametersRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
+use Rector\Php80\Rector\ClassMethod\AddParamBasedOnParentClassMethodRector;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
 use Rector\Php81\Rector\Property\ReadOnlyPropertyRector;
 use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
@@ -41,6 +42,11 @@ return RectorConfig::configure()
         // the fixture declares its hooked property apart from the constructor, as Symfony's kernel does
         ClassPropertyAssignToConstructorPromotionRector::class => [
             __DIR__ . '/tests/Unit/Bridge/Symfony/Container/Proxy/HookedPropertyHolder.php',
+        ],
+        // its methods take their arguments as they come, so that they override Swoole's and OpenSwoole's
+        // differing signatures alike: copying the parameters of the installed stubs breaks the other extension
+        AddParamBasedOnParentClassMethodRector::class => [
+            __DIR__ . '/src/Bridge/Blackfire/Profiling/ProfiledResponse.php',
         ],
     ])
     ->withTypeCoverageLevel(0)

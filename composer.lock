@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6debefb4c06e9d5d0ca75b74d98003db",
+    "content-hash": "38e989867fbf942686c945c935d5ead5",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -3325,16 +3325,16 @@
         },
         {
             "name": "blackfire/php-sdk",
-            "version": "v2.6.0",
+            "version": "v3.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/blackfireio/php-sdk.git",
-                "reference": "5d3b0e80fd7a77fd49832bdd6425d38ddd567991"
+                "reference": "9ba41d8a2455926df010a86d8eb25762efc0a596"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/blackfireio/php-sdk/zipball/5d3b0e80fd7a77fd49832bdd6425d38ddd567991",
-                "reference": "5d3b0e80fd7a77fd49832bdd6425d38ddd567991",
+                "url": "https://api.github.com/repos/blackfireio/php-sdk/zipball/9ba41d8a2455926df010a86d8eb25762efc0a596",
+                "reference": "9ba41d8a2455926df010a86d8eb25762efc0a596",
                 "shasum": ""
             },
             "require": {
@@ -3346,6 +3346,7 @@
                 "friends-of-behat/mink-browserkit-driver": "^1.4",
                 "friends-of-behat/mink-extension": "^2.5",
                 "friends-of-behat/symfony-extension": "^2",
+                "guzzlehttp/guzzle": "^7.4",
                 "guzzlehttp/psr7": "^1.6 || ^2.0",
                 "illuminate/console": "^8.81 || ^9.0 || ^10.0 || ^11.0",
                 "illuminate/queue": "^8.81 || ^9.0 || ^10.0 || ^11.0",
@@ -3354,6 +3355,7 @@
                 "phpunit/phpunit": "^9.5 || ^10.0 || ^11.0 || ^12.0",
                 "psr/http-message": "^1.0 || ^2.0",
                 "symfony/browser-kit": "^5.1 || ^6.0 || ^7.0",
+                "symfony/error-handler": "^5.1 || ^6.0 || ^7.0",
                 "symfony/framework-bundle": "^5.1 || ^6.0 || ^7.0",
                 "symfony/http-client": "^5.1 || ^6.0 || ^7.0",
                 "symfony/messenger": "^5.1 || ^6.0 || ^7.0",
@@ -3368,7 +3370,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-master": "2.5-dev"
+                    "dev-master": "3.2-dev"
                 }
             },
             "autoload": {
@@ -3395,9 +3397,9 @@
             ],
             "support": {
                 "issues": "https://github.com/blackfireio/php-sdk/issues",
-                "source": "https://github.com/blackfireio/php-sdk/tree/v2.6.0"
+                "source": "https://github.com/blackfireio/php-sdk/tree/v3.2.0"
             },
-            "time": "2026-05-22T13:28:29+00:00"
+            "time": "2026-12-09T16:08:10+00:00"
         },
         {
             "name": "brianium/paratest",
@@ -14357,126 +14359,6 @@
             "time": "2026-11-24T12:48:40+00:00"
         },
         {
-            "name": "upscale/swoole-blackfire",
-            "version": "4.3.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/upscalesoftware/swoole-blackfire.git",
-                "reference": "68029811e25fae349d645823eeffd1e46081b298"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/upscalesoftware/swoole-blackfire/zipball/68029811e25fae349d645823eeffd1e46081b298",
-                "reference": "68029811e25fae349d645823eeffd1e46081b298",
-                "shasum": ""
-            },
-            "require": {
-                "blackfire/php-sdk": "^1.16||^2.0",
-                "php": ">=8.0",
-                "upscale/ext-openswoole": "^4.0||^22.0||^25.2",
-                "upscale/ext-swoole": "^4.0||^5.0||^6.0",
-                "upscale/swoole-reflection": "^2.0||^3.0"
-            },
-            "require-dev": {
-                "phpunit/phpunit": "^9.5",
-                "upscale/swoole-launchpad": "^2.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Upscale\\Swoole\\Blackfire\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "Apache-2.0"
-            ],
-            "authors": [
-                {
-                    "name": "Upscale Software Team",
-                    "email": "info@upscalesoftware.com"
-                }
-            ],
-            "description": "Blackfire profiler integration for Swoole web-server",
-            "homepage": "https://github.com/upscalesoftware/swoole-blackfire",
-            "keywords": [
-                "Blackfire.io",
-                "blackfire",
-                "companion",
-                "integration",
-                "profiler",
-                "profiling",
-                "swoole"
-            ],
-            "support": {
-                "issues": "https://github.com/upscalesoftware/swoole-blackfire/issues",
-                "source": "https://github.com/upscalesoftware/swoole-blackfire/tree/4.3.0"
-            },
-            "time": "2025-02-18T01:50:29+00:00"
-        },
-        {
-            "name": "upscale/swoole-reflection",
-            "version": "dev-reflection-fix",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/Rastusik/swoole-reflection.git",
-                "reference": "5e318ae5d92f4c7b7eae8f2525446551db9495d5"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/Rastusik/swoole-reflection/zipball/5e318ae5d92f4c7b7eae8f2525446551db9495d5",
-                "reference": "5e318ae5d92f4c7b7eae8f2525446551db9495d5",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=8.0",
-                "upscale/ext-openswoole": "^4.8||^22.0||^25.0",
-                "upscale/ext-swoole": "^5.0||^6.0"
-            },
-            "require-dev": {
-                "ext-curl": "*",
-                "phpunit/phpunit": "^9.5",
-                "upscale/swoole-launchpad": "^2.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Upscale\\Swoole\\Reflection\\": "src/"
-                }
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "Upscale\\Swoole\\Reflection\\Tests\\": "tests/",
-                    "Upscale\\Swoole\\Launchpad\\Tests\\": "vendor/upscale/swoole-launchpad/tests/"
-                }
-            },
-            "license": [
-                "Apache-2.0"
-            ],
-            "authors": [
-                {
-                    "name": "Upscale Software Team",
-                    "email": "info@upscalesoftware.com"
-                }
-            ],
-            "description": "Reflection API for Swoole web-server",
-            "homepage": "https://github.com/upscalesoftware/swoole-reflection",
-            "keywords": [
-                "Swoole",
-                "body",
-                "event",
-                "headers",
-                "middleware",
-                "observer",
-                "reflection",
-                "subscription"
-            ],
-            "support": {
-                "source": "https://github.com/Rastusik/swoole-reflection/tree/reflection-fix"
-            },
-            "time": "2026-02-25T21:41:07+00:00"
-        },
-        {
             "name": "webmozart/assert",
             "version": "2.6.0",
             "source": {
@@ -14543,18 +14425,9 @@
             "time": "2026-12-09T11:00:09+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "upscale/swoole-reflection",
-            "version": "dev-reflection-fix",
-            "alias": "3.3.0",
-            "alias_normalized": "3.3.0.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "upscale/swoole-reflection": 20
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring;
+namespace SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring;
 
 use BlackfireProbe;
 use Closure;

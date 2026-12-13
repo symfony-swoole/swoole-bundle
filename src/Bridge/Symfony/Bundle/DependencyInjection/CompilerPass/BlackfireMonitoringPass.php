@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass;
 
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\Apm;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\BlackfireMiddlewareFactory;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\RequestMonitoring;
+use SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\WithApm;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\RequestFactory;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring\Apm;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring\BlackfireMiddlewareFactory;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring\RequestMonitoring;
-use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Monitoring\WithApm;
 use SwooleBundle\SwooleBundle\Common\System\System;
 use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareInjector;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;

@@ -134,8 +134,10 @@ final class SwooleServerHealthChecksTest extends ServerTestCase
      */
     private function startServer(array $envs): void
     {
+        // Building the container is the slow part, and it is slowest under Xdebug with the lowest dependencies,
+        // where five seconds (fifteen with coverage) left too little to spare on a busy build box.
         $clearCache = $this->createConsoleProcess(['cache:clear'], $envs);
-        $clearCache->setTimeout(5);
+        $clearCache->setTimeout(30);
         $clearCache->disableOutput();
         $clearCache->run();
 
