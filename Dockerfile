@@ -5,10 +5,26 @@ FROM php:$PHP_TAG AS ext-builder
 RUN apk add --no-cache linux-headers
 RUN docker-php-source extract && \
     apk add --no-cache --virtual .phpize-deps $PHPIZE_DEPS
+# Builds a PECL extension from its pecl.php.net release - "inotify", or "xdebug-3.5.0" for a given version - or from
+# the source tarball given after it, and enables it. The php:8.6 images no longer ship pecl, so every PHP version
+# builds its extensions this way.
+COPY --chmod=755 <<'EOF' /usr/local/bin/docker-pecl-install
+#!/bin/sh
+set -eu
+src="$(mktemp -d)"
+curl -fsSL "${2:-https://pecl.php.net/get/$1}" | tar -xz -C "$src" --strip-components=1
+cd "$src"
+phpize
+./configure
+make -j"$(nproc)"
+make install
+cd /
+rm -rf "$src"
+docker-php-ext-enable "${1%%-[0-9]*}"
+EOF
 
 FROM ext-builder AS ext-inotify
-RUN pecl install inotify && \
-    docker-php-ext-enable inotify
+RUN docker-pecl-install inotify
 
 FROM ext-builder AS ext-pcntl
 RUN docker-php-ext-install pcntl
@@ -24,9 +40,26 @@ FROM ext-builder AS ext-intl
 RUN apk add --no-cache icu-dev && \
     docker-php-ext-install intl
 
+# PHPUnit needs mbstring, which the php images no longer compile in from PHP 8.6 on. It is built where it is missing,
+# into /ext and /conf.d, which stay empty where PHP has it already.
+FROM ext-builder AS ext-mbstring
+RUN mkdir -p /ext /conf.d && \
+    if ! php -m | grep -qx mbstring; then \
+        apk add --no-cache oniguruma-dev && \
+        docker-php-ext-install mbstring && \
+        cp "$(php -r 'echo ini_get("extension_dir");')/mbstring.so" /ext/ && \
+        cp /usr/local/etc/php/conf.d/docker-php-ext-mbstring.ini /conf.d/; \
+    fi
+
 FROM ext-builder AS ext-apcu
-RUN pecl install apcu && \
-    docker-php-ext-enable apcu && \
+# APCu's latest release, 5.1.28, does not build on PHP 8.6, and its master does: PHP 8.6 builds master as of this
+# commit until APCu releases again.
+ARG APCU_PHP86_COMMIT="5f76aa6322da038885e4eeb2b59f9708a4266206"
+RUN if [ "$(php -r 'echo PHP_VERSION_ID >= 80600 ? 1 : 0;')" = "1" ]; then \
+        docker-pecl-install apcu "https://github.com/krakjoe/apcu/archive/${APCU_PHP86_COMMIT}.tar.gz"; \
+    else \
+        docker-pecl-install apcu; \
+    fi && \
     echo "apc.enabled=1" >> /usr/local/etc/php/conf.d/docker-php-ext-apcu.ini && \
     echo "apc.enable_cli=1" >> /usr/local/etc/php/conf.d/docker-php-ext-apcu.ini
 
@@ -41,8 +74,7 @@ RUN apk add --no-cache libffi-dev unzip \
 
 FROM ext-builder AS ext-xdebug
 ARG XDEBUG_TAG="3.5.0"
-RUN pecl install "xdebug-$XDEBUG_TAG" && \
-    docker-php-ext-enable xdebug
+RUN docker-pecl-install "xdebug-$XDEBUG_TAG"
 
 FROM ext-builder AS ext-swoole
 RUN apk add --no-cache git openssl-dev liburing liburing-dev
@@ -60,8 +92,7 @@ RUN if $(echo "${SWOOLE_VERSION}" | grep -qE '^[4-9]\.[0-9]+\.[0-9]+$'); then SW
     docker-php-ext-enable "${SWOOLE_EXTENSION}"
 
 FROM ext-builder AS ext-pcov
-RUN pecl install pcov && \
-    docker-php-ext-enable pcov
+RUN docker-pecl-install pcov
 RUN echo "pcov.enabled=1" >> /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini && \
     echo "pcov.directory=/usr/src/app/src" >> /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini
 
@@ -74,26 +105,30 @@ RUN addgroup -g 1000 -S runner && \
 # whose user or group does not exist as soon as it is configured, even when it never switches to them.
 RUN addgroup -S group_test && \
     adduser -S -D -H -G group_test user_test
-RUN apk add --no-cache vim libstdc++ icu lsof libffi liburing
+RUN apk add --no-cache vim libstdc++ icu lsof libffi liburing oniguruma
 # php -i | grep 'PHP API' | sed -e 's/PHP API => //'
 ARG PHP_API_VERSION="20240924"
+# "zts" on a thread-safe PHP (the php:*-zts images), whose extensions live in no-debug-zts-<API> instead
+ARG PHP_THREAD_SAFETY="non-zts"
 ARG SWOOLE_EXTENSION="openswoole"
-COPY --from=ext-swoole /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/${SWOOLE_EXTENSION}.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/${SWOOLE_EXTENSION}.so
+COPY --from=ext-swoole /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/${SWOOLE_EXTENSION}.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/${SWOOLE_EXTENSION}.so
 COPY --from=ext-swoole /usr/local/etc/php/conf.d/docker-php-ext-${SWOOLE_EXTENSION}.ini /usr/local/etc/php/conf.d/docker-php-ext-${SWOOLE_EXTENSION}.ini
-COPY --from=ext-inotify /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/inotify.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/inotify.so
+COPY --from=ext-inotify /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/inotify.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/inotify.so
 COPY --from=ext-inotify /usr/local/etc/php/conf.d/docker-php-ext-inotify.ini /usr/local/etc/php/conf.d/docker-php-ext-inotify.ini
-COPY --from=ext-pcntl /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcntl.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcntl.so
+COPY --from=ext-pcntl /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pcntl.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pcntl.so
 COPY --from=ext-pcntl /usr/local/etc/php/conf.d/docker-php-ext-pcntl.ini /usr/local/etc/php/conf.d/docker-php-ext-pcntl.ini
-COPY --from=ext-sockets /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/sockets.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/sockets.so
+COPY --from=ext-sockets /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/sockets.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/sockets.so
 COPY --from=ext-sockets /usr/local/etc/php/conf.d/docker-php-ext-sockets.ini /usr/local/etc/php/conf.d/docker-php-ext-sockets.ini
-COPY --from=ext-intl /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/intl.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/intl.so
+COPY --from=ext-intl /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/intl.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/intl.so
 COPY --from=ext-intl /usr/local/etc/php/conf.d/docker-php-ext-intl.ini /usr/local/etc/php/conf.d/docker-php-ext-intl.ini
-COPY --from=ext-apcu /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/apcu.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/apcu.so
+COPY --from=ext-apcu /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/apcu.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/apcu.so
 COPY --from=ext-apcu /usr/local/etc/php/conf.d/docker-php-ext-apcu.ini /usr/local/etc/php/conf.d/docker-php-ext-apcu.ini
-COPY --from=ext-mysql /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pdo_mysql.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pdo_mysql.so
+COPY --from=ext-mysql /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pdo_mysql.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pdo_mysql.so
 COPY --from=ext-mysql /usr/local/etc/php/conf.d/docker-php-ext-pdo_mysql.ini /usr/local/etc/php/conf.d/docker-php-ext-pdo_mysql.ini
-COPY --from=ext-ffi /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/ffi.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/ffi.so
+COPY --from=ext-ffi /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/ffi.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/ffi.so
 COPY --from=ext-ffi /usr/local/etc/php/conf.d/docker-php-ext-ffi.ini /usr/local/etc/php/conf.d/docker-php-ext-ffi.ini
+COPY --from=ext-mbstring /ext/ /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/
+COPY --from=ext-mbstring /conf.d/ /usr/local/etc/php/conf.d/
 
 FROM composer:${COMPOSER_TAG} AS composer-bin
 FROM base AS composer
@@ -106,7 +141,8 @@ RUN apk add --no-cache git gpg gpg-agent gpgv
 FROM composer AS base-coverage-xdebug
 RUN apk add --no-cache git bash
 ARG PHP_API_VERSION="20240924"
-COPY --from=ext-xdebug /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so
+ARG PHP_THREAD_SAFETY="non-zts"
+COPY --from=ext-xdebug /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/xdebug.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/xdebug.so
 COPY --from=ext-xdebug /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
 RUN if [ -f /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini ]; then \
         echo "swoole.enable_fiber_mock=On" >> /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini; \
@@ -122,7 +158,8 @@ ENV COVERAGE="1" \
 FROM composer AS base-coverage-pcov
 RUN apk add --no-cache git
 ARG PHP_API_VERSION="20240924"
-COPY --from=ext-pcov /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so
+ARG PHP_THREAD_SAFETY="non-zts"
+COPY --from=ext-pcov /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pcov.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pcov.so
 COPY --from=ext-pcov /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini
 RUN if [ -f /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini ]; then \
         echo "swoole.enable_fiber_mock=On" >> /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini; \
@@ -136,9 +173,10 @@ ENV COVERAGE="1" \
 
 FROM ci AS base-pcov-xdebug
 ARG PHP_API_VERSION="20240924"
-COPY --from=ext-pcov /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so
+ARG PHP_THREAD_SAFETY="non-zts"
+COPY --from=ext-pcov /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pcov.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/pcov.so
 COPY --from=ext-pcov /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini
-COPY --from=ext-xdebug /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so
+COPY --from=ext-xdebug /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/xdebug.so /usr/local/lib/php/extensions/no-debug-${PHP_THREAD_SAFETY}-${PHP_API_VERSION}/xdebug.so
 COPY --from=ext-xdebug /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
 USER app:runner
 ENV COVERAGE="1" \

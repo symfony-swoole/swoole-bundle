@@ -75,6 +75,26 @@ aliases:
         swoole: 'swoole-v6.3.1'
         symfony-version: '8.2.*'
 
+  # PHP 8.6, in its NTS build and its ZTS one ("8.6-zts"), on OpenSwoole only: Swoole does not support PHP 8.6 yet.
+  # No locked (std) build: composer.lock is resolved on PHP 8.4, and pins z-engine's 8.4 line, which needs PHP 8.4.
+  - &php86-versions
+    php-version: [ '8.6', '8.6-zts' ]
+
+  - &php86-swooles
+    swoole: [ 'openswoole-v26.11.1' ]
+
+  - &php86-bake-matrix
+    parameters:
+      <<: *php86-versions
+      <<: *php86-swooles
+
+  - &php86-ci-matrix
+    parameters:
+      <<: *php86-versions
+      <<: *php86-swooles
+      symfony-version: [ '7.4.*', '8.1.*', '8.2.*' ]
+      composer-build: [ 'lowest', 'latest' ]
+
   # Remote Docker config
   - &docker-remote-version
     setup_remote_docker:
@@ -157,7 +177,19 @@ jobs:
           command: |-
             TAG="$PHP_VERSION-$SWOOLE-$CIRCLE_SHA1"
             echo "export TAG='$TAG'" >> $BASH_ENV
-            echo "export PHP_API_VERSION=$(docker run --rm php:$PHP_VERSION php -i | grep 'PHP API' | sed -e 's/PHP API => //')" >> $BASH_ENV
+
+            # PHP 8.6's images are on Alpine 3.25, 8.4's and 8.5's stay on 3.21. From 8.6 on, php's "cli" images
+            # are ZTS builds, and the NTS one is "nts". A ZTS build is a PHP version of its own here ("8.6-zts"):
+            # its image is php:8.6-zts-alpine3.25, and its extensions live in no-debug-zts-<API> instead of
+            # no-debug-non-zts-<API>.
+            case "$PHP_VERSION" in
+              *-zts) PHP_TAG="${PHP_VERSION%-zts}-zts-alpine3.25"; PHP_THREAD_SAFETY="zts" ;;
+              8.6) PHP_TAG="$PHP_VERSION-nts-alpine3.25"; PHP_THREAD_SAFETY="non-zts" ;;
+              *) PHP_TAG="$PHP_VERSION-cli-alpine3.21"; PHP_THREAD_SAFETY="non-zts" ;;
+            esac
+            echo "export PHP_TAG='$PHP_TAG'" >> $BASH_ENV
+            echo "export PHP_THREAD_SAFETY='$PHP_THREAD_SAFETY'" >> $BASH_ENV
+            echo "export PHP_API_VERSION=$(docker run --rm php:$PHP_TAG php -i | grep 'PHP API' | sed -e 's/PHP API => //')" >> $BASH_ENV
 
             #if [ "latest" = "$SWOOLE_VERSION" ]; then
             #  # LATEST_SWOOLE_VERSION="$(wget -q -O /dev/stdout https://api.github.com/repos/swoole/swoole-src/releases/latest | grep '"tag_name":' | sed -E 's/.*"v([^"]+)".*/\1/')"
@@ -619,6 +651,15 @@ workflows:
             - shellcheck
             - check-composer-config
             - validate-commit-message
+      - docker-buildx-bake:
+          name: docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
+          context: release-version-script-dockerhub
+          matrix:
+            <<: *php86-bake-matrix
+          requires:
+            - shellcheck
+            - check-composer-config
+            - validate-commit-message
       - code-coverage-pcov-php-lowest:
           context: release-version-script-dockerhub
           matrix:
@@ -640,6 +681,13 @@ workflows:
           context: release-version-script-github
           matrix:
             <<: *ci-matrix
+          requires:
+            - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
+      - grumphp-ci:
+          name: grumphp-ci-php-<< matrix.php-version >>-<< matrix.swoole >>-symfony-<< matrix.symfony-version >>-<< matrix.composer-build >>
+          context: release-version-script-github
+          matrix:
+            <<: *php86-ci-matrix
           requires:
             - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
       - process-coverage-results:
@@ -674,11 +722,25 @@ workflows:
             <<: *bake-matrix
           requires:
             - approve-docker-bake
+      - docker-buildx-bake:
+          name: docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
+          context: release-version-script-dockerhub
+          matrix:
+            <<: *php86-bake-matrix
+          requires:
+            - approve-docker-bake
       - grumphp-ci:
           name: grumphp-ci-php-<< matrix.php-version >>-<< matrix.swoole >>-symfony-<< matrix.symfony-version >>-<< matrix.composer-build >>
           context: release-version-script-github
           matrix:
             <<: *ci-matrix
+          requires:
+            - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
+      - grumphp-ci:
+          name: grumphp-ci-php-<< matrix.php-version >>-<< matrix.swoole >>-symfony-<< matrix.symfony-version >>-<< matrix.composer-build >>
+          context: release-version-script-github
+          matrix:
+            <<: *php86-ci-matrix
           requires:
             - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
       - code-coverage-pcov-php-lowest:
@@ -716,11 +778,23 @@ workflows:
           context: release-version-script-dockerhub
           matrix:
             <<: *bake-matrix
+      - docker-buildx-bake:
+          name: docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
+          context: release-version-script-dockerhub
+          matrix:
+            <<: *php86-bake-matrix
       - grumphp-ci:
           name: grumphp-ci-php-<< matrix.php-version >>-<< matrix.swoole >>-symfony-<< matrix.symfony-version >>-<< matrix.composer-build >>
           context: release-version-script-github
           matrix:
             <<: *ci-matrix
+          requires:
+            - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
+      - grumphp-ci:
+          name: grumphp-ci-php-<< matrix.php-version >>-<< matrix.swoole >>-symfony-<< matrix.symfony-version >>-<< matrix.composer-build >>
+          context: release-version-script-github
+          matrix:
+            <<: *php86-ci-matrix
           requires:
             - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
       - code-coverage-pcov-php-lowest:
