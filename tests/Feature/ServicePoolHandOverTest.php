@@ -105,7 +105,7 @@ final class ServicePoolHandOverTest extends TestCase
             $coWrapper->defer();
             $observed[$name] = Coroutine::getCid();
             $observed[$name . 'Instance'] = spl_object_id($pool->get());
-            (new Channel(1))->pop($seconds);
+            new Channel(1)->pop($seconds);
         };
     }
 }

@@ -69,7 +69,7 @@ abstract class CoroutineSafeLazyClosure extends LazyClosure
 
         if (is_string($service)) {
             Assertion::classExists($service);
-            $service = (new ReflectionClass($service))->newInstanceWithoutConstructor();
+            $service = new ReflectionClass($service)->newInstanceWithoutConstructor();
         }
 
         Assertion::isObject($service);

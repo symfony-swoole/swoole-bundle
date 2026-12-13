@@ -88,7 +88,7 @@ final class CoroutinePoolTest extends TestCase
             static fn(): array => CoroutinePool::fromCoroutines(
                 static function (): string {
                     // Gives way to the other coroutines, the same way on Swoole and OpenSwoole.
-                    (new Channel(1))->pop(0.01);
+                    new Channel(1)->pop(0.01);
 
                     return 'slow';
                 },
@@ -107,7 +107,7 @@ final class CoroutinePoolTest extends TestCase
                     CoroutinePool::fromCoroutines(
                         static function (): never {
                             // Gives way to the other coroutines, the same way on Swoole and OpenSwoole.
-                            (new Channel(1))->pop(0.01);
+                            new Channel(1)->pop(0.01);
 
                             throw new RuntimeException('thrown inside');
                         },

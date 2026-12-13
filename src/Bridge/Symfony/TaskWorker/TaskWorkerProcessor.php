@@ -101,7 +101,7 @@ final class TaskWorkerProcessor implements CompileProcessor
 
         foreach ($groups as $group) {
             foreach ($group as $commandLine) {
-                $name = (new StringInput($commandLine))->getFirstArgument();
+                $name = new StringInput($commandLine)->getFirstArgument();
 
                 if ($name === null) {
                     continue;

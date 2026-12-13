@@ -29,7 +29,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
     {
         $container = $this->containerWithAConnection();
 
-        (new PdoSessionKeepAlivePass())->process($container);
+        new PdoSessionKeepAlivePass()->process($container);
 
         $aliveKeeper = $container->getDefinition(self::ALIVE_KEEPER);
         $this->assertSame(PingingPDOAliveKeeper::class, $aliveKeeper->getClass());
@@ -46,7 +46,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
     {
         $container = $this->containerWithAConnection(coroutines: true, pooled: true);
 
-        (new PdoSessionKeepAlivePass())->process($container);
+        new PdoSessionKeepAlivePass()->process($container);
 
         $this->assertSame(
             [['limit' => 5, 'initializer' => self::INITIALIZER]],
@@ -66,7 +66,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
             ->clearTag(ContainerConstants::TAG_STATEFUL_SERVICE)
             ->addTag(ContainerConstants::TAG_STATEFUL_SERVICE, ['initializer' => 'app.my_initializer']);
 
-        (new PdoSessionKeepAlivePass())->process($container);
+        new PdoSessionKeepAlivePass()->process($container);
 
         $this->assertSame(
             [['initializer' => 'app.my_initializer']],
@@ -79,7 +79,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
     {
         $container = $this->containerWithAConnection(coroutines: true);
 
-        (new PdoSessionKeepAlivePass())->process($container);
+        new PdoSessionKeepAlivePass()->process($container);
 
         $this->assertFalse($container->hasDefinition(self::INITIALIZER));
         $this->assertSame([], $container->getDefinition(self::PDO)->getTags());
@@ -89,7 +89,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
     {
         $container = $this->containerWithAConnection(resetterBundle: true);
 
-        (new PdoSessionKeepAlivePass())->process($container);
+        new PdoSessionKeepAlivePass()->process($container);
 
         $platform = $container->getDefinition(PdoSessionKeepAlivePass::PLATFORM_ALIVE_KEEPER_SERVICE_ID);
         $this->assertSame(PDOPlatformAliveKeeper::class, $platform->getClass());
@@ -121,7 +121,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
     {
         $container = $this->containerWithAConnection();
 
-        (new PdoSessionKeepAlivePass())->process($container);
+        new PdoSessionKeepAlivePass()->process($container);
 
         $this->assertFalse($container->hasDefinition(PdoSessionKeepAlivePass::CONNECTIONS_HANDLER_SERVICE_ID));
         $this->assertFalse($container->hasDefinition(PdoSessionKeepAlivePass::PLATFORM_ALIVE_KEEPER_SERVICE_ID));
@@ -134,7 +134,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
         $container->setDefinition('app.other.pdo', new Definition(PDO::class, ['sqlite::memory:']))
             ->addTag(ContainerConstants::TAG_STATEFUL_SERVICE);
 
-        (new PdoSessionKeepAlivePass())->process($container);
+        new PdoSessionKeepAlivePass()->process($container);
 
         $this->assertSame(
             [[]],
@@ -151,7 +151,7 @@ final class PdoSessionKeepAlivePassTest extends TestCase
         $container = new ContainerBuilder();
         $container->setParameter(ContainerConstants::PARAM_COROUTINES_ENABLED, $coroutines);
 
-        $connection = (new Definition(PDO::class))
+        $connection = new Definition(PDO::class)
             ->setFactory([PdoConnectionFactory::class, 'newInstanceFromDsnOrUrl'])
             ->setArgument('$dsnOrUrl', 'sqlite:///:memory:');
         if ($pooled) {

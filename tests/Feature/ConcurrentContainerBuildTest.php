@@ -67,7 +67,7 @@ final class ConcurrentContainerBuildTest extends TestCase
 
     public function testThatEveryProcessBootsWhenTheyAllStartOnAColdCache(): void
     {
-        (new Filesystem())->remove(sprintf(self::CACHE_DIR, TestToken::suffix()));
+        new Filesystem()->remove(sprintf(self::CACHE_DIR, TestToken::suffix()));
 
         $boots = [];
 

@@ -23,7 +23,7 @@ final class EventDispatcherProcessorTest extends TestCase
         $container = $this->newContainer();
         $this->registerDebugWrappedDispatcher($container, 'event_dispatcher', 'debug.event_dispatcher');
 
-        (new EventDispatcherProcessor())->process($container, $this->newProxifier($container));
+        new EventDispatcherProcessor()->process($container, $this->newProxifier($container));
 
         self::assertFalse($container->getDefinition('debug.event_dispatcher.inner')->isShared());
         self::assertTrue(
@@ -52,7 +52,7 @@ final class EventDispatcherProcessorTest extends TestCase
             'debug.security.event_dispatcher.api',
         );
 
-        (new EventDispatcherProcessor())->process($container, $this->newProxifier($container));
+        new EventDispatcherProcessor()->process($container, $this->newProxifier($container));
 
         foreach (['main', 'api'] as $firewallName) {
             $debugDispatcherId = 'debug.security.event_dispatcher.' . $firewallName;
@@ -74,7 +74,7 @@ final class EventDispatcherProcessorTest extends TestCase
         $container->setParameter('security.firewalls', ['dev']);
         $this->registerDebugWrappedDispatcher($container, 'event_dispatcher', 'debug.event_dispatcher');
 
-        (new EventDispatcherProcessor())->process($container, $this->newProxifier($container));
+        new EventDispatcherProcessor()->process($container, $this->newProxifier($container));
 
         self::assertFalse($container->has('security.event_dispatcher.dev'));
     }

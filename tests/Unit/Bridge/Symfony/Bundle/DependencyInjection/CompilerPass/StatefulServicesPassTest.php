@@ -71,7 +71,7 @@ final class StatefulServicesPassTest extends TestCase
             $passClass = class_exists('Symfony\Component\DependencyInjection\Compiler\ResettableServicePass')
                 ? 'Symfony\Component\DependencyInjection\Compiler\ResettableServicePass'
                 : 'Symfony\Component\HttpKernel\DependencyInjection\ResettableServicePass';
-            (new $passClass())->process($container);
+            new $passClass()->process($container);
         }];
     }
 
@@ -255,7 +255,7 @@ final class StatefulServicesPassTest extends TestCase
                     ->addTag('container.tracked_for_reset', ['method' => ['reset', false, null]]);
                 $container->getDefinition('services_resetter')->setArgument(
                     2,
-                    (new Definition(WeakMap::class))->setFactory([new Reference('service_container'), 'getResetMap']),
+                    new Definition(WeakMap::class)->setFactory([new Reference('service_container'), 'getResetMap']),
                 );
             },
         );
@@ -336,7 +336,7 @@ final class StatefulServicesPassTest extends TestCase
             $customize($container);
         }
 
-        (new StatefulServicesPass())->process($container);
+        new StatefulServicesPass()->process($container);
 
         return $container;
     }

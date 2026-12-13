@@ -20,7 +20,7 @@ final class ConnectionStabilityCheckerTest extends TestCase
         $connection->method('isTransactionActive')->willReturn(false);
         $connection->expects(self::never())->method('close');
 
-        self::assertTrue((new ConnectionStabilityChecker())->isStable($connection));
+        self::assertTrue(new ConnectionStabilityChecker()->isStable($connection));
     }
 
     /**
@@ -37,7 +37,7 @@ final class ConnectionStabilityCheckerTest extends TestCase
         $previous = ini_set('error_log', (string) $errorLog);
 
         try {
-            self::assertFalse((new ConnectionStabilityChecker())->isStable($connection));
+            self::assertFalse(new ConnectionStabilityChecker()->isStable($connection));
             self::assertStringContainsString(
                 'still inside a transaction (nesting level 2)',
                 (string) file_get_contents((string) $errorLog),
@@ -52,7 +52,7 @@ final class ConnectionStabilityCheckerTest extends TestCase
     {
         $this->expectException(UnexpectedValueException::class);
 
-        (new ConnectionStabilityChecker())->isStable(new stdClass());
+        new ConnectionStabilityChecker()->isStable(new stdClass());
     }
 
     public function testItChecksDbalConnections(): void

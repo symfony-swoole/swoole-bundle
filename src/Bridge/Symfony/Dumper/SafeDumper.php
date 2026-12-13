@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Dumper;
 
 use Assert\Assertion;
+use Override;
 use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
 use SwooleBundle\SwooleBundle\Component\Concurrency\SerialQueue;
 use Symfony\Component\VarDumper\VarDumper;
@@ -19,6 +20,7 @@ final class SafeDumper extends VarDumper
 
     private static SerialQueue|null $queue = null;
 
+    #[Override]
     public static function dump(mixed $var, ?string $label = null): mixed
     {
         self::queue()->submit([$var, $label]);

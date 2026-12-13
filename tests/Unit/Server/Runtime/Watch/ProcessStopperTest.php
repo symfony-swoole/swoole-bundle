@@ -44,7 +44,7 @@ final class ProcessStopperTest extends TestCase
         }
 
         $this->directory = sys_get_temp_dir() . '/swoole-bundle-stopper-' . bin2hex(random_bytes(6));
-        (new Filesystem())->mkdir($this->directory);
+        new Filesystem()->mkdir($this->directory);
     }
 
     #[Override]
@@ -55,20 +55,20 @@ final class ProcessStopperTest extends TestCase
             $pid = $process->getPid();
 
             if ($pid !== null) {
-                (new ProcessTree())->kill((new ProcessTree())->of($pid), 9);
+                new ProcessTree()->kill(new ProcessTree()->of($pid), 9);
             }
 
             $process->stop(1.0);
         }
 
-        (new Filesystem())->remove($this->directory);
+        new Filesystem()->remove($this->directory);
     }
 
     public function testThatAProcessWhichStopsOnItsOwnIsNotKilled(): void
     {
         $process = $this->startTree(ignoresTermination: false);
 
-        $killed = (new ProcessStopper())->stop($process, 5.0);
+        $killed = new ProcessStopper()->stop($process, 5.0);
 
         self::assertSame([], $killed, 'It stopped when it was asked to, so nothing needed killing.');
     }
@@ -87,7 +87,7 @@ final class ProcessStopperTest extends TestCase
         $children = array_values(array_filter($tree->of($pid), static fn(int $each): bool => $each !== $pid));
         self::assertNotSame([], $children, 'The fixture did not produce a child to be left behind.');
 
-        $killed = (new ProcessStopper())->stop($process, 1.0);
+        $killed = new ProcessStopper()->stop($process, 1.0);
 
         self::assertNotSame([], $killed, 'A process ignoring SIGTERM has to be killed.');
         self::assertSame(

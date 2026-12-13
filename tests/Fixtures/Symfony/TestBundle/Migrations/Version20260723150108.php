@@ -6,12 +6,14 @@ namespace TestBundleDoctrineMigrations;
 
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
+use Override;
 
 /**
  * Auto-generated Migration: Please modify to your needs!
  */
 final class Version20260723150108 extends AbstractMigration
 {
+    #[Override]
     public function getDescription(): string
     {
         return '';
@@ -30,6 +32,7 @@ final class Version20260723150108 extends AbstractMigration
         $this->addSql('ALTER TABLE test CHANGE uuid uuid CHAR(36) NOT NULL');
     }
 
+    #[Override]
     public function down(Schema $schema): void
     {
         $this->addSql('DROP TABLE symfony_session');
@@ -37,6 +40,7 @@ final class Version20260723150108 extends AbstractMigration
         $this->addSql('ALTER TABLE test CHANGE uuid uuid CHAR(36) NOT NULL COMMENT \'(DC2Type:guid)\'');
     }
 
+    #[Override]
     public function isTransactional(): bool
     {
         return false;

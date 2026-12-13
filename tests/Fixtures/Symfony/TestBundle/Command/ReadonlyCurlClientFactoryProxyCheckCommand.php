@@ -84,7 +84,7 @@ final class ReadonlyCurlClientFactoryProxyCheckCommand extends Command
 
     private static function readonlyOrNot(object $object): string
     {
-        return (new ReflectionClass($object))->isReadOnly() ? 'readonly' : 'not readonly';
+        return new ReflectionClass($object)->isReadOnly() ? 'readonly' : 'not readonly';
     }
 
     private static function useEitherSideOfTheOther(ReadonlyCurlClient $client, Channel $here, Channel $there): string

@@ -27,7 +27,7 @@ final class PooledServicesResetterTest extends TestCase
         $pool = self::pool();
         $instance = $pool->get();
 
-        (new PooledServicesResetter([[$pool, ['reset']]], new SwooleSpy()))->reset();
+        new PooledServicesResetter([[$pool, ['reset']]], new SwooleSpy())->reset();
 
         self::assertSame(1, $instance->resetCallCount());
     }
@@ -40,7 +40,7 @@ final class PooledServicesResetterTest extends TestCase
     {
         $pool = self::pool();
 
-        (new PooledServicesResetter([[$pool, ['reset']]], new SwooleSpy()))->reset();
+        new PooledServicesResetter([[$pool, ['reset']]], new SwooleSpy())->reset();
 
         self::assertNull($pool->getAssigned());
     }
@@ -50,7 +50,7 @@ final class PooledServicesResetterTest extends TestCase
         $pool = self::pool();
         $instance = $pool->get();
 
-        (new PooledServicesResetter([[$pool, ['?clear', 'reset']]], new SwooleSpy()))->reset();
+        new PooledServicesResetter([[$pool, ['?clear', 'reset']]], new SwooleSpy())->reset();
 
         self::assertSame(1, $instance->resetCallCount());
     }
@@ -58,7 +58,7 @@ final class PooledServicesResetterTest extends TestCase
     public function testEveryServiceIsResetEvenWhenOneThrows(): void
     {
         $failing = self::pool(static fn(): object => new class {
-            public function reset(): void
+            public function reset(): never
             {
                 throw new RuntimeException('reset blew up');
             }
@@ -68,7 +68,7 @@ final class PooledServicesResetterTest extends TestCase
         $instance = $healthy->get();
 
         try {
-            (new PooledServicesResetter([[$failing, ['reset']], [$healthy, ['reset']]], new SwooleSpy()))->reset();
+            new PooledServicesResetter([[$failing, ['reset']], [$healthy, ['reset']]], new SwooleSpy())->reset();
             self::fail('the failure was swallowed');
         } catch (RuntimeException $e) {
             self::assertSame('reset blew up', $e->getMessage());

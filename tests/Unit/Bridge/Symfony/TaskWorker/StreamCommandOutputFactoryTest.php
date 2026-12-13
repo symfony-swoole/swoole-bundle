@@ -19,7 +19,7 @@ final class StreamCommandOutputFactoryTest extends TestCase
     #[DataProvider('verbosityProvider')]
     public function testThatVerbosityIsTakenFromTheCommandLine(string $commandLine, int $expected): void
     {
-        $output = (new StreamCommandOutputFactory())->newOutput($commandLine);
+        $output = new StreamCommandOutputFactory()->newOutput($commandLine);
 
         self::assertSame($expected, $output->getVerbosity());
     }

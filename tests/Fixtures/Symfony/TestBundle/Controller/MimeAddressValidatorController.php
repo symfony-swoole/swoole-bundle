@@ -29,7 +29,7 @@ final class MimeAddressValidatorController
         // than of one nothing has touched yet.
         new Address('someone@example.com');
 
-        $validator = (new ReflectionProperty(Address::class, 'validator'))->getValue();
+        $validator = new ReflectionProperty(Address::class, 'validator')->getValue();
 
         $facts = [
             'validator' => is_object($validator) ? $validator::class : 'none',

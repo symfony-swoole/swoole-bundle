@@ -78,7 +78,7 @@ final class MimeAddressValidatorRegistrationTest extends TestCase
         $container->setParameter('kernel.debug', false);
         $container->setParameter('kernel.environment', 'test');
 
-        (new SwooleExtension())->load([[
+        new SwooleExtension()->load([[
             'platform' => ['coroutines' => ['enabled' => $coroutinesEnabled]],
         ]], $container);
 

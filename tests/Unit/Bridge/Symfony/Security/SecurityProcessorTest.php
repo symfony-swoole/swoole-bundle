@@ -247,7 +247,7 @@ final class SecurityProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new SecurityProcessor())->process(
+        new SecurityProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );

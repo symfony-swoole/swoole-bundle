@@ -21,7 +21,7 @@ final class WorkerContextProcessorTest extends TestCase
 
     public function testThatARecordSaysWhichWorkerCoroutineAndCommandWroteIt(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(7)->switchTo(7);
+        $swoole = new CoroutineTreeSwoole()->spawn(7)->switchTo(7);
         $runningCommand = new RunningCommand($swoole);
         $runningCommand->record('tacticus:activity:consume');
 
@@ -51,7 +51,7 @@ final class WorkerContextProcessorTest extends TestCase
      */
     public function testThatWhatOtherProcessorsAddedIsKept(): void
     {
-        $swoole = (new CoroutineTreeSwoole())->spawn(7)->switchTo(7);
+        $swoole = new CoroutineTreeSwoole()->spawn(7)->switchTo(7);
         $processor = self::processorFor($swoole, new RunningCommand($swoole), startedAs: 0);
 
         $processed = $processor(self::newRecord(['uid' => 'abc123']));

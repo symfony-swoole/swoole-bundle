@@ -64,7 +64,7 @@ final class StopSignalSubscribersTest extends TestCase
         $worker->expects(self::never())
             ->method('stop');
 
-        (new StopMessengerWorkerOnShutdown(new StopCheck(new CoroutineTreeSwoole(), $signal)))
+        new StopMessengerWorkerOnShutdown(new StopCheck(new CoroutineTreeSwoole(), $signal))
             ->onWorkerRunning(new WorkerRunningEvent($worker, false));
     }
 
@@ -77,7 +77,7 @@ final class StopSignalSubscribersTest extends TestCase
         $worker->expects(self::once())
             ->method('stop');
 
-        (new StopMessengerWorkerOnShutdown(new StopCheck(new CoroutineTreeSwoole(), $signal)))
+        new StopMessengerWorkerOnShutdown(new StopCheck(new CoroutineTreeSwoole(), $signal))
             ->onWorkerRunning(new WorkerRunningEvent($worker, false));
     }
 
@@ -89,7 +89,7 @@ final class StopSignalSubscribersTest extends TestCase
     {
         $signal = new WorkerStopSignal();
 
-        (new RaiseStopSignalOnTaskWorkerExit($signal, new WorkerRetirement()))
+        new RaiseStopSignalOnTaskWorkerExit($signal, new WorkerRetirement())
             ->onWorkerExited(new WorkerExitedEvent(TaskWorkerServerMock::make(taskworker: true), 1));
 
         self::assertTrue($signal->isRaised());
@@ -104,7 +104,7 @@ final class StopSignalSubscribersTest extends TestCase
     {
         $signal = new WorkerStopSignal();
 
-        (new RaiseStopSignalOnTaskWorkerExit($signal, new WorkerRetirement()))
+        new RaiseStopSignalOnTaskWorkerExit($signal, new WorkerRetirement())
             ->onWorkerExited(new WorkerExitedEvent(TaskWorkerServerMock::make(taskworker: false), 0));
 
         self::assertFalse($signal->isRaised());
@@ -116,7 +116,7 @@ final class StopSignalSubscribersTest extends TestCase
         $retirement = new WorkerRetirement();
         $retirement->retire();
 
-        (new RaiseStopSignalOnTaskWorkerExit($signal, $retirement))
+        new RaiseStopSignalOnTaskWorkerExit($signal, $retirement)
             ->onWorkerExited(new WorkerExitedEvent(TaskWorkerServerMock::make(taskworker: true), 1));
 
         self::assertFalse($signal->isRaised());
@@ -145,7 +145,7 @@ final class StopSignalSubscribersTest extends TestCase
         $retirement = new WorkerRetirement();
         $retirement->retire();
 
-        (new RaiseStopSignalOnWorkerShutdown($signal, $retirement))->onWorkerShutdown();
+        new RaiseStopSignalOnWorkerShutdown($signal, $retirement)->onWorkerShutdown();
 
         self::assertFalse($signal->isRaised());
     }

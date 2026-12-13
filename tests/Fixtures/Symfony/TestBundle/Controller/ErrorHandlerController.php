@@ -102,7 +102,7 @@ final readonly class ErrorHandlerController
     #[Route(path: '/error-handler/tracked-coroutines', methods: ['GET'])]
     public function trackedCoroutines(): JsonResponse
     {
-        $instance = (new ReflectionProperty(ContextualErrorHandler::class, 'instance'))->getValue();
+        $instance = new ReflectionProperty(ContextualErrorHandler::class, 'instance')->getValue();
 
         if (!$instance instanceof ContextualErrorHandler) {
             return new JsonResponse(['registered' => false, 'tracked' => []], 200);
@@ -112,7 +112,7 @@ final readonly class ErrorHandlerController
 
         foreach (['errorHandlers', 'exceptionHandlers', 'deferredCleanups'] as $property) {
             /** @var array<int, mixed> $contexts */
-            $contexts = (new ReflectionProperty(ContextualErrorHandler::class, $property))->getValue($instance);
+            $contexts = new ReflectionProperty(ContextualErrorHandler::class, $property)->getValue($instance);
 
             foreach (array_keys($contexts) as $contextId) {
                 if ($contextId === self::GLOBAL_CONTEXT_ID) {

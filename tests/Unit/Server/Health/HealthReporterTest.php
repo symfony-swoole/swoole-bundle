@@ -18,7 +18,7 @@ final class HealthReporterTest extends TestCase
 
     public function testWithoutRegisteredChecksTheStaticAnswerIsServed(): void
     {
-        $report = (new HealthReporter(null, self::STALENESS_THRESHOLD))->report(self::NOW);
+        $report = new HealthReporter(null, self::STALENESS_THRESHOLD)->report(self::NOW);
 
         self::assertSame(200, $report->statusCode);
         self::assertSame(['ok' => true], $report->body);
@@ -30,7 +30,7 @@ final class HealthReporterTest extends TestCase
         $table->record('database', HealthCheckResult::healthy());
         $table->completeSweep(self::NOW);
 
-        $report = (new HealthReporter($table, self::STALENESS_THRESHOLD))->report(self::NOW);
+        $report = new HealthReporter($table, self::STALENESS_THRESHOLD)->report(self::NOW);
 
         self::assertSame(200, $report->statusCode);
         self::assertSame(
@@ -46,7 +46,7 @@ final class HealthReporterTest extends TestCase
         $table->record('queue', HealthCheckResult::healthy());
         $table->completeSweep(self::NOW);
 
-        $report = (new HealthReporter($table, self::STALENESS_THRESHOLD))->report(self::NOW);
+        $report = new HealthReporter($table, self::STALENESS_THRESHOLD)->report(self::NOW);
 
         self::assertSame(503, $report->statusCode);
         self::assertSame(
@@ -67,7 +67,7 @@ final class HealthReporterTest extends TestCase
         $table->record('database', HealthCheckResult::healthy());
         $table->completeSweep(self::NOW - self::STALENESS_THRESHOLD - 1);
 
-        $report = (new HealthReporter($table, self::STALENESS_THRESHOLD))->report(self::NOW);
+        $report = new HealthReporter($table, self::STALENESS_THRESHOLD)->report(self::NOW);
 
         self::assertSame(503, $report->statusCode);
         self::assertSame(
@@ -82,7 +82,7 @@ final class HealthReporterTest extends TestCase
 
     public function testASweepThatNeverCompletedIsStale(): void
     {
-        $report = (new HealthReporter(HealthStatusTable::forChecks(1), self::STALENESS_THRESHOLD))
+        $report = new HealthReporter(HealthStatusTable::forChecks(1), self::STALENESS_THRESHOLD)
             ->report(self::NOW);
 
         self::assertSame(503, $report->statusCode);
@@ -95,7 +95,7 @@ final class HealthReporterTest extends TestCase
         $table->record('database', HealthCheckResult::unhealthy("handshake failed: \xB1\x31\xFF"));
         $table->completeSweep(self::NOW);
 
-        $report = (new HealthReporter($table, self::STALENESS_THRESHOLD))->report(self::NOW);
+        $report = new HealthReporter($table, self::STALENESS_THRESHOLD)->report(self::NOW);
 
         self::assertJson($report->json());
         self::assertStringContainsString('handshake failed', $report->json());
@@ -107,7 +107,7 @@ final class HealthReporterTest extends TestCase
         $table->record('database', HealthCheckResult::healthy());
         $table->completeSweep(self::NOW - self::STALENESS_THRESHOLD);
 
-        $report = (new HealthReporter($table, self::STALENESS_THRESHOLD))->report(self::NOW);
+        $report = new HealthReporter($table, self::STALENESS_THRESHOLD)->report(self::NOW);
 
         self::assertSame(200, $report->statusCode);
     }

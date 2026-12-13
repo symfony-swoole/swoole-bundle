@@ -25,7 +25,7 @@ final class ContextListenerResetterTest extends TestCase
         $registered = new ReflectionProperty(ContextListener::class, 'registered');
         $registered->setValue($listener, true);
 
-        (new ContextListenerResetter())->reset($listener);
+        new ContextListenerResetter()->reset($listener);
 
         self::assertFalse($registered->getValue($listener));
     }
@@ -36,7 +36,7 @@ final class ContextListenerResetterTest extends TestCase
         $listener = $this->contextListener();
         $registered = new ReflectionProperty(ContextListener::class, 'registered');
 
-        (new ContextListenerResetter())->reset($listener);
+        new ContextListenerResetter()->reset($listener);
 
         self::assertFalse($registered->getValue($listener));
     }
@@ -45,7 +45,7 @@ final class ContextListenerResetterTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new ContextListenerResetter())->reset(new stdClass());
+        new ContextListenerResetter()->reset(new stdClass());
     }
 
     public function testTheSameReflectionPropertyInstanceIsReusedAcrossCalls(): void

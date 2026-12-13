@@ -61,7 +61,7 @@ final class ServerWatchCommandTest extends TestCase
             @unlink($this->projectDir . $file);
         }
 
-        (new Filesystem())->remove($this->projectDir . '/var');
+        new Filesystem()->remove($this->projectDir . '/var');
         @rmdir($this->projectDir . '/bin');
         @rmdir($this->projectDir . '/src');
         @rmdir($this->projectDir);

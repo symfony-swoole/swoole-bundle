@@ -83,7 +83,7 @@ final class CodeCoverageManager implements ResetInterface
         // apart. A timestamp in seconds does not: parallel workers finish within the same second
         // routinely, and the loser of that race is overwritten without a word. The pid separates
         // processes, the random suffix separates a pid reused within the same second.
-        $timestamp = (new DateTimeImmutable())->getTimestamp();
+        $timestamp = new DateTimeImmutable()->getTimestamp();
         $fileName = sprintf(
             '%s_%s_%d_%s.cov',
             $fileName ?? $this->testName,
@@ -119,7 +119,7 @@ final class CodeCoverageManager implements ResetInterface
         Assertion::notEmpty($coverageDir);
         Assertion::directory($coverageDir);
 
-        foreach ((new Facade())->getFilesAsArray($coverageDir, '.php') as $file) {
+        foreach (new Facade()->getFilesAsArray($coverageDir, '.php') as $file) {
             $codeCoverage->filter()->includeFile($file);
         }
     }

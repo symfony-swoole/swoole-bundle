@@ -81,7 +81,7 @@ abstract class BlockingContainer extends Container
             return;
         }
 
-        self::$mutex = (new RecursiveOwnerMutexFactory($swoole, new ChannelMutexFactory()))->newMutex();
+        self::$mutex = new RecursiveOwnerMutexFactory($swoole, new ChannelMutexFactory())->newMutex();
         self::$isMutexInitialized = true;
     }
 }

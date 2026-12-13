@@ -267,11 +267,11 @@ final class MessengerProcessorTest extends TestCase
 
         $container->setDefinition(
             self::FACTORY_ID,
-            (new Definition($factoryClass))->addTag('messenger.transport_factory'),
+            new Definition($factoryClass)->addTag('messenger.transport_factory'),
         );
         $container->setDefinition(
             self::TRANSPORT_ID,
-            (new Definition(TransportInterface::class))
+            new Definition(TransportInterface::class)
                 ->setFactory([new Reference('messenger.transport_factory'), 'createTransport'])
                 ->setArguments(['doctrine://default', ['transport_name' => 'default'], new Reference('serializer')])
                 ->addTag('messenger.receiver', ['alias' => 'default']),
@@ -282,7 +282,7 @@ final class MessengerProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new MessengerProcessor())->process($container, new class implements ServiceProxifier {
+        new MessengerProcessor()->process($container, new class implements ServiceProxifier {
             #[Override]
             public function proxifyService(
                 string $serviceId,

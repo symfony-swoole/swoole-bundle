@@ -272,7 +272,7 @@ abstract class BaseServicePool implements ServicePool
                 continue;
             }
 
-            (new Channel(1))->pop(self::ENDING_COROUTINE_CHECK_SECONDS);
+            new Channel(1)->pop(self::ENDING_COROUTINE_CHECK_SECONDS);
         }
 
         return $service;

@@ -25,7 +25,7 @@ final class PDOKeepAliveTest extends TestCase
         $pdo = new PDO('sqlite::memory:');
         $aliveKeeper = $this->aliveKeeper();
 
-        (new PDOKeepAliveInitializer($aliveKeeper, 'app.session.pdo'))->initialize($pdo);
+        new PDOKeepAliveInitializer($aliveKeeper, 'app.session.pdo')->initialize($pdo);
 
         $this->assertSame([[$pdo, 'app.session.pdo']], $aliveKeeper->kept);
     }
@@ -34,7 +34,7 @@ final class PDOKeepAliveTest extends TestCase
     {
         $this->expectException(UnexpectedValueException::class);
 
-        (new PDOKeepAliveInitializer($this->aliveKeeper(), 'app.session.pdo'))->initialize(new stdClass());
+        new PDOKeepAliveInitializer($this->aliveKeeper(), 'app.session.pdo')->initialize(new stdClass());
     }
 
     public function testEveryConnectionIsLookedAfterAsARequestStarts(): void
@@ -43,10 +43,10 @@ final class PDOKeepAliveTest extends TestCase
         $other = new PDO('sqlite::memory:');
         $aliveKeeper = $this->aliveKeeper();
 
-        (new PDOPlatformAliveKeeper(
+        new PDOPlatformAliveKeeper(
             ['session' => static fn(): PDO => $session, 'other' => static fn(): PDO => $other],
             ['session' => $aliveKeeper, 'other' => $aliveKeeper],
-        ))->keepAlive();
+        )->keepAlive();
 
         $this->assertSame([[$session, 'session'], [$other, 'other']], $aliveKeeper->kept);
     }
@@ -78,7 +78,7 @@ final class PDOKeepAliveTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Connection "session" is missing.');
 
-        (new PDOPlatformAliveKeeper([], ['session' => $this->aliveKeeper()]))->keepAlive();
+        new PDOPlatformAliveKeeper([], ['session' => $this->aliveKeeper()])->keepAlive();
     }
 
     /**

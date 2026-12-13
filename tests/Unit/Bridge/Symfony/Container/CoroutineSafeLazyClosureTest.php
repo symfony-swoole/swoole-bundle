@@ -53,7 +53,7 @@ final class CoroutineSafeLazyClosureTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->generatedFile);
+        new Filesystem()->remove($this->generatedFile);
     }
 
     public function testAnAdapterAnswersACoroutineCallingItWhileAnotherIsInitializingIt(): void

@@ -28,7 +28,7 @@ final readonly class ApiServer implements Api
         $metrics = $this->server->metrics();
 
         return [
-            'date' => (new DateTimeImmutable('now'))->format(DATE_ATOM),
+            'date' => new DateTimeImmutable('now')->format(DATE_ATOM),
             'server' => $metrics,
         ];
     }

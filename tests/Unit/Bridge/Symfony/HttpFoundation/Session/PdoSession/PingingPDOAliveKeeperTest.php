@@ -53,7 +53,7 @@ final class PingingPDOAliveKeeperTest extends TestCase
         });
 
         try {
-            (new PingingPDOAliveKeeper(['sqlite::memory:'], $logger))->keepAlive($pdo, 'session');
+            new PingingPDOAliveKeeper(['sqlite::memory:'], $logger)->keepAlive($pdo, 'session');
         } finally {
             restore_error_handler();
         }
@@ -69,7 +69,7 @@ final class PingingPDOAliveKeeperTest extends TestCase
         $logger = $this->logger();
         $first = $this->connectionId($pdo);
 
-        (new PingingPDOAliveKeeper(PdoConnectionFactory::constructorArgumentsFromDsnOrUrl($url), $logger))
+        new PingingPDOAliveKeeper(PdoConnectionFactory::constructorArgumentsFromDsnOrUrl($url), $logger)
             ->keepAlive($pdo, 'session');
 
         $this->assertSame($first, $this->connectionId($pdo));
@@ -84,7 +84,7 @@ final class PingingPDOAliveKeeperTest extends TestCase
         $pdo->beginTransaction();
         $pdo->exec('INSERT INTO kept VALUES (1)');
 
-        (new PingingPDOAliveKeeper(['sqlite:/nowhere/at/all.db']))->keepAlive($pdo, 'session');
+        new PingingPDOAliveKeeper(['sqlite:/nowhere/at/all.db'])->keepAlive($pdo, 'session');
 
         // A new connection would be another one, outside the transaction: this is still the one, with its row.
         $this->assertTrue($pdo->inTransaction());
@@ -96,7 +96,7 @@ final class PingingPDOAliveKeeperTest extends TestCase
         $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $pdo->exec('CREATE TABLE kept (id INTEGER)');
 
-        (new PingingPDOAliveKeeper(['sqlite::memory:']))->keepAlive($pdo, 'session');
+        new PingingPDOAliveKeeper(['sqlite::memory:'])->keepAlive($pdo, 'session');
 
         $this->assertNotFalse($pdo->query('SELECT * FROM kept'));
     }

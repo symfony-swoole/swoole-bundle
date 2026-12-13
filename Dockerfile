@@ -1,4 +1,4 @@
-ARG PHP_TAG="8.3-cli-alpine3.21"
+ARG PHP_TAG="8.4-cli-alpine3.21"
 ARG COMPOSER_TAG="2.9.5"
 
 FROM php:$PHP_TAG AS ext-builder
@@ -76,7 +76,7 @@ RUN addgroup -S group_test && \
     adduser -S -D -H -G group_test user_test
 RUN apk add --no-cache vim libstdc++ icu lsof libffi liburing
 # php -i | grep 'PHP API' | sed -e 's/PHP API => //'
-ARG PHP_API_VERSION="20230831"
+ARG PHP_API_VERSION="20240924"
 ARG SWOOLE_EXTENSION="openswoole"
 COPY --from=ext-swoole /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/${SWOOLE_EXTENSION}.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/${SWOOLE_EXTENSION}.so
 COPY --from=ext-swoole /usr/local/etc/php/conf.d/docker-php-ext-${SWOOLE_EXTENSION}.ini /usr/local/etc/php/conf.d/docker-php-ext-${SWOOLE_EXTENSION}.ini
@@ -105,7 +105,7 @@ RUN apk add --no-cache git gpg gpg-agent gpgv
 
 FROM composer AS base-coverage-xdebug
 RUN apk add --no-cache git bash
-ARG PHP_API_VERSION="20230831"
+ARG PHP_API_VERSION="20240924"
 COPY --from=ext-xdebug /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so
 COPY --from=ext-xdebug /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
 RUN if [ -f /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini ]; then \
@@ -121,7 +121,7 @@ ENV COVERAGE="1" \
 
 FROM composer AS base-coverage-pcov
 RUN apk add --no-cache git
-ARG PHP_API_VERSION="20230831"
+ARG PHP_API_VERSION="20240924"
 COPY --from=ext-pcov /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so
 COPY --from=ext-pcov /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini
 RUN if [ -f /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini ]; then \
@@ -135,7 +135,7 @@ ENV COVERAGE="1" \
     COMPOSER_ALLOW_SUPERUSER="1"
 
 FROM ci AS base-pcov-xdebug
-ARG PHP_API_VERSION="20230831"
+ARG PHP_API_VERSION="20240924"
 COPY --from=ext-pcov /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/pcov.so
 COPY --from=ext-pcov /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini
 COPY --from=ext-xdebug /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/xdebug.so

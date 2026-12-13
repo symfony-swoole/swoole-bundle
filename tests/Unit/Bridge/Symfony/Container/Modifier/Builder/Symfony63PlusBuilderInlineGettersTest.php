@@ -44,7 +44,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->cacheDir);
+        new Filesystem()->remove($this->cacheDir);
     }
 
     /**
@@ -53,7 +53,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
      */
     public function testTheGettersOfTheCopyCallOneAnotherThroughTheWrappers(): void
     {
-        (new Symfony63PlusBuilder())->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
 
         $copy = $this->read($this->class . '_Overridden.php');
 
@@ -68,7 +68,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
      */
     public function testTheWrappersFindWhatIsBuiltOnTheContainerTheyAreGiven(): void
     {
-        (new Symfony63PlusBuilder())->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
 
         $wrapper = $this->read($this->class . '.php');
 
@@ -84,7 +84,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
      */
     public function testOnlyTheGetterOfALazyServiceInitializesIt(): void
     {
-        (new Symfony63PlusBuilder())->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
 
         $wrapper = $this->read($this->class . '.php');
 
@@ -100,7 +100,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
     private function writeContainer(): ReflectionClass
     {
         $directory = $this->cacheDir . '/' . $this->namespace;
-        (new Filesystem())->mkdir($directory);
+        new Filesystem()->mkdir($directory);
         $containerFile = $directory . '/' . $this->class . '.php';
         file_put_contents($containerFile, sprintf(
             <<<'PHP'

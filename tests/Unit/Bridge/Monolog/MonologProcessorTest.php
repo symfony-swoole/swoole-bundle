@@ -29,7 +29,7 @@ final class MonologProcessorTest extends TestCase
         $container->setDefinition('monolog.handler.main', new Definition(OriginalStreamHandler::class));
         $container->setDefinition('monolog.handler.rotating', new Definition(OriginalRotatingFileHandler::class));
 
-        (new MonologProcessor())->process($container, self::newProxifier($container));
+        new MonologProcessor()->process($container, self::newProxifier($container));
 
         self::assertSame(
             StreamHandler::class,
@@ -50,7 +50,7 @@ final class MonologProcessorTest extends TestCase
         $container = new ContainerBuilder();
         $container->setDefinition('monolog.handler.main', new Definition(OriginalStreamHandler::class));
 
-        (new MonologProcessor())->process($container, self::newProxifier($container));
+        new MonologProcessor()->process($container, self::newProxifier($container));
 
         $methodCalls = $container->getDefinition('monolog.handler.main')->getMethodCalls();
 
@@ -66,7 +66,7 @@ final class MonologProcessorTest extends TestCase
         $container = new ContainerBuilder();
         $container->setDefinition('monolog.handler.test', new Definition(TestHandler::class));
 
-        (new MonologProcessor())->process($container, self::newProxifier($container));
+        new MonologProcessor()->process($container, self::newProxifier($container));
 
         $definition = $container->getDefinition('monolog.handler.test');
 

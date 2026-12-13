@@ -73,7 +73,7 @@ final class AccessDecisionManagerProxyCheckCommand extends Command
 
             if ($contextual instanceof TraceableAccessDecisionManager) {
                 /** @var object $contextual */
-                $contextual = (new ReflectionProperty(TraceableAccessDecisionManager::class, 'manager'))
+                $contextual = new ReflectionProperty(TraceableAccessDecisionManager::class, 'manager')
                     ->getValue($contextual);
             }
 

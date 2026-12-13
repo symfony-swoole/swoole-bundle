@@ -36,7 +36,7 @@ final class RestartAwareHotModuleReloaderTest extends TestCase
         $this->containerFile = $this->directory . '/TestContainer.php';
         $this->watchedFile = $this->directory . '/config.php';
 
-        (new Filesystem())->mkdir($this->directory);
+        new Filesystem()->mkdir($this->directory);
         file_put_contents($this->watchedFile, '<?php');
         file_put_contents($this->containerFile, '<?php');
         file_put_contents($this->containerFile . '.meta', serialize([new FileResource($this->watchedFile)]));
@@ -45,7 +45,7 @@ final class RestartAwareHotModuleReloaderTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->directory);
+        new Filesystem()->remove($this->directory);
     }
 
     public function testThatAFreshContainerLeavesTheReloaderToItsWork(): void

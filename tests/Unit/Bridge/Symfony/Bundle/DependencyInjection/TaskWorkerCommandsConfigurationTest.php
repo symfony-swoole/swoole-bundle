@@ -207,7 +207,7 @@ final class TaskWorkerCommandsConfigurationTest extends TestCase
      */
     private function process(array $taskWorker): array
     {
-        return (new Processor())->processConfiguration(
+        return new Processor()->processConfiguration(
             Configuration::fromTreeBuilder(),
             [['task_worker' => $taskWorker]],
         );
@@ -238,7 +238,7 @@ final class TaskWorkerCommandsConfigurationTest extends TestCase
             ],
         ];
 
-        (new SwooleExtension())->load([$config], $container);
+        new SwooleExtension()->load([$config], $container);
 
         return $container;
     }

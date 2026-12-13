@@ -27,7 +27,7 @@ final class ResetServicePoolsBetweenMessagesTest extends TestCase
     {
         $pool = new ServicePoolSpy(assigned: new ResettableSpy());
 
-        (new ResetServicePoolsBetweenMessages(new ServicePoolContainer([new ServicePoolEntry($pool)], new SwooleSpy())))
+        new ResetServicePoolsBetweenMessages(new ServicePoolContainer([new ServicePoolEntry($pool)], new SwooleSpy()))
             ->onMessageReceived(new WorkerMessageReceivedEvent(new Envelope(new stdClass()), 'default'));
 
         self::assertSame(1, $pool->discardUnstableAssignedCallCount());
@@ -44,9 +44,9 @@ final class ResetServicePoolsBetweenMessagesTest extends TestCase
         $resettable = new ResettableSpy();
         $pool = new ServicePoolSpy(assigned: $resettable);
 
-        (new ResetServicePoolsBetweenMessages(
+        new ResetServicePoolsBetweenMessages(
             new ServicePoolContainer([new ServicePoolEntry($pool, new SimpleResetter('reset'))], new SwooleSpy()),
-        ))->onMessageFailed(
+        )->onMessageFailed(
             new WorkerMessageFailedEvent(new Envelope(new stdClass()), 'default', new RuntimeException('failed')),
         );
 

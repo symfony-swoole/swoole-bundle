@@ -60,7 +60,7 @@ final class RecordingProxyFactory extends AccessInterceptorValueHolderFactory
     ): AccessInterceptorValueHolderInterface {
         $this->events[] = 'enter';
 
-        (new Channel(1))->pop(self::SUSPEND_SECONDS);
+        new Channel(1)->pop(self::SUSPEND_SECONDS);
 
         $proxy = parent::createProxy($instance, $prefixInterceptors, $suffixInterceptors);
 

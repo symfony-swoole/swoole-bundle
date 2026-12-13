@@ -75,7 +75,7 @@ final class ProxyAssignedInstancesTest extends TestCase
 
     private static function proxyOf(CountingHandleHolderPool $pool): MutableHandleHolder
     {
-        return (new Generator(new Configuration(), new SwooleSpy(coroutineId: CountingHandleHolderPool::COROUTINE_ID)))
+        return new Generator(new Configuration(), new SwooleSpy(coroutineId: CountingHandleHolderPool::COROUTINE_ID))
             ->createProxy($pool, MutableHandleHolder::class);
     }
 }

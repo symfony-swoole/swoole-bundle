@@ -28,13 +28,13 @@ final class ProcessTreeTest extends TestCase
     protected function setUp(): void
     {
         $this->procDirectory = sys_get_temp_dir() . '/swoole-bundle-proc-' . bin2hex(random_bytes(6));
-        (new Filesystem())->mkdir($this->procDirectory);
+        new Filesystem()->mkdir($this->procDirectory);
     }
 
     #[Override]
     protected function tearDown(): void
     {
-        (new Filesystem())->remove($this->procDirectory);
+        new Filesystem()->remove($this->procDirectory);
     }
 
     /**
@@ -112,7 +112,7 @@ final class ProcessTreeTest extends TestCase
     private function fakeProcess(int $pid, int $parentPid, string $name = 'php'): void
     {
         $directory = sprintf('%s/%d', $this->procDirectory, $pid);
-        (new Filesystem())->mkdir($directory);
+        new Filesystem()->mkdir($directory);
         file_put_contents(
             $directory . '/stat',
             sprintf('%d (%s) S %d 0 0 0 -1 0 0 0', $pid, $name, $parentPid),

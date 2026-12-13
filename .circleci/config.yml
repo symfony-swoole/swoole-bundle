@@ -3,7 +3,7 @@ version: 2.1
 aliases:
   # Supported lowest PHP version
   - &coverage-php-version
-    php-version: [ '8.3' ]
+    php-version: [ '8.4' ]
 
   # Supported lowest Swoole versions
   - &coverage-swooles
@@ -11,7 +11,7 @@ aliases:
 
   # Supported PHP versions
   - &php-versions
-    php-version: ['8.3', '8.4', '8.5']
+    php-version: ['8.4', '8.5']
 
   # Supported Swoole/OpenSwoole versions
   - &swooles
@@ -32,14 +32,8 @@ aliases:
       symfony-version: [ '7.4.*', '8.1.*', '8.2.*' ]
       composer-build: [ 'std', 'lowest', 'latest' ]
     exclude:
-      - composer-build: 'std'
-        php-version: '8.4'
-        swoole: 'openswoole-v26.11.1'
-        symfony-version: '7.4.*'
-      - composer-build: 'std'
-        php-version: '8.4'
-        swoole: 'swoole-v6.3.0'
-        symfony-version: '7.4.*'
+      # the locked build runs on the lowest PHP version, which composer.lock is resolved on, and is pinned
+      # to the Symfony version in it
       - composer-build: 'std'
         php-version: '8.5'
         swoole: 'openswoole-v26.11.1'
@@ -48,56 +42,6 @@ aliases:
         php-version: '8.5'
         swoole: 'swoole-v6.3.0'
         symfony-version: '7.4.*'
-      # Symfony 8.1 and 8.2 need PHP >= 8.4.1, so PHP 8.3 cannot run them at all
-      - composer-build: 'std'
-        php-version: '8.3'
-        swoole: 'openswoole-v26.11.1'
-        symfony-version: '8.1.*'
-      - composer-build: 'lowest'
-        php-version: '8.3'
-        swoole: 'openswoole-v26.11.1'
-        symfony-version: '8.1.*'
-      - composer-build: 'latest'
-        php-version: '8.3'
-        swoole: 'openswoole-v26.11.1'
-        symfony-version: '8.1.*'
-      - composer-build: 'std'
-        php-version: '8.3'
-        swoole: 'swoole-v6.3.0'
-        symfony-version: '8.1.*'
-      - composer-build: 'lowest'
-        php-version: '8.3'
-        swoole: 'swoole-v6.3.0'
-        symfony-version: '8.1.*'
-      - composer-build: 'latest'
-        php-version: '8.3'
-        swoole: 'swoole-v6.3.0'
-        symfony-version: '8.1.*'
-      - composer-build: 'std'
-        php-version: '8.3'
-        swoole: 'openswoole-v26.11.1'
-        symfony-version: '8.2.*'
-      - composer-build: 'lowest'
-        php-version: '8.3'
-        swoole: 'openswoole-v26.11.1'
-        symfony-version: '8.2.*'
-      - composer-build: 'latest'
-        php-version: '8.3'
-        swoole: 'openswoole-v26.11.1'
-        symfony-version: '8.2.*'
-      - composer-build: 'std'
-        php-version: '8.3'
-        swoole: 'swoole-v6.3.0'
-        symfony-version: '8.2.*'
-      - composer-build: 'lowest'
-        php-version: '8.3'
-        swoole: 'swoole-v6.3.0'
-        symfony-version: '8.2.*'
-      - composer-build: 'latest'
-        php-version: '8.3'
-        swoole: 'swoole-v6.3.0'
-        symfony-version: '8.2.*'
-      # the locked build is pinned to the Symfony version in composer.lock
       - composer-build: 'std'
         php-version: '8.4'
         swoole: 'openswoole-v26.11.1'
@@ -253,7 +197,7 @@ jobs:
       - run:
           name: Docker Buildx Bake all required images
           command: |-
-            if [ "8.3" = "$PHP_VERSION" ]; then
+            if [ "8.4" = "$PHP_VERSION" ]; then
               export MERGE_COVERAGE_TAG="$PHP_VERSION-$CIRCLE_SHA1"
               export SERVICES="ci coverage-xdebug coverage-pcov merge-code-coverage"
             fi
@@ -608,7 +552,7 @@ jobs:
             ~/.qlty/bin/qlty coverage publish clover.xml
             '
     docker:
-      - image: docker.io/symfonywithswoole/swoole-bundle-merge-code-coverage:8.3-$CIRCLE_SHA1
+      - image: docker.io/symfonywithswoole/swoole-bundle-merge-code-coverage:8.4-$CIRCLE_SHA1
         auth:
           username: $DOCKER_HUB_USERNAME
           password: $DOCKER_HUB_TOKEN

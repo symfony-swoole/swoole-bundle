@@ -124,7 +124,7 @@ final class TwigProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new TwigProcessor())->process(
+        new TwigProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );

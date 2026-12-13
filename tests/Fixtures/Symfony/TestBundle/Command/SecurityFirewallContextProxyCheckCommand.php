@@ -120,7 +120,7 @@ final class SecurityFirewallContextProxyCheckCommand extends Command
         }
 
         /** @var iterable<object> $listeners */
-        $listeners = (new ReflectionProperty(FirewallContext::class, 'listeners'))->getValue($context);
+        $listeners = new ReflectionProperty(FirewallContext::class, 'listeners')->getValue($context);
 
         foreach ($listeners as $listener) {
             $unwrapped = $listener instanceof ContextualProxy ? $listener->getContextualObject() : $listener;

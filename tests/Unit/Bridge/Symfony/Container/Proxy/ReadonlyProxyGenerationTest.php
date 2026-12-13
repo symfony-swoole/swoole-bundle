@@ -38,7 +38,7 @@ final class ReadonlyProxyGenerationTest extends TestCase
 
         self::assertInstanceOf(ReadonlyHandleHolder::class, $proxy);
         self::assertInstanceOf(ContextualProxy::class, $proxy);
-        self::assertTrue((new ReflectionClass($proxy))->isReadOnly());
+        self::assertTrue(new ReflectionClass($proxy)->isReadOnly());
     }
 
     /**
@@ -142,7 +142,7 @@ final class ReadonlyProxyGenerationTest extends TestCase
         $configuration->setClassSignatureGenerator(new ReadonlyAwareClassSignatureGenerator($signatureGenerator));
         $configuration->setSignatureChecker(new ReadonlyAwareSignatureChecker($signatureGenerator));
 
-        return (new Generator($configuration, SystemSwooleFactory::newFactoryInstance()->newInstance()))->createProxy(
+        return new Generator($configuration, SystemSwooleFactory::newFactoryInstance()->newInstance())->createProxy(
             new StaticServicePool($instance),
             $instance::class
         );

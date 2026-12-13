@@ -136,7 +136,7 @@ final class TaskWorkerProcessorTest extends TestCase
 
     private function process(ContainerBuilder $container): void
     {
-        (new TaskWorkerProcessor())->process(
+        new TaskWorkerProcessor()->process(
             $container,
             new Proxifier($container, new ClassModificationProcessor($container)),
         );
