@@ -8,8 +8,8 @@ use Blackfire\Profile\Configuration;
 use Override;
 use Swoole\Http\Request;
 use Swoole\Http\Response;
+use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\Profiler;
 use UnexpectedValueException;
-use Upscale\Swoole\Blackfire\Profiler;
 
 final class CollectionProfiler extends Profiler
 {

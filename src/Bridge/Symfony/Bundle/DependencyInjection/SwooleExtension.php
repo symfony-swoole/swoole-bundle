@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection;
 
+use Blackfire\Client as BlackfireClient;
 use Composer\InstalledVersions;
 use Egulias\EmailValidator\EmailValidator;
 use Exception;
@@ -60,6 +61,7 @@ use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestDataProvider;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestProfiler;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\TidewaysMiddlewareFactory;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\WithApm;
+use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\Profiler as BlackfireProfiler;
 use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProfilerActivator;
 use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\UpscaleProfilerActivator;
 use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\WithProfiler;
@@ -118,7 +120,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\Mime\Address;
 use Tideways\Profiler as TidewaysProfiler;
-use Upscale\Swoole\Blackfire\Profiler as BlackfireProfiler;
+use Upscale\Swoole\Reflection\Http\Server as UpscaleServer;
 use ZEngine\Core;
 
 /**
@@ -879,7 +881,11 @@ final class SwooleExtension extends Extension
                 ->setDecoratedService(RequestHandler::class, null, -10);
         }
 
-        if ($config['blackfire_profiler'] && class_exists(BlackfireProfiler::class)) {
+        if (
+            $config['blackfire_profiler']
+            && class_exists(BlackfireClient::class)
+            && class_exists(UpscaleServer::class)
+        ) {
             $container->register(BlackfireProfiler::class)
                 ->setClass(BlackfireProfiler::class);
 

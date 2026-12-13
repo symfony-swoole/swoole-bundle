@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling;
 
 use Swoole\Http\Server;
-use Upscale\Swoole\Blackfire\Profiler;
-use Upscale\Swoole\Blackfire\ProfilerDecorator;
 use Upscale\Swoole\Reflection\Http\Server as UpscaleServer;
 
 final readonly class UpscaleProfilerActivator implements ProfilerActivator

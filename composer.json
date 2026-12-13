@@ -52,7 +52,7 @@
     "require-dev": {
         "ext-ffi": "^8.4",
         "ext-intl": "*",
-        "blackfire/php-sdk": "^2.6",
+        "blackfire/php-sdk": "^3.2",
         "brianium/paratest": "^7.31",
         "doctrine/dbal": "^3.7 || ^4.0",
         "doctrine/doctrine-bundle": "^2.7 || ^3.0",
@@ -106,7 +106,6 @@
         "symfony/yaml": "^7.4|^8.1",
         "tideways/ext-tideways-stubs": "^5.5",
         "twig/twig": "^3.24",
-        "upscale/swoole-blackfire": "^4.3",
         "upscale/swoole-reflection": "dev-reflection-fix as 3.3.0"
     },
     "suggest": {
@@ -115,7 +114,8 @@
         "symfony/mailer": "To give every coroutine a mail transport of its own, so two sends cannot interleave on one SMTP connection.",
         "symfony/mercure": "To give every coroutine a traced Mercure hub of its own when the profiler is on, so two publishes cannot write one trace.",
         "symfony/messenger": "For using Symfony Messenger Swoole Task Transport.",
-        "upscale/swoole-blackfire": "To enable Blackfire profiling",
+        "blackfire/php-sdk": "To enable Blackfire profiling, together with upscale/swoole-reflection",
+        "upscale/swoole-reflection": "To enable Blackfire profiling, together with blackfire/php-sdk",
         "swoole-bundle/resetter-bundle": "To be able to recover Doctrine Entity Managers from errors",
         "symfony/error-handler": "To use Symfony Error Handler",
         "swoole-bundle/z-engine": "To be able to use coroutines.",
