@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "38e989867fbf942686c945c935d5ead5",
+    "content-hash": "121639b960e6e8e917ff0190f7b18f9d",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -2466,16 +2466,16 @@
         },
         {
             "name": "upscale/ext-swoole",
-            "version": "v6.3.0",
+            "version": "v6.3.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/upscalesoftware/ext-swoole.git",
-                "reference": "ad7f4a9485c9136d0241be64cf88e3946d6fe747"
+                "reference": "9e004cff5016cf1850c53c94dd1bcd7b1d647779"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/upscalesoftware/ext-swoole/zipball/ad7f4a9485c9136d0241be64cf88e3946d6fe747",
-                "reference": "ad7f4a9485c9136d0241be64cf88e3946d6fe747",
+                "url": "https://api.github.com/repos/upscalesoftware/ext-swoole/zipball/9e004cff5016cf1850c53c94dd1bcd7b1d647779",
+                "reference": "9e004cff5016cf1850c53c94dd1bcd7b1d647779",
                 "shasum": ""
             },
             "require": {
@@ -2500,9 +2500,9 @@
             ],
             "support": {
                 "issues": "https://github.com/upscalesoftware/ext-swoole/issues",
-                "source": "https://github.com/upscalesoftware/ext-swoole/tree/v6.3.0"
+                "source": "https://github.com/upscalesoftware/ext-swoole/tree/v6.3.1"
             },
-            "time": "2026-11-01T04:21:24+00:00"
+            "time": "2026-12-01T14:13:42+00:00"
         }
     ],
     "packages-dev": [
@@ -10563,16 +10563,16 @@
         },
         {
             "name": "swoole/ide-helper",
-            "version": "6.3.0",
+            "version": "6.3.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/swoole/ide-helper.git",
-                "reference": "2896ca78594008b4015c95c2adc118c06098e3cb"
+                "reference": "411d6c6ce81e2f878ac9c4895cce5715d6f8b273"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/swoole/ide-helper/zipball/2896ca78594008b4015c95c2adc118c06098e3cb",
-                "reference": "2896ca78594008b4015c95c2adc118c06098e3cb",
+                "url": "https://api.github.com/repos/swoole/ide-helper/zipball/411d6c6ce81e2f878ac9c4895cce5715d6f8b273",
+                "reference": "411d6c6ce81e2f878ac9c4895cce5715d6f8b273",
                 "shasum": ""
             },
             "type": "library",
@@ -10589,9 +10589,9 @@
             "description": "IDE help files for Swoole.",
             "support": {
                 "issues": "https://github.com/swoole/ide-helper/issues",
-                "source": "https://github.com/swoole/ide-helper/tree/6.3.0"
+                "source": "https://github.com/swoole/ide-helper/tree/6.3.1"
             },
-            "time": "2026-12-04T02:18:24+00:00"
+            "time": "2026-12-07T16:56:31+00:00"
         },
         {
             "name": "symfony/clock",
@@ -14440,7 +14440,7 @@
     },
     "platform-overrides": {
         "ext-openswoole": "v26.11.1",
-        "ext-swoole": "6.3.0"
+        "ext-swoole": "6.3.1"
     },
     "plugin-api-version": "2.9.0"
 }

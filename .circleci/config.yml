@@ -7,7 +7,7 @@ aliases:
 
   # Supported lowest Swoole versions
   - &coverage-swooles
-    swoole: [ 'openswoole-v26.11.1', 'swoole-v6.3.0' ]
+    swoole: [ 'openswoole-v26.11.1', 'swoole-v6.3.1' ]
 
   # Supported PHP versions
   - &php-versions
@@ -15,7 +15,7 @@ aliases:
 
   # Supported Swoole/OpenSwoole versions
   - &swooles
-    swoole: [ 'openswoole-v26.11.1', 'swoole-v6.3.0' ]
+    swoole: [ 'openswoole-v26.11.1', 'swoole-v6.3.1' ]
 
   # Docker bake matrix - combinations of PHP version with Swoole extension and version
   - &bake-matrix
@@ -40,7 +40,7 @@ aliases:
         symfony-version: '7.4.*'
       - composer-build: 'std'
         php-version: '8.5'
-        swoole: 'swoole-v6.3.0'
+        swoole: 'swoole-v6.3.1'
         symfony-version: '7.4.*'
       - composer-build: 'std'
         php-version: '8.4'
@@ -48,7 +48,7 @@ aliases:
         symfony-version: '8.1.*'
       - composer-build: 'std'
         php-version: '8.4'
-        swoole: 'swoole-v6.3.0'
+        swoole: 'swoole-v6.3.1'
         symfony-version: '8.1.*'
       - composer-build: 'std'
         php-version: '8.5'
@@ -56,7 +56,7 @@ aliases:
         symfony-version: '8.1.*'
       - composer-build: 'std'
         php-version: '8.5'
-        swoole: 'swoole-v6.3.0'
+        swoole: 'swoole-v6.3.1'
         symfony-version: '8.1.*'
       - composer-build: 'std'
         php-version: '8.4'
@@ -64,7 +64,7 @@ aliases:
         symfony-version: '8.2.*'
       - composer-build: 'std'
         php-version: '8.4'
-        swoole: 'swoole-v6.3.0'
+        swoole: 'swoole-v6.3.1'
         symfony-version: '8.2.*'
       - composer-build: 'std'
         php-version: '8.5'
@@ -72,7 +72,7 @@ aliases:
         symfony-version: '8.2.*'
       - composer-build: 'std'
         php-version: '8.5'
-        swoole: 'swoole-v6.3.0'
+        swoole: 'swoole-v6.3.1'
         symfony-version: '8.2.*'
 
   # Remote Docker config
