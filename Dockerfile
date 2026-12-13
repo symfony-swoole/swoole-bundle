@@ -1,30 +1,20 @@
 ARG PHP_TAG="8.4-cli-alpine3.21"
 ARG COMPOSER_TAG="2.9.5"
+ARG PIE_TAG="1.6.4-bin"
+
+# PIE, the PHP Installer for Extensions, which builds the extensions that are not bundled with PHP: the php:8.6 images
+# no longer ship pecl. Mounted into the steps that use it, so it is in no image.
+FROM ghcr.io/php/pie:${PIE_TAG} AS pie
 
 FROM php:$PHP_TAG AS ext-builder
-RUN apk add --no-cache linux-headers
+# unzip: PIE extracts the extensions' sources with it
+RUN apk add --no-cache linux-headers unzip
 RUN docker-php-source extract && \
     apk add --no-cache --virtual .phpize-deps $PHPIZE_DEPS
-# Builds a PECL extension from its pecl.php.net release - "inotify", or "xdebug-3.5.0" for a given version - or from
-# the source tarball given after it, and enables it. The php:8.6 images no longer ship pecl, so every PHP version
-# builds its extensions this way.
-COPY --chmod=755 <<'EOF' /usr/local/bin/docker-pecl-install
-#!/bin/sh
-set -eu
-src="$(mktemp -d)"
-curl -fsSL "${2:-https://pecl.php.net/get/$1}" | tar -xz -C "$src" --strip-components=1
-cd "$src"
-phpize
-./configure
-make -j"$(nproc)"
-make install
-cd /
-rm -rf "$src"
-docker-php-ext-enable "${1%%-[0-9]*}"
-EOF
 
 FROM ext-builder AS ext-inotify
-RUN docker-pecl-install inotify
+RUN --mount=type=bind,from=pie,source=/pie,target=/usr/local/bin/pie \
+    pie install --no-cache arnaud-lb/inotify
 
 FROM ext-builder AS ext-pcntl
 RUN docker-php-ext-install pcntl
@@ -55,10 +45,11 @@ FROM ext-builder AS ext-apcu
 # APCu's latest release, 5.1.28, does not build on PHP 8.6, and its master does: PHP 8.6 builds master as of this
 # commit until APCu releases again.
 ARG APCU_PHP86_COMMIT="5f76aa6322da038885e4eeb2b59f9708a4266206"
-RUN if [ "$(php -r 'echo PHP_VERSION_ID >= 80600 ? 1 : 0;')" = "1" ]; then \
-        docker-pecl-install apcu "https://github.com/krakjoe/apcu/archive/${APCU_PHP86_COMMIT}.tar.gz"; \
+RUN --mount=type=bind,from=pie,source=/pie,target=/usr/local/bin/pie \
+    if [ "$(php -r 'echo PHP_VERSION_ID >= 80600 ? 1 : 0;')" = "1" ]; then \
+        pie install --no-cache "apcu/apcu:dev-master#${APCU_PHP86_COMMIT}"; \
     else \
-        docker-pecl-install apcu; \
+        pie install --no-cache apcu/apcu; \
     fi && \
     echo "apc.enabled=1" >> /usr/local/etc/php/conf.d/docker-php-ext-apcu.ini && \
     echo "apc.enable_cli=1" >> /usr/local/etc/php/conf.d/docker-php-ext-apcu.ini
@@ -74,7 +65,8 @@ RUN apk add --no-cache libffi-dev unzip \
 
 FROM ext-builder AS ext-xdebug
 ARG XDEBUG_TAG="3.5.0"
-RUN docker-pecl-install "xdebug-$XDEBUG_TAG"
+RUN --mount=type=bind,from=pie,source=/pie,target=/usr/local/bin/pie \
+    pie install --no-cache "xdebug/xdebug:$XDEBUG_TAG"
 
 FROM ext-builder AS ext-swoole
 RUN apk add --no-cache git openssl-dev liburing liburing-dev
@@ -92,7 +84,8 @@ RUN if $(echo "${SWOOLE_VERSION}" | grep -qE '^[4-9]\.[0-9]+\.[0-9]+$'); then SW
     docker-php-ext-enable "${SWOOLE_EXTENSION}"
 
 FROM ext-builder AS ext-pcov
-RUN docker-pecl-install pcov
+RUN --mount=type=bind,from=pie,source=/pie,target=/usr/local/bin/pie \
+    pie install --no-cache pecl/pcov
 RUN echo "pcov.enabled=1" >> /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini && \
     echo "pcov.directory=/usr/src/app/src" >> /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini
 
