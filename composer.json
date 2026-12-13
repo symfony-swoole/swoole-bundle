@@ -224,7 +224,7 @@
             "COVERAGE=1 phpunit tests/Feature --coverage-php cov/feature-tests-${SWOOLE:-unknown}.cov --colors=always --process-isolation"
         ],
         "merge-code-coverage": [
-            "php -dmemory_limit=512M ./vendor/bin/phpcov merge cov --clover=clover.xml"
+            "php -dmemory_limit=512M ./vendor/bin/phpcov merge cov --clover=clover.xml --do-not-require-matching-code-coverage-driver"
         ],
         "unit-tests": [
             "phpunit tests/Unit --colors=always"
