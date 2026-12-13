@@ -342,8 +342,8 @@ composer require lisachenko/z-engine
 ```
 
 Its releases so far have no engine definitions for Linux on arm64 (aarch64, e.g. Docker on Apple silicon); there,
-until the next release, require the branch of your PHP version instead: `lisachenko/z-engine:8.4.x-dev` or
-`lisachenko/z-engine:8.5.x-dev`.
+until the next release, require the branch of your PHP version instead: `lisachenko/z-engine:8.4.x-dev`,
+`lisachenko/z-engine:8.5.x-dev` or `lisachenko/z-engine:8.6.x-dev`.
 
 `swoole-bundle/z-engine`, the fork the bundle used to need, is not needed any more: replace it with
 `lisachenko/z-engine`.
