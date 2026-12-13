@@ -16,6 +16,11 @@ use Symfony\Component\HttpKernel\EventListener\DebugHandlersListener;
  * With coroutines, Symfony's DebugHandlersListener listens to console.command only, see
  * ConsoleOnlyDebugHandlersListener. Has to run before RegisterListenersPass reads the subscribed events off the
  * definition's class.
+ *
+ * The listener's tags go to the wrapper, but for `kernel.reset`, which Symfony 8.2 adds so that a reset puts back the
+ * exception handler the listener installed for a request. The wrapper installs one handler, for the command, and keeps
+ * it for as long as the command runs: tagged, it was pooled as per-request state again, and every reset of the pool -
+ * after each request or message - failed on a reset() it does not have.
  */
 final class DebugHandlersListenerPass implements CompilerPassInterface
 {
@@ -44,7 +49,9 @@ final class DebugHandlersListenerPass implements CompilerPassInterface
         $container->setDefinition(self::INNER_SERVICE_ID, $inner);
 
         $consoleOnly = new Definition(ConsoleOnlyDebugHandlersListener::class, [new Reference(self::INNER_SERVICE_ID)]);
-        $consoleOnly->setTags($listener->getTags())->setPublic($listener->isPublic());
+        $tags = $listener->getTags();
+        unset($tags['kernel.reset']);
+        $consoleOnly->setTags($tags)->setPublic($listener->isPublic());
         $container->setDefinition(self::SERVICE_ID, $consoleOnly);
     }
 }
