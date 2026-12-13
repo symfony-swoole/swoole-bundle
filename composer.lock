@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1044dd1d2ad1f316ab2de7678e28362b",
+    "content-hash": "38e989867fbf942686c945c935d5ead5",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -14359,68 +14359,6 @@
             "time": "2026-11-24T12:48:40+00:00"
         },
         {
-            "name": "upscale/swoole-reflection",
-            "version": "dev-reflection-fix",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/Rastusik/swoole-reflection.git",
-                "reference": "5e318ae5d92f4c7b7eae8f2525446551db9495d5"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/Rastusik/swoole-reflection/zipball/5e318ae5d92f4c7b7eae8f2525446551db9495d5",
-                "reference": "5e318ae5d92f4c7b7eae8f2525446551db9495d5",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=8.0",
-                "upscale/ext-openswoole": "^4.8||^22.0||^25.0",
-                "upscale/ext-swoole": "^5.0||^6.0"
-            },
-            "require-dev": {
-                "ext-curl": "*",
-                "phpunit/phpunit": "^9.5",
-                "upscale/swoole-launchpad": "^2.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Upscale\\Swoole\\Reflection\\": "src/"
-                }
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "Upscale\\Swoole\\Reflection\\Tests\\": "tests/",
-                    "Upscale\\Swoole\\Launchpad\\Tests\\": "vendor/upscale/swoole-launchpad/tests/"
-                }
-            },
-            "license": [
-                "Apache-2.0"
-            ],
-            "authors": [
-                {
-                    "name": "Upscale Software Team",
-                    "email": "info@upscalesoftware.com"
-                }
-            ],
-            "description": "Reflection API for Swoole web-server",
-            "homepage": "https://github.com/upscalesoftware/swoole-reflection",
-            "keywords": [
-                "Swoole",
-                "body",
-                "event",
-                "headers",
-                "middleware",
-                "observer",
-                "reflection",
-                "subscription"
-            ],
-            "support": {
-                "source": "https://github.com/Rastusik/swoole-reflection/tree/reflection-fix"
-            },
-            "time": "2026-02-25T21:41:07+00:00"
-        },
-        {
             "name": "webmozart/assert",
             "version": "2.6.0",
             "source": {
@@ -14487,18 +14425,9 @@
             "time": "2026-12-09T11:00:09+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "upscale/swoole-reflection",
-            "version": "dev-reflection-fix",
-            "alias": "3.3.0",
-            "alias_normalized": "3.3.0.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "upscale/swoole-reflection": 20
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

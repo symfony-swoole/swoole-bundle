@@ -2,38 +2,43 @@
 
 /**
  * Copied from upscale/swoole-blackfire 4.3.0 (https://github.com/upscalesoftware/swoole-blackfire) and changed
- * to the bundle's code style. Copyright © Upscale Software. Licensed under the Apache License 2.0, see
- * ../LICENSE-upscale-swoole-blackfire.txt.
+ * to the bundle's code style, with the probe made by a ProbeFactory and the server instrumented by the bundle's
+ * MiddlewareInjector. Copyright © Upscale Software. Licensed under the Apache License 2.0, see
+ * ../LICENSE-upscale-software.txt.
  */
 
 declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling;
 
-use BlackfireProbe;
 use Swoole\Http\Request;
 use Swoole\Http\Response;
 use Swoole\Http\Server;
+use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareFactory;
+use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareInjector;
 use UnexpectedValueException;
-use Upscale\Swoole\Reflection\Http\Server as UpscaleServer;
 
 /**
  * Not final: an application can extend it to decide differently when a profile starts and stops.
  */
 // phpcs:ignore SlevomatCodingStandard.Classes.RequireAbstractOrFinal.ClassNeitherAbstractNorFinal
-class Profiler
+class Profiler implements MiddlewareFactory
 {
-    private BlackfireProbe|null $probe = null;
+    private Probe|null $probe = null;
 
     private Request|null $request = null;
+
+    public function __construct(
+        private readonly ProbeFactory $probeFactory = new ExtensionProbeFactory(),
+        private readonly MiddlewareInjector $middlewareInjector = new MiddlewareInjector(),
+    ) {}
 
     /**
      * Install profiler instrumentation.
      */
     public function instrument(Server $server): void
     {
-        $server = new UpscaleServer($server);
-        $server->setMiddleware($this->wrap($server->getMiddleware()));
+        $this->middlewareInjector->injectMiddleware($server, $this);
     }
 
     /**
@@ -41,7 +46,7 @@ class Profiler
      */
     public function inspect(Request $request, Response $response, callable $middleware): void
     {
-        $middleware = $this->wrap($middleware);
+        $middleware = $this->createMiddleware($middleware);
         $middleware($request, $response);
     }
 
@@ -54,7 +59,13 @@ class Profiler
             return false;
         }
 
-        $this->probe = new BlackfireProbe($request->header['x-blackfire-query']);
+        $probe = $this->probeFactory->createProbe($request->header['x-blackfire-query']);
+
+        if ($probe === null) {
+            return false;
+        }
+
+        $this->probe = $probe;
         $this->request = $request;
 
         if (!$this->probe->enable()) {
@@ -86,9 +97,9 @@ class Profiler
     /**
      * Decorate a given middleware for profiling.
      */
-    private function wrap(callable $middleware): ProfilerDecorator
+    public function createMiddleware(callable $nextMiddleware): callable
     {
-        return new ProfilerDecorator($middleware, $this);
+        return new ProfilerDecorator($nextMiddleware, $this);
     }
 
     /**

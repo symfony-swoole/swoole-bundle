@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection;
 
-use Blackfire\Client as BlackfireClient;
 use Composer\InstalledVersions;
 use Egulias\EmailValidator\EmailValidator;
 use Exception;
@@ -61,6 +60,8 @@ use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestDataProvider;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestProfiler;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\TidewaysMiddlewareFactory;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\WithApm;
+use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ExtensionProbeFactory;
+use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProbeFactory;
 use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\Profiler as BlackfireProfiler;
 use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\ProfilerActivator;
 use SwooleBundle\SwooleBundle\Bridge\Upscale\Blackfire\Profiling\UpscaleProfilerActivator;
@@ -120,7 +121,6 @@ use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\Mime\Address;
 use Tideways\Profiler as TidewaysProfiler;
-use Upscale\Swoole\Reflection\Http\Server as UpscaleServer;
 use ZEngine\Core;
 
 /**
@@ -881,13 +881,16 @@ final class SwooleExtension extends Extension
                 ->setDecoratedService(RequestHandler::class, null, -10);
         }
 
-        if (
-            $config['blackfire_profiler']
-            && class_exists(BlackfireClient::class)
-            && class_exists(UpscaleServer::class)
-        ) {
+        if ($config['blackfire_profiler']) {
+            $container->register(ProbeFactory::class)
+                ->setClass(ExtensionProbeFactory::class)
+                ->setAutowired(false)
+                ->setAutoconfigured(false)
+                ->setPublic(false);
+
             $container->register(BlackfireProfiler::class)
-                ->setClass(BlackfireProfiler::class);
+                ->setClass(BlackfireProfiler::class)
+                ->setArgument('$probeFactory', new Reference(ProbeFactory::class));
 
             $container->register(ProfilerActivator::class)
                 ->setClass(UpscaleProfilerActivator::class)

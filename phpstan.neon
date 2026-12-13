@@ -49,6 +49,16 @@ parameters:
             identifier: deadCode.unreachable
             path: src/Bridge/Symfony/Bundle/DependencyInjection/CompilerPass/CacheWarmupFixerPass.php
             reportUnmatched: false
+        # The profiled response hands its arguments to the extension's response as they come, because Swoole and
+        # OpenSwoole declare these methods differently (and Swoole 6.3 differently again). The stubs of the one
+        # installed then see mixed arguments, or - for Swoole's - mixed results, so which of the two is reported
+        # depends on the extension: hence reportUnmatched.
+        -
+            identifiers:
+                - argument.type
+                - return.type
+            path: src/Bridge/Upscale/Blackfire/Profiling/ProfiledResponse.php
+            reportUnmatched: false
         -
             message: "#Call to function method_exists\\(\\) with 'BlackfireProbe' and 'setAttribute' will always evaluate to false.#"
             path: src/Bridge/Upscale/Blackfire/Monitoring/RequestMonitoring.php

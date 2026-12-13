@@ -2,18 +2,19 @@
 
 Blackfire (https://blackfire.io/docs/) is a profiler for PHP applications.
 
-By default, blackfire does not work with Swoole Server, however, the bundle can instrument the Swoole server to produce data for blackfire. The profiler comes from the work of [https://github.com/upscalesoftware/swoole-blackfire](https://github.com/upscalesoftware/swoole-blackfire), which the bundle now carries itself, so that it can follow the Blackfire SDK's new major versions.
+By default, blackfire does not work with Swoole Server, however, the bundle can instrument the Swoole server to produce data for blackfire. The profiler comes from the work of [https://github.com/upscalesoftware/swoole-blackfire](https://github.com/upscalesoftware/swoole-blackfire) and [https://github.com/upscalesoftware/swoole-reflection](https://github.com/upscalesoftware/swoole-reflection), which the bundle now carries itself, so that it follows the Swoole and OpenSwoole versions the bundle supports and needs no other library.
 
 ## How to use?
 
 First of all, setup blackfire following their docs [https://blackfire.io/docs/up-and-running/installation](https://blackfire.io/docs/up-and-running/installation)
  
-Then, install the Blackfire SDK and the swoole-reflection library the profiler uses
+Then switch the profiler on in the bundle configuration, see [here](configuration-reference.md):
 
-```shell script
-composer require blackfire/php-sdk upscale/swoole-reflection
+```yaml
+swoole:
+  http_server:
+    services:
+      blackfire_profiler: true
 ```
 
-That's it! The bundle will automatically detect that both libraries were installed and it will instrument the server.
-
-If, for some reason, you want to explicitly disable the profiler, you can do so from the bundle configuration, see [here](configuration-reference.md)
+The bundle then instruments the server, and every request that carries Blackfire's `X-Blackfire-Query` header (sent by the Blackfire CLI and browser extension) is profiled. The Blackfire SDK is not needed for this, only the Blackfire PHP extension; without the extension, requests are served as if they had not asked for a profile.

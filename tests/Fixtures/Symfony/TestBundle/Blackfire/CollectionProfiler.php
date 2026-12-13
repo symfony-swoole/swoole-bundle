@@ -15,7 +15,10 @@ final class CollectionProfiler extends Profiler
 {
     private ?Probe $probe = null;
 
-    public function __construct(private readonly Client $client) {}
+    public function __construct(private readonly Client $client)
+    {
+        parent::__construct();
+    }
 
     /**
      * Starts multiple request profiling when GET parameter "profile_start" is set.
