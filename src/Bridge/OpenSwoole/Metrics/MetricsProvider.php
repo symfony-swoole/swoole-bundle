@@ -22,11 +22,11 @@ use SwooleBundle\SwooleBundle\Metrics\MetricsProvider as CommonMetricsProvider;
  *   tasking_num: int,
  *   event_loop_lag_ms?: float,
  *   event_loop_lag_max_ms?: float,
- *   event_loop_lag_avg_ms?: float
+ *   event_loop_lag_avg_ms?: float,
  * }
  * @phpstan-type OpenSwooleMetricsShape = array{
  *   date: string,
- *   server: OpenSwooleServerMetricsShape
+ *   server: OpenSwooleServerMetricsShape,
  * }
  */
 final class MetricsProvider implements CommonMetricsProvider

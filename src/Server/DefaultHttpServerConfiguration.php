@@ -525,13 +525,9 @@ final class DefaultHttpServerConfiguration implements HttpServerConfiguration
     {
         $cpuCores = $this->swoole->cpuCoresCount();
 
-        if (!isset($init[self::SWOOLE_HTTP_SERVER_CONFIG_REACTOR_COUNT])) {
-            $init[self::SWOOLE_HTTP_SERVER_CONFIG_REACTOR_COUNT] = $cpuCores;
-        }
+        $init[self::SWOOLE_HTTP_SERVER_CONFIG_REACTOR_COUNT] ??= $cpuCores;
 
-        if (!isset($init[self::SWOOLE_HTTP_SERVER_CONFIG_WORKER_COUNT])) {
-            $init[self::SWOOLE_HTTP_SERVER_CONFIG_WORKER_COUNT] = 2 * $cpuCores;
-        }
+        $init[self::SWOOLE_HTTP_SERVER_CONFIG_WORKER_COUNT] ??= 2 * $cpuCores;
 
         if (
             array_key_exists(self::SWOOLE_HTTP_SERVER_CONFIG_TASK_WORKER_COUNT, $init)

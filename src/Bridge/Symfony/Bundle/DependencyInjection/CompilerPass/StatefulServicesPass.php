@@ -381,7 +381,7 @@ final class StatefulServicesPass implements CompilerPassInterface
          * @var array<int, array{
          *     class: class-string<CompileProcessor>,
          *     priority?: int,
-         *     config?: array<string, mixed>
+         *     config?: array<string, mixed>,
          * }> $compileProcessors
          */
         $compileProcessors = array_merge(...array_reverse($compileProcessors));

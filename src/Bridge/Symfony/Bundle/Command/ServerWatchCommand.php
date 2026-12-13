@@ -187,6 +187,7 @@ final class ServerWatchCommand extends Command implements SignalableCommandInter
 
         while (!$this->stopping) {
             if (!$this->waitInterval($intervalMs)) {
+                // @phpstan-ignore if.alwaysFalse (the signal handler sets $stopping while waitInterval() sleeps)
                 if ($this->stopping) {
                     break;
                 }

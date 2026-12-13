@@ -22,8 +22,8 @@ final class SwooleTableStorageConfiguratorPass implements CompilerPassInterface
     {
         /**
          * @var array<array{session?: array{
-         *   storage_factory_id?: string
-         * }}> $frameworkConfigs
+         *   storage_factory_id?: string,
+         * },}> $frameworkConfigs
          */
         $frameworkConfigs = $container->getExtensionConfig('framework');
 

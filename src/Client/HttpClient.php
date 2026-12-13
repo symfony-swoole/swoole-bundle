@@ -201,7 +201,7 @@ final class HttpClient
      *     headers: array<string, string>,
      *     body: string,
      *     cookies: array<string, string>,
-     *     uploadFiles: array<array<string, string>>
+     *     uploadFiles: array<array<string, string>>,
      *   },
      *   response: array{
      *     cookies: array<string, string>,
@@ -209,8 +209,8 @@ final class HttpClient
      *     statusCode: int,
      *     body: array<mixed>|string,
      *     downloadFile: string,
-     *     downloadOffset: int
-     *   }
+     *     downloadOffset: int,
+     *   },
      * }
      */
     private function resolveResponse(Client $client, int $timeout): array

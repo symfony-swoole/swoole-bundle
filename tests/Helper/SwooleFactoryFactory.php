@@ -18,9 +18,7 @@ final class SwooleFactoryFactory
 
     private static function getSystemSwooleFactory(): SystemSwooleFactory
     {
-        if (self::$systemSwooleFactory === null) {
-            self::$systemSwooleFactory = SystemSwooleFactory::newFactoryInstance();
-        }
+        self::$systemSwooleFactory ??= SystemSwooleFactory::newFactoryInstance();
 
         return self::$systemSwooleFactory;
     }

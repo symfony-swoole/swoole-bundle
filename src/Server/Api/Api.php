@@ -23,7 +23,7 @@ use SwooleBundle\SwooleBundle\Metrics\MetricsProvider;
  *     },
  *     runningMode: string,
  *     settings: array<string, mixed>,
- *   }
+ *   },
  * }
  */
 interface Api

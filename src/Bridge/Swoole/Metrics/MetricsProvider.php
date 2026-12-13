@@ -19,11 +19,11 @@ use SwooleBundle\SwooleBundle\Metrics\MetricsProvider as CommonMetricsProvider;
  *   accept_count: int,
  *   abort_count: int,
  *   coroutine_num: int,
- *   tasking_num?: int
+ *   tasking_num?: int,
  * }
  * @phpstan-type SwooleMetricsShape = array{
  *   date: string,
- *   server: SwooleServerMetricsShape
+ *   server: SwooleServerMetricsShape,
  * }
  */
 final class MetricsProvider implements CommonMetricsProvider

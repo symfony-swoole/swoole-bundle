@@ -575,8 +575,8 @@ final class SwooleServerCoroutinesTest extends ServerTestCase
              *      options: array{
              *        enable_fiber_mock?: bool,
              *        use_fiber_context?: bool,
-             *      }
-             *    }
+             *      },
+             *    },
              *  } $response
              */
             $response = $client->send('/settings')['response'];
