@@ -57,6 +57,7 @@
         "donatj/mock-webserver": "^2.9",
         "friendsofphp/php-cs-fixer": "^3.95.33",
         "jangregor/phpstan-prophecy": "^2.3",
+        "lisachenko/z-engine": "8.4.x-dev || 8.5.x-dev",
         "openswoole/core": "^26.11.1",
         "openswoole/ide-helper": "^26.11",
         "phpro/grumphp": "^2.27.2",
@@ -75,7 +76,6 @@
         "slevomat/coding-standard": "^8.32",
         "squizlabs/php_codesniffer": "^4.0.4",
         "swoole-bundle/resetter-bundle": "^2.0",
-        "swoole-bundle/z-engine": "8.4.2|8.5.2",
         "swoole/ide-helper": "6.3.1",
         "symfony/debug-bundle": "^7.4|^8.1",
         "symfony/doctrine-messenger": "^7.4|^8.1",
@@ -110,7 +110,7 @@
         "blackfire/php-sdk": "To enable Blackfire monitoring (blackfire_monitoring)",
         "swoole-bundle/resetter-bundle": "To be able to recover Doctrine Entity Managers from errors",
         "symfony/error-handler": "To use Symfony Error Handler",
-        "swoole-bundle/z-engine": "To be able to use coroutines.",
+        "lisachenko/z-engine": "To be able to use coroutines.",
         "openswoole/core": "On OpenSwoole, to run long running commands in task workers (swoole.task_worker.commands). Ships OpenSwoole\\Core\\Coroutine\\WaitGroup, which the extension does not; swoole has its own and needs nothing."
     },
     "conflict": {

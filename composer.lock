@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "121639b960e6e8e917ff0190f7b18f9d",
+    "content-hash": "4d425468debe5fba4241553fed5d9652",
     "packages": [
         {
             "name": "beberlei/assert",
@@ -6092,6 +6092,70 @@
             "time": "2026-11-28T14:18:10+00:00"
         },
         {
+            "name": "lisachenko/z-engine",
+            "version": "8.4.x-dev",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/lisachenko/z-engine.git",
+                "reference": "5c4bdc4923149ae30f319f8fdb0d6807a9608fb5"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/lisachenko/z-engine/zipball/5c4bdc4923149ae30f319f8fdb0d6807a9608fb5",
+                "reference": "5c4bdc4923149ae30f319f8fdb0d6807a9608fb5",
+                "shasum": ""
+            },
+            "require": {
+                "ext-ffi": "*",
+                "php": "~8.4.0"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.75",
+                "phpstan/phpstan": "^2.4",
+                "phpstan/phpstan-phpunit": "^2.0",
+                "phpunit/phpunit": "^12.2"
+            },
+            "type": "library",
+            "autoload": {
+                "files": [
+                    "bootstrap.php"
+                ],
+                "psr-4": {
+                    "ZEngine\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Alexander Lisachenko",
+                    "email": "lisachenko.it@gmail.com"
+                }
+            ],
+            "description": "Write PHP extensions in pure PHP: direct FFI access to the Zend Engine internals",
+            "keywords": [
+                "engine",
+                "extension",
+                "ffi",
+                "internals",
+                "operator-overloading",
+                "zend"
+            ],
+            "support": {
+                "issues": "https://github.com/lisachenko/z-engine/issues",
+                "source": "https://github.com/lisachenko/z-engine/tree/8.4"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/lisachenko",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-12-12T15:44:26+00:00"
+        },
+        {
             "name": "myclabs/deep-copy",
             "version": "1.14.0",
             "source": {
@@ -10519,49 +10583,6 @@
             "time": "2026-12-10T23:34:30+00:00"
         },
         {
-            "name": "swoole-bundle/z-engine",
-            "version": "8.4.2",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/symfony-swoole/z-engine.git",
-                "reference": "ee754b83a500a09494e66b6e7363f9b4ca2fc0aa"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/symfony-swoole/z-engine/zipball/ee754b83a500a09494e66b6e7363f9b4ca2fc0aa",
-                "reference": "ee754b83a500a09494e66b6e7363f9b4ca2fc0aa",
-                "shasum": ""
-            },
-            "require": {
-                "ext-ffi": "*",
-                "php": "8.4.*"
-            },
-            "require-dev": {
-                "phpunit/phpunit": "^11.5"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "ZEngine\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Alexander Lisachenko",
-                    "email": "lisachenko.it@gmail.com"
-                }
-            ],
-            "description": "Library that provides direct access to native PHP structures",
-            "support": {
-                "source": "https://github.com/symfony-swoole/z-engine/tree/8.4.2"
-            },
-            "time": "2026-08-28T09:15:27+00:00"
-        },
-        {
             "name": "swoole/ide-helper",
             "version": "6.3.1",
             "source": {
@@ -14427,7 +14448,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "lisachenko/z-engine": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

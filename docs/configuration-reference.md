@@ -327,16 +327,26 @@ stateful services to be processed by the bundle using 3 ways:
  - using compile processors
  - using the `swoole_bundle.stateful_service` service tag
 
-**ANOTHER WARNING!!! This feature is dependent on the PHP FFI extension and a custom fork of `lisachenko/z-engine`,
-The original package seems to [not be maintained anymore](https://github.com/lisachenko/z-engine/issues/55).
-Feel free to reconsider usage of coroutines.**
+**ANOTHER WARNING!!! This feature is dependent on the PHP FFI extension and [`lisachenko/z-engine`](https://github.com/lisachenko/z-engine),
+which changes the engine's own structures at runtime. Feel free to reconsider usage of coroutines.**
 
 The Z-Engine library is used to remove the `final` flag from classes in PHP runtime, because to make a proxy
 for a class, tha class cannot be final by design. This is a working solution for final classes from 3rd party
 libraries. Other solutions are considered, but none of them seems to be better than this one. Any better ideas
 are appreciated.
 
-To work as intended, please use `swoole-bundle/z-engine`.
+To work as intended, install `lisachenko/z-engine` for your PHP minor version:
+
+```shell script
+composer require lisachenko/z-engine
+```
+
+Its releases so far have no engine definitions for Linux on arm64 (aarch64, e.g. Docker on Apple silicon); there,
+until the next release, require the branch of your PHP version instead: `lisachenko/z-engine:8.4.x-dev` or
+`lisachenko/z-engine:8.5.x-dev`.
+
+`swoole-bundle/z-engine`, the fork the bundle used to need, is not needed any more: replace it with
+`lisachenko/z-engine`.
 
 ### Application kernel modification
 
