@@ -3,8 +3,8 @@
 /**
  * Copied from upscale/swoole-blackfire 4.3.0 (https://github.com/upscalesoftware/swoole-blackfire) and changed
  * to the bundle's code style, with the probe made by a ProbeFactory and the server instrumented by the bundle's
- * MiddlewareInjector. Copyright © Upscale Software. Licensed under the Apache License 2.0, see
- * ../LICENSE-upscale-software.txt.
+ * MiddlewareInjector. Copyright © Upscale Software. Licensed under the Apache License 2.0
+ * (https://www.apache.org/licenses/LICENSE-2.0).
  */
 
 declare(strict_types=1);

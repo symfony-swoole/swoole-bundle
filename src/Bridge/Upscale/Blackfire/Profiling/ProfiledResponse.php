@@ -3,7 +3,7 @@
 /**
  * Based on Response\Proxy and Response\Observable of upscale/swoole-reflection 3.2
  * (https://github.com/upscalesoftware/swoole-reflection). Copyright © Upscale Software. Licensed under the
- * Apache License 2.0, see ../LICENSE-upscale-software.txt.
+ * Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
  */
 
 declare(strict_types=1);
