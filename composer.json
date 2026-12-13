@@ -76,7 +76,7 @@
         "squizlabs/php_codesniffer": "^4.0.4",
         "swoole-bundle/resetter-bundle": "^2.0",
         "swoole-bundle/z-engine": "8.4.2|8.5.2",
-        "swoole/ide-helper": "6.3.0",
+        "swoole/ide-helper": "6.3.1",
         "symfony/debug-bundle": "^7.4|^8.1",
         "symfony/doctrine-messenger": "^7.4|^8.1",
         "symfony/error-handler": "^7.4|^8.1",
@@ -239,7 +239,7 @@
         "sort-packages": true,
         "platform": {
             "ext-openswoole": "v26.11.1",
-            "ext-swoole": "6.3.0"
+            "ext-swoole": "6.3.1"
         },
         "allow-plugins": {
             "phpstan/extension-installer": true,
