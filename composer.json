@@ -57,7 +57,7 @@
         "donatj/mock-webserver": "^2.9",
         "friendsofphp/php-cs-fixer": "^3.95.33",
         "jangregor/phpstan-prophecy": "^2.3",
-        "lisachenko/z-engine": "8.4.x-dev || 8.5.x-dev",
+        "lisachenko/z-engine": "8.4.x-dev || 8.5.x-dev || 8.6.x-dev",
         "openswoole/core": "^26.11.1",
         "openswoole/ide-helper": "^26.11",
         "phpro/grumphp": "^2.27.2",
