@@ -1,3 +1,11 @@
+## [0.36.3](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.2...v0.36.3) (2026-12-13)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.2...v0.36.3)
+
+### Miscellaneous
+
+* Minor fixes
+
 ## [0.36.2](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.1...v0.36.2) (2026-12-12)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.1...v0.36.2)
