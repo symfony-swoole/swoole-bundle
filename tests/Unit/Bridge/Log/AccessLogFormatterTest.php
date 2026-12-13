@@ -66,13 +66,15 @@ final class AccessLogFormatterTest extends TestCase
         $dataMap->method('getPath')->willReturn('/path'); // %U
         $dataMap->method('getHost')->willReturn('swoole.local'); // %v
         $dataMap->method('getServerName')->willReturn('swoole.local'); // %V
-        $dataMap->method('getRequestMessageSize')->with('-')->willReturn(78); // %I
-        $dataMap->method('getResponseMessageSize')->with('-')->willReturn(89); // %O
+        $dataMap->expects($this->once())->method('getRequestMessageSize')->with('-')->willReturn(78); // %I
+        $dataMap->expects($this->once())->method('getResponseMessageSize')->with('-')->willReturn(89); // %O
         $dataMap->method('getTransferredSize')->willReturn('123'); // %S
-        $dataMap->method('getCookie')->with('cookie_name')->willReturn('chocolate'); // %{cookie_name}C
-        $dataMap->method('getEnv')->with('env_name')->willReturn('php'); // %{env_name}e
-        $dataMap->method('getRequestHeader')->with('X-Request-Header')->willReturn('request'); // %{X-Request-Header}i
-        $dataMap->method('getResponseHeader')->with('X-Response-Header')->willReturn(
+        $dataMap->expects($this->once())->method('getCookie')->with('cookie_name')
+            ->willReturn('chocolate'); // %{cookie_name}C
+        $dataMap->expects($this->once())->method('getEnv')->with('env_name')->willReturn('php'); // %{env_name}e
+        $dataMap->expects($this->once())->method('getRequestHeader')->with('X-Request-Header')
+            ->willReturn('request'); // %{X-Request-Header}i
+        $dataMap->expects($this->once())->method('getResponseHeader')->with('X-Response-Header')->willReturn(
             'response'
         ); // %{X-Response-Header}o
 

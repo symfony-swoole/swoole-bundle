@@ -190,12 +190,12 @@ final class CoroutineSafeLazyClosureTest extends TestCase
             // phpcs:ignore SlevomatCodingStandard.PHP.DisallowReference
             static function () use ($swoole, $subject, $call, &$secondCallDone, &$results): void {
                 $secondCallDone = $swoole->waitGroup(1);
-                $results['first'] = self::attempt(static fn(): mixed => $call($subject));
+                $results['first'] = self::resultOrFailure(static fn(): mixed => $call($subject));
             },
             // phpcs:ignore SlevomatCodingStandard.PHP.DisallowReference
             static function () use ($subject, $call, &$secondCallDone, &$results): void {
                 try {
-                    $results['second'] = self::attempt(static fn(): mixed => $call($subject));
+                    $results['second'] = self::resultOrFailure(static fn(): mixed => $call($subject));
                 } finally {
                     $secondCallDone?->done();
                 }
@@ -205,7 +205,7 @@ final class CoroutineSafeLazyClosureTest extends TestCase
         return $results;
     }
 
-    private static function attempt(Closure $call): mixed
+    private static function resultOrFailure(Closure $call): mixed
     {
         try {
             return $call();

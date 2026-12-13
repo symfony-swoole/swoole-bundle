@@ -8,7 +8,7 @@ use SebastianBergmann\CodeCoverage\CodeCoverage;
 use SebastianBergmann\CodeCoverage\Driver\Driver;
 use SebastianBergmann\CodeCoverage\Driver\Selector;
 use SebastianBergmann\CodeCoverage\Filter;
-use SebastianBergmann\CodeCoverage\Report\PHP;
+use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 use SwooleBundle\SwooleBundle\Server\LifecycleHandler\ServerManagerStartHandler;
 use SwooleBundle\SwooleBundle\Server\LifecycleHandler\ServerManagerStopHandler;
 use SwooleBundle\SwooleBundle\Server\LifecycleHandler\ServerShutdownHandler;
@@ -36,7 +36,7 @@ final class CoverageBundle extends Bundle
 {
     public function build(ContainerBuilder $container): void
     {
-        $container->autowire(PHP::class)
+        $container->autowire(Serializer::class)
             ->setShared(false);
         $container->register(Filter::class);
         $container->register(Selector::class);

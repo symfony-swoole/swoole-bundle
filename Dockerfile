@@ -159,6 +159,9 @@ ENTRYPOINT ["composer"]
 CMD ["unit-code-coverage"]
 
 FROM base-coverage-pcov AS coverage-pcov
+USER root:root
+RUN echo "memory_limit=256M" > /usr/local/etc/php/php.ini
+USER app:runner
 ENTRYPOINT ["composer"]
 CMD ["unit-code-coverage"]
 
