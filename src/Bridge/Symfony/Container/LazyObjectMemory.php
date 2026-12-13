@@ -260,7 +260,7 @@ final class LazyObjectMemory
             $held = $slot->u2->extra & self::GUARD_PROPERTY_MASK;
 
             if ($held !== 0) {
-                $suspended[] = [Core::cast('uintptr_t', FFI::addr($slot->u2))->cdata, $held];
+                $suspended[] = [self::cdata(Core::cast('uintptr_t', FFI::addr($slot->u2)))->cdata, $held];
                 $slot->u2->extra = ($slot->u2->extra & ~self::GUARD_PROPERTY_MASK) | self::GUARD_KEPT;
             }
 
@@ -376,10 +376,10 @@ final class LazyObjectMemory
      */
     private static function guardAt(int $address): array
     {
-        $holder = Core::new('uintptr_t');
+        $holder = self::cdata(Core::new('uintptr_t'));
         $holder->cdata = $address;
 
-        return [$holder, Core::cast('uint32_t *', $holder)];
+        return [$holder, self::cdata(Core::cast('uint32_t *', $holder))];
     }
 
     private static function propertyName(CData $propertyInfo): string
@@ -397,11 +397,23 @@ final class LazyObjectMemory
      */
     private static function raw(object $object): CData
     {
-        return Core::$executor->getExecutionState()->getArgument(0)->getRawObject();
+        return self::cdata(Core::$executor->getExecutionState()->getArgument(0)->getRawObject());
     }
 
     private static function slots(CData $raw): CData
     {
-        return Core::cast('zval *', FFI::addr($raw->properties_table[0]));
+        return self::cdata(Core::cast('zval *', FFI::addr($raw->properties_table[0])));
+    }
+
+    /**
+     * What z-engine casts, allocates and reads is CData at runtime. Its signatures name the C type instead -
+     * a generated stub class for a struct, and the type's own name for anything else - which this code does
+     * not use: it reads the fields through CData.
+     */
+    private static function cdata(mixed $value): CData
+    {
+        assert($value instanceof CData);
+
+        return $value;
     }
 }
