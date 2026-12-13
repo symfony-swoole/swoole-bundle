@@ -7,7 +7,7 @@ namespace SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\CoverageBundle\Covera
 use Assert\Assertion;
 use DateTimeImmutable;
 use SebastianBergmann\CodeCoverage\CodeCoverage;
-use SebastianBergmann\CodeCoverage\Report\PHP;
+use SebastianBergmann\CodeCoverage\Serialization\Serializer;
 use SebastianBergmann\FileIterator\Facade;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -26,7 +26,7 @@ final class CodeCoverageManager implements ResetInterface
     public function __construct(
         ParameterBagInterface $parameterBag,
         private readonly CodeCoverage $codeCoverage,
-        private readonly PHP $writer,
+        private readonly Serializer $writer,
     ) {
         $this->enabled = $parameterBag->get('coverage.enabled');
 
@@ -92,7 +92,7 @@ final class CodeCoverageManager implements ResetInterface
             bin2hex(random_bytes(4)),
         );
 
-        $this->writer->process($this->codeCoverage, sprintf('%s/%s', $path ?? $this->coveragePath, $fileName));
+        $this->writer->serialize(sprintf('%s/%s', $path ?? $this->coveragePath, $fileName), $this->codeCoverage);
         $this->codeCoverage->clear();
         $this->finished = true;
 
