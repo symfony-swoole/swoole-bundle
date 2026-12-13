@@ -9,6 +9,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Containe
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\BlockingContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Modifier\Modifier;
 use SwooleBundle\SwooleBundle\Reflection\ClassModifier;
+use ZEngine\Core;
 
 /**
  * @phpstan-ignore trait.unused
@@ -130,8 +131,9 @@ trait CoroutinesSupportingKernel
     private function initializeAndModifyContainer(string $cacheDir): void
     {
         // Before the container is compiled, if this boot compiles it: the compile strips `final` from what it
-        // proxies, through z-engine, and records the classes in the container it builds.
-        ClassModifier::initialize();
+        // proxies, through z-engine, and records the classes in the container it builds. z-engine boots from
+        // Composer's autoloader, so this is a no-op unless it could not - and then it throws why.
+        Core::init();
 
         parent::initializeContainer();
 

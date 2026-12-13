@@ -10,7 +10,6 @@ use FFI\CData;
 use ReflectionClass;
 use RuntimeException;
 use stdClass;
-use SwooleBundle\SwooleBundle\Reflection\ClassModifier;
 use ZEngine\Core;
 use ZEngine\System\Executor;
 
@@ -113,7 +112,8 @@ final class LazyObjectMemory
             return;
         }
 
-        ClassModifier::initialize();
+        // A no-op once z-engine has booted from Composer's autoloader; where it could not, this throws why.
+        Core::init();
         $object = new stdClass();
         self::referenceCount($object);
         self::slots(self::raw($object));

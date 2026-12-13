@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Modifier\Builder\Symfony63PlusBuilder;
-use SwooleBundle\SwooleBundle\Reflection\ClassModifier;
 use Symfony\Component\Filesystem\Filesystem;
 use ZEngine\Reflection\ReflectionClass;
 
@@ -33,8 +32,6 @@ final class Symfony63PlusBuilderEntryPointTest extends TestCase
 
     protected function setUp(): void
     {
-        ClassModifier::initialize();
-
         $suffix = bin2hex(random_bytes(4));
         $this->cacheDir = sys_get_temp_dir() . '/swoole-bundle-entry-point-' . $suffix;
         $this->namespace = 'Container' . $suffix;

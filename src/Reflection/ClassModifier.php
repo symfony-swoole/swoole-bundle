@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Reflection;
 
-use ZEngine\Core;
 use ZEngine\Reflection\ReflectionClass;
 use ZEngine\Reflection\ReflectionMethod;
 
@@ -28,22 +27,6 @@ final class ClassModifier
      * @var array<class-string, true>
      */
     private static array $strippedClasses = [];
-
-    /**
-     * The kernel can be booted more than once per process (cache:clear boots a temporary kernel of
-     * its own), but Core::init() is not idempotent - every call builds a brand new FFI binding and
-     * drops the previous one. Anything still pointing into the dropped binding, most notably the FFI
-     * callbacks installed by ReflectionFunction::redefine(), is invalidated by that and takes the
-     * process down with a segmentation fault the next time it is used.
-     */
-    public static function initialize(): void
-    {
-        if (isset(Core::$executor)) {
-            return;
-        }
-
-        Core::init();
-    }
 
     /**
      * @param class-string $className

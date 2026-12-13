@@ -15,7 +15,6 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
     Proxifier,
 };
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
-use SwooleBundle\SwooleBundle\Reflection\ClassModifier;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyGhostExample;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
@@ -144,7 +143,6 @@ final class ProxifierTest extends TestCase
      */
     private function proxify(ContainerBuilder $container): void
     {
-        ClassModifier::initialize();
         $this->newProxifier($container)->proxifyService(self::SERVICE_ID);
     }
 
