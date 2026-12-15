@@ -59,6 +59,13 @@ final class MethodForwarderGenerator
             return ProxiedMethodReturnExpression::generate('$returnValue', null);
         }
 
+        // A destructor declares no return type, so it would get `return $returnValue;` - which PHP 8.6 deprecates as
+        // it compiles the proxy. A deprecation raised there is handled while the proxy's class is not yet defined: if
+        // handling it needs that very proxy (a logger's handler, say), the class is not found and the kernel fails.
+        if ($originalMethod->isDestructor()) {
+            return 'return;';
+        }
+
         $returnType = $originalMethod->getReturnType();
 
         // Check if return type is 'static' or 'self'
