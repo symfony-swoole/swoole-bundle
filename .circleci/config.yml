@@ -787,6 +787,7 @@ workflows:
           name: grumphp-ci-php-<< matrix.php-version >>-<< matrix.swoole >>-symfony-<< matrix.symfony-version >>-<< matrix.composer-build >>
           context: release-version-script-github
           matrix:
+            alias: grumphp-ci-php84-php85
             <<: *ci-matrix
           requires:
             - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
@@ -794,6 +795,7 @@ workflows:
           name: grumphp-ci-php-<< matrix.php-version >>-<< matrix.swoole >>-symfony-<< matrix.symfony-version >>-<< matrix.composer-build >>
           context: release-version-script-github
           matrix:
+            alias: grumphp-ci-php86
             <<: *php86-ci-matrix
           requires:
             - docker-buildx-bake-<< matrix.php-version >>-<< matrix.swoole >>
@@ -822,7 +824,9 @@ workflows:
           type: approval
           requires:
             - releaser-dry-run
-            - grumphp-ci
+            # The two grumphp-ci matrices, by their aliases: "grumphp-ci" names both, which CircleCI refuses.
+            - grumphp-ci-php84-php85
+            - grumphp-ci-php86
             - code-coverage-pcov-php-lowest
             - code-coverage-xdebug-php-lowest
             - process-coverage-results
