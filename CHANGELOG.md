@@ -1,3 +1,17 @@
+# [0.37.0](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.3...v0.37.0) (2026-12-15)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.3...v0.37.0)
+
+### Bug Fixes
+
+* **coroutines:** a proxied destructor returns nothing, which PHP 8.6 would deprecate as the proxy compiles ([#486](https://github.com/symfony-swoole/swoole-bundle/issues/486)) ([4cc1a39](https://github.com/symfony-swoole/swoole-bundle/commit/4cc1a39e091e9bf74e4b9210af6a533dcbd57c95))
+* **coroutines:** the console-only debug handlers listener is not reset between requests ([#485](https://github.com/symfony-swoole/swoole-bundle/issues/485)) ([1062165](https://github.com/symfony-swoole/swoole-bundle/commit/1062165aa6e449a1d32986482ac3539f9c2b3e41))
+
+
+### Features
+
+* **php:** PHP 8.6 support, NTS and ZTS, on OpenSwoole ([#484](https://github.com/symfony-swoole/swoole-bundle/issues/484)) ([fb2dd58](https://github.com/symfony-swoole/swoole-bundle/commit/fb2dd5838083e5380f910e5fe8473fd65b7f02c4))
+
 ## [0.36.3](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.2...v0.36.3) (2026-12-13)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.2...v0.36.3)
