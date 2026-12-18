@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\HttpClient;
 
+use Closure;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\CompileProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\ServiceProxifier;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
@@ -60,13 +61,30 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * The transport at the bottom of the chain, which the paragraph above counts on being pooled, was not:
  * see makeTheTransportPoolable().
  */
-final class HttpClientProcessor implements CompileProcessor
+final readonly class HttpClientProcessor implements CompileProcessor
 {
     private const array TRANSPORTS = [
         'Symfony\Component\HttpClient\CurlHttpClient',
         'Symfony\Component\HttpClient\NativeHttpClient',
         'Symfony\Component\HttpClient\AmpHttpClient',
     ];
+
+    /**
+     * @var Closure(): (class-string<HttpClientInterface>|null)
+     */
+    private Closure $transportClass;
+
+    /**
+     * @param (Closure(): (class-string<HttpClientInterface>|null))|null $transportClass the class HttpClient::create()
+     *     returns in this PHP, or null where symfony/http-client is not installed. Only tests pass one: whether the
+     *     component is installed cannot be changed inside a test process.
+     */
+    public function __construct(?Closure $transportClass = null)
+    {
+        $this->transportClass = $transportClass ?? static fn(): ?string => class_exists(HttpClient::class)
+            ? HttpClient::create()::class
+            : null;
+    }
 
     public function process(ContainerBuilder $container, ServiceProxifier $proxifier): void
     {
@@ -113,6 +131,12 @@ final class HttpClientProcessor implements CompileProcessor
      * way FrameworkBundle defines it is touched; one the application configured itself keeps its own class.
      *
      * Where the `kernel.reset` tag that asks for it to be pooled is no longer on it, it is tagged here instead.
+     *
+     * Such a definition does not mean symfony/http-client is installed. MonologBundle 4 defines `monolog.http_client`
+     * by HttpClient::create() in every application, and the container drops it later as unused where no handler
+     * needs it: asking the factory for its class there was a ClassNotFoundError that stopped the container from
+     * compiling at all. A
+     * definition nothing can build is left as it is.
      */
     private function makeTheTransportPoolable(ContainerBuilder $container): void
     {
@@ -131,7 +155,13 @@ final class HttpClientProcessor implements CompileProcessor
                 continue;
             }
 
-            $transport->setClass(HttpClient::create()::class);
+            $class = ($this->transportClass)();
+
+            if ($class === null) {
+                continue;
+            }
+
+            $transport->setClass($class);
 
             if ($transport->hasTag('kernel.reset') || $transport->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE)) {
                 continue;

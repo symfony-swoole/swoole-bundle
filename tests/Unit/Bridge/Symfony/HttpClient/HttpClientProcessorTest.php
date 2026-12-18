@@ -235,6 +235,26 @@ final class HttpClientProcessorTest extends TestCase
         );
     }
 
+    /**
+     * MonologBundle 4 defines `monolog.http_client` by HttpClient::create() whether symfony/http-client is installed
+     * or not. Without the component, asking the factory for its class stopped the container from compiling.
+     */
+    public function testATransportOfAnHttpClientThatIsNotInstalledIsLeftAlone(): void
+    {
+        $container = $this->newContainer();
+        $container->register('monolog.http_client', HttpClientInterface::class)
+            ->setFactory([HttpClient::class, 'create']);
+
+        new HttpClientProcessor(static fn(): null => null)->process(
+            $container,
+            new Proxifier($container, new ClassModificationProcessor($container)),
+        );
+
+        $transport = $container->getDefinition('monolog.http_client');
+        self::assertSame(HttpClientInterface::class, $transport->getClass());
+        self::assertFalse($transport->hasTag(ContainerConstants::TAG_STATEFUL_SERVICE));
+    }
+
     public function testAContainerWithoutAnHttpClientIsLeftAlone(): void
     {
         $container = $this->newContainer();
