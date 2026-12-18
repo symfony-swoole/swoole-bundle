@@ -47,7 +47,9 @@ every stage. In short:
 - Build OpenSwoole or Swoole from its git tag (`phpize && ./configure && make`); Swoole 6 needs `openssl-dev` to
   configure. Install other extensions with [PIE](https://github.com/php/pie): the `php:8.6` images no longer ship
   `pecl`.
-- Enable OPcache for the CLI (`opcache.enable_cli=1`): the server is a CLI process.
+- Enable OPcache for the CLI (`opcache.enable_cli=1`): the server is a CLI process. Turn on the tracing JIT, which
+  PHP 8.4 and later ship off, and build without io_uring unless you have measured that it helps: see
+  [Performance settings](performance-settings.md).
 - Install the dependencies before copying the source, dump an authoritative classmap, run
   `composer dump-env prod`, and warm the cache at build time. Resolve `composer.lock` with the extension the image
   builds: the bundle requires `upscale/ext-openswoole` or `upscale/ext-swoole`, whichever matches the extension
@@ -74,7 +76,9 @@ FROM php:${PHP_TAG} AS base
 RUN apk add --no-cache libstdc++ && adduser -u 1000 -S -D app && mkdir /app && chown app /app
 COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=extensions /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
-RUN echo "opcache.enable_cli=1" > /usr/local/etc/php/conf.d/zz-opcache-cli.ini
+RUN printf '%s\n' opcache.enable_cli=1 opcache.jit=tracing opcache.jit_buffer_size=64M \
+        opcache.jit_max_exit_counters=65536 opcache.jit_max_root_traces=4096 \
+        > /usr/local/etc/php/conf.d/zz-opcache.ini
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 WORKDIR /app
 

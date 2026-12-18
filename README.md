@@ -31,6 +31,7 @@ Symfony integration with [Open Swoole](https://openswoole.com/) and [Swoole](htt
     - [Open Swoole](#open-swoole)
       - [Version check](#version-check)
       - [Installation](#installation)
+      - [JIT and io_uring](#jit-and-io_uring)
 
 ## Quick start guide
 
@@ -178,3 +179,11 @@ Official GitHub repository [swoole/swoole-src](https://github.com/swoole/swoole-
 
 ##### OpenSwoole
 Official GitHub repository [openswoole/ext-openswoole](https://github.com/openswoole/ext-openswoole#installation) contains comprehensive installation guide. The recommended approach is to install it [from source](https://github.com/openswoole/ext-openswoole#2-compile-from-source).
+
+#### JIT and io_uring
+
+Turn on OPcache's tracing JIT, which PHP 8.4 and later ship off: in a Symfony benchmark it took 22% off the CPU a
+request costs without coroutines and 12% with them. With coroutines, also raise `opcache.jit_max_exit_counters`.
+Build the extension without io_uring unless you have measured that it helps you: it saved no CPU in the same
+benchmark, Docker's default seccomp profile blocks it, and Swoole then stops with a fatal error. The settings, the
+numbers and what io_uring needs are in [Performance settings](docs/performance-settings.md).
