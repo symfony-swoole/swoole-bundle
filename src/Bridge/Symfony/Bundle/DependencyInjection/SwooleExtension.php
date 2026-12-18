@@ -496,6 +496,7 @@ final class SwooleExtension extends Extension
             ->coroutineHookFlags();
         $swooleSettings['max_coroutine'] = $coroutineSettings['max_coroutines'];
         $container->setParameter(ContainerConstants::PARAM_COROUTINES_ENABLED, true);
+        $this->registerSymfonyErrorHandler($container, 'To be able to use coroutines');
         $maxServiceInstances = $maxConcurrency ?? $swooleSettings['max_coroutine'];
 
         if (isset($coroutineSettings['max_service_instances'])) {
@@ -999,23 +1000,7 @@ final class SwooleExtension extends Extension
 
     private function configureSymfonyExceptionHandler(ContainerBuilder $container): void
     {
-        if (!class_exists(ErrorHandler::class)) {
-            throw new RuntimeException(
-                'To be able to use Symfony exception handler, '
-                . 'the "symfony/error-handler" package needs to be installed.'
-            );
-        }
-
-        $container->register('swoole_bundle.error_handler.resetter', ErrorHandlerResetter::class)
-            ->setPublic(false);
-        $container->register('swoole_bundle.error_handler.symfony_error_handler', ErrorHandler::class)
-            ->setPublic(true)
-            // the handler is pooled per coroutine, but ErrorHandler::handleException() leaves a
-            // `[$this, 'renderException']` behind in $exceptionHandler which makes the next request's
-            // proxied setExceptionHandler() call fatal - see ErrorHandlerResetter
-            ->addTag(ContainerConstants::TAG_STATEFUL_SERVICE, [
-                'resetter' => 'swoole_bundle.error_handler.resetter',
-            ]);
+        $this->registerSymfonyErrorHandler($container, 'To be able to use Symfony exception handler');
         $container->register(ThrowableHandlerFactory::class)
             ->setPublic(false);
         $container->register('swoole_bundle.error_handler.symfony_kernel_throwable_handler', ReflectionMethod::class)
@@ -1044,6 +1029,36 @@ final class SwooleExtension extends Extension
             ->setArgument('$requestFactory', new Reference(RequestFactory::class))
             ->setArgument('$responseProcessor', new Reference(ResponseProcessor::class))
             ->setArgument('$errorResponder', new Reference(ErrorResponder::class));
+    }
+
+    /**
+     * The Symfony error handler both the `symfony` exception handler and coroutines run on.
+     *
+     * With coroutines on, SwooleBundle::boot() installs it as the process's exception and error handler, so that
+     * every coroutine gets a handler of its own - whatever exception handler type the server answers errors with.
+     * It used to be registered by the `symfony` type alone, and a server with coroutines and any other type could
+     * not boot: "You have requested a non-existent service swoole_bundle.error_handler.symfony_error_handler".
+     */
+    private function registerSymfonyErrorHandler(ContainerBuilder $container, string $neededFor): void
+    {
+        if ($container->hasDefinition('swoole_bundle.error_handler.symfony_error_handler')) {
+            return;
+        }
+
+        if (!class_exists(ErrorHandler::class)) {
+            throw new RuntimeException($neededFor . ', the "symfony/error-handler" package needs to be installed.');
+        }
+
+        $container->register('swoole_bundle.error_handler.resetter', ErrorHandlerResetter::class)
+            ->setPublic(false);
+        $container->register('swoole_bundle.error_handler.symfony_error_handler', ErrorHandler::class)
+            ->setPublic(true)
+            // the handler is pooled per coroutine, but ErrorHandler::handleException() leaves a
+            // `[$this, 'renderException']` behind in $exceptionHandler which makes the next request's
+            // proxied setExceptionHandler() call fatal - see ErrorHandlerResetter
+            ->addTag(ContainerConstants::TAG_STATEFUL_SERVICE, [
+                'resetter' => 'swoole_bundle.error_handler.resetter',
+            ]);
     }
 
     /**

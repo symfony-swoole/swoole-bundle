@@ -8,49 +8,27 @@ Symfony application logs are kept in files by default. In Docker containers, whi
 composer require monolog
 ```
 
-### Streaming Symfony application logs to `stdout` in Docker
+### Streaming Symfony application logs to the container's output
 
-Example configuration using `monolog` and `symfony`, can be found in demo project.
+The [demo project](https://github.com/symfony-swoole/swoole-bundle-symfony-demo) sends every log to the
+container's output. Relevant configuration files:
 
-Relevant configuration files:
+- [config/packages/monolog.yaml](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/monolog.yaml) - application logs to `stderr`, access logs to `stdout`
+- [config/packages/swoole.yaml](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/swoole.yaml) - Swoole's own log, see below
 
-- [docker-compose.yml](https://github.com/k911/swoole-bundle-symfony-demo/blob/master/docker-compose.yml)
-- [config/services.yaml](https://github.com/k911/swoole-bundle-symfony-demo/blob/master/config/services.yaml)
-- [config/packages/dev/monolog.yaml](https://github.com/k911/swoole-bundle-symfony-demo/blob/master/config/packages/dev/monolog.yaml)
-- [config/packages/prod/monolog.yaml](https://github.com/k911/swoole-bundle-symfony-demo/blob/master/config/packages/prod/monolog.yaml)
+### Streaming Swoole HTTP Server logs to the container's output
 
-### Streaming Swoole HTTP Server logs to `stdout` in Docker
-
-To get Swoole HTTP Server stream internal logs to `stdout`, use this configuration:
+Swoole writes its internal log to `swoole.http_server.settings.log_file`, which defaults to a file in
+`%kernel.logs_dir%`. Point it at the container's output instead:
 
 ```yaml
-# source: https://github.com/k911/swoole-bundle-symfony-demo/blob/master/config/packages/swoole.yaml
-
-parameters:
-    ...
-    env(SWOOLE_LOG_STREAM_PATH): "%kernel.logs_dir%/swoole_%kernel.environment%.log"
+# source: https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/swoole.yaml
 
 swoole:
     http_server:
-        ...
         settings:
-            log_file: "%env(resolve:SWOOLE_LOG_STREAM_PATH)%"
+            log_file: /proc/self/fd/2
 ```
-
-In your `docker-compose.yml` file set environment variable `SWOOLE_LOG_STREAM_PATH` to `/proc/self/fd/1` value, which is real `stdout` in docker container.
-
-```yaml
-# source: https://github.com/k911/swoole-bundle-symfony-demo/blob/master/docker-compose.yml
-
-version: "3.6"
-services:
-    app:
-        ...
-        environment:
-            SWOOLE_LOG_STREAM_PATH: /proc/self/fd/1
-```
-
-This way you'll have logs locally in `var/logs/swoole_*.log` file and printed to `stdout` while running in docker.
 
 ### Debug log configuration
 
@@ -59,62 +37,76 @@ Without debug log processor, there are no logs being shown in the symfony profil
 
 ## Recommended Dockerfile
 
-Features:
+The demo project's [Dockerfile](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/Dockerfile) builds a production image for every PHP version and extension
+the bundle supports, and its CI checks each of them. Its
+[wiki page](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Building-your-own-image) explains
+every stage. In short:
 
-- Multi-stage builds (fast rebuilds)
-- Secure (run as custom user)
-- Portable (add as many PHP extensions as you want)
+- Compile the extensions in a stage of their own and copy only `/usr/local/lib/php/extensions/` and
+  `/usr/local/etc/php/conf.d/` into the final image, so no compiler ships with it.
+- Build OpenSwoole or Swoole from its git tag (`phpize && ./configure && make`); Swoole 6 needs `openssl-dev` to
+  configure. Install other extensions with [PIE](https://github.com/php/pie): the `php:8.6` images no longer ship
+  `pecl`.
+- Enable OPcache for the CLI (`opcache.enable_cli=1`): the server is a CLI process. Turn on the tracing JIT, which
+  PHP 8.4 and later ship off, and build without io_uring unless you have measured that it helps: see
+  [Performance settings](performance-settings.md).
+- Install the dependencies before copying the source, dump an authoritative classmap, run
+  `composer dump-env prod`, and warm the cache at build time. Resolve `composer.lock` with the extension the image
+  builds: the bundle requires `upscale/ext-openswoole` or `upscale/ext-swoole`, whichever matches the extension
+  present, so a lock resolved with OpenSwoole does not install where only Swoole is.
+- Run as an unprivileged user, with `bin/console swoole:server:run` as the container's command, so the
+  orchestrator supervises the server itself.
 
 ```dockerfile
-ARG PHP_TAG="7.3-cli-alpine3.9"
+ARG PHP_TAG="8.4-cli-alpine3.23"
 
-FROM php:$PHP_TAG as ext-builder
-RUN docker-php-source extract && \
-    apk add --no-cache --virtual .phpize-deps $PHPIZE_DEPS
+FROM php:${PHP_TAG} AS extensions
+RUN apk add --no-cache $PHPIZE_DEPS linux-headers git openssl-dev
+# for Swoole: swoole/swoole-src, v6.3.1, swoole
+ARG SWOOLE_REPOSITORY="openswoole/ext-openswoole"
+ARG SWOOLE_VERSION="v26.11.1"
+ARG SWOOLE_EXTENSION="openswoole"
+RUN git clone --depth 1 --branch "${SWOOLE_VERSION}" "https://github.com/${SWOOLE_REPOSITORY}.git" /tmp/swoole && \
+    cd /tmp/swoole && phpize && ./configure && make -j"$(nproc)" && make install && \
+    docker-php-ext-enable "${SWOOLE_EXTENSION}" && \
+    docker-php-ext-install pcntl && \
+    if ! php -m | grep -qi '^zend opcache$'; then docker-php-ext-install opcache; fi
 
-FROM ext-builder as ext-swoole
-ARG SWOOLE_VERSION="4.3.3"
-RUN pecl install swoole-${SWOOLE_VERSION} && \
-    docker-php-ext-enable swoole
+FROM php:${PHP_TAG} AS base
+RUN apk add --no-cache libstdc++ && adduser -u 1000 -S -D app && mkdir /app && chown app /app
+COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=extensions /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+RUN printf '%s\n' opcache.enable_cli=1 opcache.jit=tracing opcache.jit_buffer_size=64M \
+        opcache.jit_max_exit_counters=65536 opcache.jit_max_root_traces=4096 \
+        > /usr/local/etc/php/conf.d/zz-opcache.ini
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+WORKDIR /app
 
-FROM composer:latest as app-installer
-WORKDIR /usr/src/app
-RUN composer global require "hirak/prestissimo:^0.3" --prefer-dist --no-progress --no-suggest --classmap-authoritative --ansi
-COPY composer.json composer.lock symfony.lock ./
-RUN composer validate
-ARG COMPOSER_ARGS="install"
-RUN composer ${COMPOSER_ARGS} --prefer-dist --ignore-platform-reqs --no-progress --no-suggest --no-scripts --no-autoloader --ansi
-COPY . ./
-RUN composer dump-autoload --classmap-authoritative --ansi
+FROM base AS vendor
+USER app
+COPY --chown=app composer.json composer.lock symfony.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-progress
+COPY --chown=app . ./
+RUN composer dump-autoload --no-dev --classmap-authoritative && \
+    composer dump-env prod && \
+    APP_ENV=prod bin/console cache:warmup
 
-FROM php:$PHP_TAG as base
-WORKDIR /usr/src/app
-RUN addgroup -g 1000 -S runner && \
-    adduser -u 1000 -S app -G runner && \
-    chown app:runner /usr/src/app
-RUN apk add --no-cache libstdc++
-# php -i | grep 'PHP API' | sed -e 's/PHP API => //'
-ARG PHP_API_VERSION="20180731"
-COPY --from=ext-swoole /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/swoole.so /usr/local/lib/php/extensions/no-debug-non-zts-${PHP_API_VERSION}/swoole.so
-COPY --from=ext-swoole /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini /usr/local/etc/php/conf.d/docker-php-ext-swoole.ini
-
-FROM base as App
-USER app:runner
-COPY --chown=app:runner --from=app-installer /usr/src/app ./
-ENTRYPOINT ["./bin/console"]
-CMD ["swoole:server:run"]
+FROM base AS app
+USER app
+COPY --from=vendor --chown=app /app ./
+CMD ["bin/console", "swoole:server:run"]
 ```
 
 ## Demo project
 
-If you want to quickly test above configuration on your computer, clone [`k911/swoole-bundle-symfony-demo`](https://github.com/k911/swoole-bundle-symfony-demo) repository and run two simple commands:
+[`symfony-swoole/swoole-bundle-symfony-demo`](https://github.com/symfony-swoole/swoole-bundle-symfony-demo) runs a
+Symfony application on the bundle in Docker - on any supported PHP version, with OpenSwoole or Swoole, with or
+without coroutines:
 
 ```bash
-git clone https://github.com/k911/swoole-bundle-symfony-demo.git
+git clone https://github.com/symfony-swoole/swoole-bundle-symfony-demo.git
 cd swoole-bundle-symfony-demo
-
-docker-compose build
-docker-compose up
+docker compose up
 ```
 
 ## Local development

@@ -37,7 +37,7 @@
 
 ## Example
 
-You can also clone and play with [`swoole-bundle-symfony-demo`](https://github.com/k911/swoole-bundle-symfony-demo), where everything including Symfony Messenger configuration is set-up properly. You can run it in seconds using Docker!
+You can also clone and play with [`swoole-bundle-symfony-demo`](https://github.com/symfony-swoole/swoole-bundle-symfony-demo), where everything including Symfony Messenger configuration is set up properly: its `/messenger` page dispatches a message that a task worker handles. You can run it in minutes using Docker!
 
 ## Implementation Notes
 

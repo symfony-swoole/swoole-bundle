@@ -15,11 +15,6 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->extension('swoole', [
         'http_server' => [
-            // As every other coroutines fixture does - the pooled error handler is what the coroutine
-            // path expects, and without it the container has no symfony_error_handler to hand it.
-            'exception_handler' => [
-                'type' => 'symfony',
-            ],
             'settings' => [
                 'worker_count' => 1,
             ],

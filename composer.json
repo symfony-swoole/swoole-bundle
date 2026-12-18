@@ -144,7 +144,6 @@
         "symfony/messenger": "<6.4.32",
         "symfony/monolog-bridge": "<6.4.32",
         "symfony/process": "<6.4.33",
-        "symfony/polyfill-php83": "<1.31.0",
         "symfony/routing": "<6.4.32",
         "symfony/stopwatch": "<6.4.24",
         "symfony/string": "<6.4.30",
