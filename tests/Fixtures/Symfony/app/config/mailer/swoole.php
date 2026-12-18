@@ -16,12 +16,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
      */
     $containerConfigurator->extension('swoole', [
         'http_server' => [
-            // Required rather than decorative: with coroutines on, SwooleBundle::boot() asks for
-            // swoole_bundle.error_handler.symfony_error_handler, which only the symfony handler
-            // registers.
-            'exception_handler' => [
-                'type' => 'symfony',
-            ],
             'settings' => [
                 'worker_count' => 1,
             ],

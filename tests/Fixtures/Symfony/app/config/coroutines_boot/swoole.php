@@ -6,8 +6,8 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     /**
-     * The bare minimum for SwooleBundle::boot() to reach its error handler registration: coroutines on,
-     * and the Symfony exception handler so swoole_bundle.error_handler.symfony_error_handler exists.
+     * The bare minimum for SwooleBundle::boot() to reach its error handler registration: coroutines on.
+     * The exception handler is left at its default, which coroutines have to boot with too.
      * No server is ever started in this environment - KernelBootWithoutErrorHandlerTest only boots a
      * kernel.
      *
@@ -19,11 +19,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
      * process down with it.
      */
     $containerConfigurator->extension('swoole', [
-        'http_server' => [
-            'exception_handler' => [
-                'type' => 'symfony',
-            ],
-        ],
         'platform' => [
             'coroutines' => [
                 'enabled' => true,
