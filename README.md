@@ -65,15 +65,26 @@ Symfony integration with [Open Swoole](https://openswoole.com/) and [Swoole](htt
     ];
     ```
 
-5. Run Swoole HTTP Server
+5. Tell Symfony it runs in a long-lived worker. The bundle refuses to boot without `APP_RUNTIME_MODE`, for every
+   console command, so set it in `bin/console`, above the line that requires `vendor/autoload_runtime.php`:
+
+    ```php
+    $_SERVER['APP_RUNTIME_MODE'] = $_ENV['APP_RUNTIME_MODE'] = 'web=1&worker=1';
+    ```
+
+6. Run Swoole HTTP Server
 
     ```bash
     bin/console swoole:server:run
     ```
 
-6. Enter http://localhost:9501
+7. Enter http://localhost:9501
 
-7. You can now configure bundle according to your needs
+8. You can now configure bundle according to your needs
+
+To see the bundle running before setting up your own application, start the
+[demo project](https://github.com/symfony-swoole/swoole-bundle-symfony-demo) with `docker compose up`: it runs on
+every supported PHP version and extension, with and without coroutines.
 
 ## Features
 
