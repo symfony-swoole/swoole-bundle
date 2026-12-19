@@ -1,3 +1,11 @@
+## [0.37.1](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.0...v0.37.1) (2026-12-18)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.0...v0.37.1)
+
+### Bug Fixes
+
+* a new Symfony project installs and boots the bundle, with coroutines too ([#492](https://github.com/symfony-swoole/swoole-bundle/issues/492)) ([ef7b164](https://github.com/symfony-swoole/swoole-bundle/commit/ef7b1643af67d3e1853737fc05fac9e5e8c309eb))
+
 # [0.37.0](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.3...v0.37.0) (2026-12-15)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.36.3...v0.37.0)
