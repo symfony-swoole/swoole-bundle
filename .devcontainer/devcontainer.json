@@ -1,0 +1,30 @@
+// The dev container of docker-compose.yml, for VS Code, PhpStorm and GitHub Codespaces: PHP 8.4 with OpenSwoole, and
+// MySQL for the tests. Another PHP version or extension: set PHP_VERSION, PHP_TAG, PHP_API_VERSION and
+// SWOOLE_EXTENSION/SWOOLE_VERSION before opening it, as the Makefile does. See CONTRIBUTING.md.
+{
+    "name": "swoole-bundle",
+    "dockerComposeFile": ["../docker-compose.yml"],
+    "service": "dev",
+    "runServices": ["dev", "db"],
+    "workspaceFolder": "/usr/src/app",
+    "overrideCommand": true,
+    "remoteUser": "app",
+    "updateRemoteUserUID": true,
+    "postCreateCommand": "docker/dev/composer-install.sh",
+    "forwardPorts": [9501],
+    "portsAttributes": {
+        "9501": {
+            "label": "test application (composer console -- swoole:server:run --host 0.0.0.0)",
+            "onAutoForward": "notify"
+        }
+    },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "bmewburn.vscode-intelephense-client",
+                "junstyle.php-cs-fixer",
+                "editorconfig.editorconfig"
+            ]
+        }
+    }
+}

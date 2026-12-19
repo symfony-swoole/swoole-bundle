@@ -32,6 +32,7 @@ Symfony integration with [Open Swoole](https://openswoole.com/) and [Swoole](htt
       - [Version check](#version-check)
       - [Installation](#installation)
       - [JIT and io_uring](#jit-and-io_uring)
+  - [Contributing](#contributing)
 
 ## Quick start guide
 
@@ -187,3 +188,11 @@ request costs without coroutines and 12% with them. With coroutines, also raise 
 Build the extension without io_uring unless you have measured that it helps you: it saved no CPU in the same
 benchmark, Docker's default seccomp profile blocks it, and Swoole then stops with a fatal error. The settings, the
 numbers and what io_uring needs are in [Performance settings](docs/performance-settings.md).
+
+## Contributing
+
+Contributions are welcome. With Docker and make, `make install test` gets you from a fresh clone to a passing test
+suite on any supported PHP version and extension, and the repository has a devcontainer for VS Code, PhpStorm and
+GitHub Codespaces. The [contributing guide](CONTRIBUTING.md) has the details, and issues labelled
+[good first issue](https://github.com/symfony-swoole/swoole-bundle/labels/good%20first%20issue) are a good place to
+start.
