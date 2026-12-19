@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/symfony-swoole/swoole-bundle/discussions/categories/q-a
+    about: How to configure or use the bundle - answered in Discussions, where the answers stay findable.
+  - name: Documentation
+    url: https://github.com/symfony-swoole/swoole-bundle#readme
+    about: The README and the guides in docs/.
+  - name: Demo application
+    url: https://github.com/symfony-swoole/swoole-bundle-symfony-demo
+    about: A Symfony app running the bundle on every supported PHP version and extension, with its Dockerfile.

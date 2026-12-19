@@ -1,0 +1,41 @@
+name: Feature request
+description: Something the bundle could do that it does not do yet
+labels: [ "enhancement" ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Not sure it belongs in the bundle, or want to talk an idea through first? Start a thread in
+        [Discussions](https://github.com/symfony-swoole/swoole-bundle/discussions/categories/ideas).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what gets in the way today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: What you would like
+      description: How you picture it working - configuration, a command, an API.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you have tried instead
+      description: Workarounds you use now, or other ways it could be solved.
+
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to build it?
+      description: The [contributing guide](https://github.com/symfony-swoole/swoole-bundle/blob/develop/CONTRIBUTING.md) gets you from a clone to passing tests.
+      options:
+        - "Yes, with some guidance"
+        - "Maybe"
+        - "No"
