@@ -90,6 +90,26 @@ every supported PHP version and extension, with and without coroutines.
 
 ## Features
 
+-   Coroutines **ALPHA** - not ready for production yet
+
+    With `swoole.platform.coroutines.enabled`, a worker handles many requests at once: while one waits for I/O, such
+    as a database query or an HTTP call, the others run. Services that hold request state are proxied so that each
+    coroutine gets an instance of its own: every service implementing `ResetInterface`, the ones the bundle knows
+    (Doctrine connections and entity managers among them) and the ones you list in `stateful_services`. Most
+    applications run this way without code changes.
+
+    It is not ready for production because the bundle cannot yet protect an application from race conditions. A
+    service it does not know to be stateful is shared by every coroutine of a worker. When one coroutine waits for
+    I/O, another can read or overwrite the state the first one left in that service, and nothing reports that it
+    happened. Today, finding such services is up to you. A solution that protects applications from these race
+    conditions is being developed.
+
+    Coroutines also need the FFI extension and [`lisachenko/z-engine`](https://github.com/lisachenko/z-engine), which
+    changes the engine's own structures at runtime. Read
+    [Additional info for coroutines usage](docs/configuration-reference.md#additional-info-for-coroutines-usage)
+    before turning them on. The [demo](https://github.com/symfony-swoole/swoole-bundle-symfony-demo) runs with them
+    on, and shows what a shared service does under concurrent requests.
+
 -   Built-in API Server
 
     Swoole Bundle API Server allows managing Swoole HTTP Server in real-time.
