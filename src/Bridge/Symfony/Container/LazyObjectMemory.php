@@ -112,8 +112,18 @@ final class LazyObjectMemory
             return;
         }
 
-        // A no-op once z-engine has booted from Composer's autoloader; where it could not, this throws why.
-        Core::init();
+        // z-engine boots from Composer's autoloader, once per process; where it could not, init() throws why. Not
+        // booted again where it did: init() is not a no-op the second time - it writes every static of its Core
+        // anew - and the first lazy object of a process is made in a coroutine. Those statics then belonged to that
+        // coroutine, and z-engine's shutdown function, which writes them as the process exits, outside any
+        // coroutine, while it is still suspended, was reported by fiber_viber's concurrency checks:
+        //
+        //   [static_prop_fetch_func_arg] ZEngine\Core::$installedHooks, at Core::unregisterHook(), under
+        //   Core::shutdown(), outside any coroutine, of what a task worker command's coroutine owned
+        if (!Core::isInitialized()) {
+            Core::init();
+        }
+
         $object = new stdClass();
         self::referenceCount($object);
         self::slots(self::raw($object));

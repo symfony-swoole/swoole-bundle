@@ -132,8 +132,11 @@ trait CoroutinesSupportingKernel
     {
         // Before the container is compiled, if this boot compiles it: the compile strips `final` from what it
         // proxies, through z-engine, and records the classes in the container it builds. z-engine boots from
-        // Composer's autoloader, so this is a no-op unless it could not - and then it throws why.
-        Core::init();
+        // Composer's autoloader, so this boots it only where it could not - and then it throws why. Not again where
+        // it did: init() writes every static of z-engine's Core anew, from whichever coroutine boots the kernel.
+        if (!Core::isInitialized()) {
+            Core::init();
+        }
 
         parent::initializeContainer();
 
