@@ -131,6 +131,17 @@ COPY --chown=app:runner --from=composer-bin /usr/bin/composer /usr/local/bin/com
 FROM composer AS ci
 RUN apk add --no-cache git gpg gpg-agent gpgv
 
+# The development environment, which `make` and the devcontainer work in (see CONTRIBUTING.md): the ci image, with the
+# checkout mounted over /usr/src/app. Git is told the mounted checkout is safe, since its owner on the host is rarely
+# the app user, and the app user owns the directory the composer cache volume is mounted on.
+FROM ci AS dev
+RUN apk add --no-cache bash && \
+    git config --system --add safe.directory /usr/src/app && \
+    mkdir -p /home/app/.cache/composer && \
+    chown -R app:runner /home/app
+ENV COMPOSER_CACHE_DIR="/home/app/.cache/composer"
+USER app:runner
+
 FROM composer AS base-coverage-xdebug
 RUN apk add --no-cache git bash
 ARG PHP_API_VERSION="20240924"
