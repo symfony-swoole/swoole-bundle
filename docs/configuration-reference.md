@@ -80,7 +80,7 @@ swoole:
             blackfire_monitoring: false
             tideways_apm:
                 enabled:              false
-                service_name:         ~
+                service_name:         web
             access_log:
                 enabled:              false
                 format:               null
@@ -277,7 +277,7 @@ request throws.
 | `swoole.http_server.services.blackfire_profiler` | boolean | `false` | Profiles each request that carries the `X-Blackfire-Query` header with Blackfire. Needs the Blackfire PHP extension. [Blackfire](swoole-blackfire.md) has the details. |
 | `swoole.http_server.services.blackfire_monitoring` | boolean | `false` | Records each request as a Blackfire monitoring transaction. Needs the `blackfire/php-sdk` package. Without the package, the bundle ignores the option. |
 | `swoole.http_server.services.tideways_apm.enabled` | boolean | `false` | Profiles each request with Tideways APM. Needs the Tideways PHP extension. Without the extension, the bundle ignores the option. |
-| `swoole.http_server.services.tideways_apm.service_name` | string | none | Service name that Tideways shows. The node has no default, so set it when `enabled` is `true`. A blank name becomes `web`. |
+| `swoole.http_server.services.tideways_apm.service_name` | string | `web` | Service name that Tideways shows. A blank name or `null` becomes `web`. |
 | `swoole.http_server.services.access_log.enabled` | boolean | `false` | Writes an access log line for each request to the Monolog channel `swoole.access_log`, on `kernel.terminate`. [Access logs](swoole-access-logs.md) has the details. |
 | `swoole.http_server.services.access_log.format` | string or `null` | `null` | Format of the access log line, in the syntax of Apache `mod_log_config`. `null` uses `SimpleAccessLogFormatter::FORMAT_COMMON`, which is `%h %l %u %t "%r" %>s %b`. The other `FORMAT_*` constants of `SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter` hold more formats. To use one, write the tag without quotes: `format: !php/const SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter::FORMAT_COMMON_TIME`. [Format directives](swoole-access-logs.md#format-directives) lists the directives. |
 | `swoole.http_server.services.access_log.register_monolog_formatter_service` | boolean or `null` | `null`, which means `false` | Registers a Monolog `LineFormatter` service for the access log. A Monolog handler can use the service as its `formatter`. |
