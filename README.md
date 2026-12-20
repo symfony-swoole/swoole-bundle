@@ -213,6 +213,7 @@ numbers and what io_uring needs are in [Performance settings](docs/performance-s
 
 Contributions are welcome. With Docker and make, `make install test` gets you from a fresh clone to a passing test
 suite on any supported PHP version and extension, and the repository has a devcontainer for VS Code, PhpStorm and
-GitHub Codespaces. The [contributing guide](CONTRIBUTING.md) has the details, and issues labelled
+GitHub Codespaces. The [contributing guide](CONTRIBUTING.md) has the details, [the architecture overview](docs/architecture.md)
+explains how the bundle is put together, and issues labelled
 [good first issue](https://github.com/symfony-swoole/swoole-bundle/labels/good%20first%20issue) are a good place to
 start.
