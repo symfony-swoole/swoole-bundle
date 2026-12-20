@@ -197,15 +197,15 @@ options have a command-line option that overrides them for one run.
 
 > [!WARNING]
 > The API server has no authentication. Anyone who can reach its port can reload or shut down the server.
-> The server commands bind it to `0.0.0.0`, whatever `swoole.http_server.api.host` says, so the port is open on
-> every IPv4 interface.
+> The default host, `0.0.0.0`, opens the port on every IPv4 interface. Set `swoole.http_server.api.host` to
+> `127.0.0.1` to keep it to the machine.
 
 `api: true` is a short form. It turns the API server on with the default host and port.
 
 | Key | Type and values | Default | Description |
 | --- | --- | --- | --- |
 | `swoole.http_server.api.enabled` | boolean | `false` | Turns the API server on. The `--api` option of the server commands also turns it on. |
-| `swoole.http_server.api.host` | string, not empty | `0.0.0.0` | Address that `swoole:server:status` connects to. The server commands ignore it: they always bind the API server to `0.0.0.0`. |
+| `swoole.http_server.api.host` | string, not empty | `0.0.0.0` | Address that the API server listens on, and that `swoole:server:status` connects to. The `--api-host` option of the server commands overrides it. |
 | `swoole.http_server.api.port` | integer | `9200` | Port that the API server listens on, and that `swoole:server:status` connects to. The `--api-port` option of the server commands overrides it. |
 
 ### Liveness endpoint

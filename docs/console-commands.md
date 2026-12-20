@@ -61,10 +61,8 @@ configuration. See the [configuration reference](configuration-reference.md).
 | `--trusted-hosts` | `swoole.http_server.trusted_hosts` | The trusted hosts, comma-separated or with the option repeated. |
 | `--trusted-proxies` | `swoole.http_server.trusted_proxies` | The trusted proxies, comma-separated or with the option repeated. |
 | `--api` | Off | Turns on the API server. |
+| `--api-host` | `swoole.http_server.api.host` | The host the API server binds to. |
 | `--api-port` | `swoole.http_server.api.port` | The port of the API server. |
-
-The API server listens on `0.0.0.0` when you start it with these commands. They ignore
-`swoole.http_server.api.host`.
 
 The three ways to write a list mean the same thing:
 
