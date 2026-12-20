@@ -38,68 +38,65 @@ final readonly class SimpleAccessLogFormatter implements AccessLogFormatter
      */
     public function format(AccessLogDataMap $map): string
     {
-        $message = $this->replaceConstantDirectives($this->format, $map);
-
-        return $this->replaceVariableDirectives($message, $map);
-    }
-
-    private function replaceConstantDirectives(string $format, AccessLogDataMap $map): string
-    {
         $replaced = preg_replace_callback(
-            '/%(?:[<>])?([%aABbDfhHklLmpPqrRstTuUvVXIOS])/',
-            /* @phpstan-ignore-next-line */
-            static fn(array $matches) => match ($matches[1]) {
-                '%' => '%',
-                'a' => $map->getClientIp(),
-                'A' => $map->getLocalIp(),
-                'B' => $map->getResponseBodySize('0'),
-                'b' => $map->getResponseBodySize('-'),
-                'D' => $map->getRequestDuration('us'),
-                'f' => $map->getFilename(),
-                'h' => $map->getRemoteHostname(),
-                'H' => $map->getProtocol(),
-                'm' => $map->getMethod(),
-                'p' => $map->getPort('canonical'),
-                'q' => $map->getQuery(),
-                'r' => $map->getRequestLine(),
-                's' => $map->getStatus(),
-                't' => $map->getRequestTime('begin:%d/%b/%Y:%H:%M:%S %z'),
-                'T' => $map->getRequestDuration('s'),
-                'u' => $map->getRemoteUser(),
-                'U' => $map->getPath(),
-                'v' => $map->getHost(),
-                'V' => $map->getServerName(),
-                'I' => $map->getRequestMessageSize('-'),
-                'O' => $map->getResponseMessageSize('-'),
-                'S' => $map->getTransferredSize(),
-                default => '-',
-            },
-            $format
+            '/%(?:[<>])?(?:([%aABbDfhHklLmpPqrRstTuUvVXIOS])|{([^}]+)}([A-Za-z]))/',
+            static fn(array $matches): string => isset($matches[3])
+                ? self::formatVariableDirective($map, $matches[3], $matches[2], $matches[0])
+                : self::formatConstantDirective($map, $matches[1]),
+            $this->format
         );
         Assertion::string($replaced);
 
         return $replaced;
     }
 
-    private function replaceVariableDirectives(string $format, AccessLogDataMap $map): string
+    private static function formatConstantDirective(AccessLogDataMap $map, string $directive): string
     {
-        $replaced = preg_replace_callback(
-            '/%(?:[<>])?{([^}]+)}([aCeinopPtT])/',
-            static fn(array $matches) => match ($matches[2]) {
-                'a' => $map->getClientIp(),
-                'C' => $map->getCookie($matches[1]),
-                'e' => $map->getEnv($matches[1]),
-                'i' => $map->getRequestHeader($matches[1]),
-                'o' => $map->getResponseHeader($matches[1]),
-                'p' => $map->getPort($matches[1]),
-                't' => $map->getRequestTime($matches[1]),
-                'T' => $map->getRequestDuration($matches[1]),
-                default => '-',
-            },
-            $format
-        );
-        Assertion::string($replaced);
+        return (string) match ($directive) {
+            '%' => '%',
+            'a' => $map->getClientIp(),
+            'A' => $map->getLocalIp(),
+            'B' => $map->getResponseBodySize('0'),
+            'b' => $map->getResponseBodySize('-'),
+            'D' => $map->getRequestDuration('us'),
+            'f' => $map->getFilename(),
+            'h' => $map->getRemoteHostname(),
+            'H' => $map->getProtocol(),
+            'm' => $map->getMethod(),
+            'p' => $map->getPort('canonical'),
+            'q' => $map->getQuery(),
+            'r' => $map->getRequestLine(),
+            's' => $map->getStatus(),
+            't' => $map->getRequestTime('begin:%d/%b/%Y:%H:%M:%S %z'),
+            'T' => $map->getRequestDuration('s'),
+            'u' => $map->getRemoteUser(),
+            'U' => $map->getPath(),
+            'v' => $map->getHost(),
+            'V' => $map->getServerName(),
+            'I' => $map->getRequestMessageSize('-'),
+            'O' => $map->getResponseMessageSize('-'),
+            'S' => $map->getTransferredSize(),
+            default => '-',
+        };
+    }
 
-        return $replaced;
+    private static function formatVariableDirective(
+        AccessLogDataMap $map,
+        string $directive,
+        string $argument,
+        string $original,
+    ): string {
+        return match ($directive) {
+            'a' => $map->getClientIp(),
+            'C' => $map->getCookie($argument),
+            'e' => $map->getEnv($argument),
+            'i' => $map->getRequestHeader($argument),
+            'o' => $map->getResponseHeader($argument),
+            'p' => $map->getPort($argument),
+            't' => $map->getRequestTime($argument),
+            'T' => $map->getRequestDuration($argument),
+            'n', 'P' => '-',
+            default => $original,
+        };
     }
 }

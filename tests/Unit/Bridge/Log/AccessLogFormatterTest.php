@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Log;
 
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use SwooleBundle\SwooleBundle\Bridge\Log\AccessLogDataMap;
 use SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter;
+use SwooleBundle\SwooleBundle\Bridge\Log\SymfonyAccessLogDataMap;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 final class AccessLogFormatterTest extends TestCase
 {
@@ -119,5 +123,29 @@ final class AccessLogFormatterTest extends TestCase
         $message = $formatter->format($dataMap);
 
         $this->assertEquals($expected, $message);
+    }
+
+    public function testFormatsRequestTimeWithStrftimeTokens(): void
+    {
+        $requestTime = new DateTimeImmutable('2026-02-03 12:05:06');
+        $request = Request::create('/', server: ['REQUEST_TIME_FLOAT' => (float) $requestTime->getTimestamp()]);
+        $map = new SymfonyAccessLogDataMap()->setRequestResponse($request, new Response('hello'));
+        $formatter = new SimpleAccessLogFormatter('%b %{%C %Y-%m-%d %I:%M:%S %j}t');
+
+        self::assertSame('5 [20 2026-02-03 12:05:06 034]', $formatter->format($map));
+    }
+
+    public function testReplacesDirectivesOnlyInTheOriginalFormat(): void
+    {
+        $dataMap = $this->createMock(AccessLogDataMap::class);
+        $dataMap->method('getRequestLine')->willReturn('GET /%{example}i HTTP/1.1');
+        $dataMap->method('getStatus')->willReturn('200');
+        $dataMap->expects($this->once())->method('getRequestHeader')->with('X-Test')->willReturn('%>s');
+        $formatter = new SimpleAccessLogFormatter('%r %>s %<{X-Test}i %%{X-Test}i %% %Z %{example%s}Z');
+
+        self::assertSame(
+            'GET /%{example}i HTTP/1.1 200 %>s %{X-Test}i % %Z %{example%s}Z',
+            $formatter->format($dataMap)
+        );
     }
 }

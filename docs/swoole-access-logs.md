@@ -230,48 +230,47 @@ letter as a pattern letter, so put literal text in single quotes:
 %{end:y-MM-dd'T'HH:mm:ssxxx}t     [2026-12-20T10:04:05+00:00]
 ```
 
-The bundle also translates `strftime` tokens to ICU, as the following table shows. Most of them do not reach
-the translation. The bundle replaces the [directives without a parameter](#directives-without-a-parameter)
-first, in the whole format, `%{FORMAT}t` included. A token such as `%b` or `%H` is therefore written as that
-directive's value, the body size or the protocol. The last column says which tokens you can use.
+The bundle also translates `strftime` tokens to ICU. The text inside `%{FORMAT}t` is read only as a date
+pattern. For example, `%{%d/%b/%Y}t` writes `[20/Dec/2026]`. In the Symfony configuration, set
+`format: '%%{%%d/%%b/%%Y}t'` so Symfony passes the percent signs through to the formatter.
 
-| `strftime` token | ICU pattern | Meaning | Usable in `%{FORMAT}t` |
-| --- | --- | --- | --- |
-| `%a` | `eee` | Abbreviated weekday name | No, read as `%a` |
-| `%A` | `eeee` | Full weekday name | No, read as `%A` |
-| `%b` | `MMM` | Abbreviated month name | No, read as `%b` |
-| `%B` | `MMMM` | Full month name | No, read as `%B` |
-| `%C` | `yy` | Two-digit year, not the century | Yes |
-| `%d` | `dd` | Day of the month, `01` to `31` | Yes |
-| `%D` | `MM/dd/yy` | Month, day and two-digit year | No, read as `%D` |
-| `%e` | ` d` | A space, then the day of the month without a leading zero | Yes |
-| `%F` | `y-MM-dd` | Year, month and day | Yes |
-| `%g` | `yy` | Two-digit year | Yes |
-| `%G` | `y` | Year | Yes |
-| `%h` | `MMM` | Abbreviated month name | No, read as `%h` |
-| `%H` | `HH` | Hour, `00` to `23` | No, read as `%H` |
-| `%I` | `KK` | Hour, `00` to `11` | No, read as `%I` |
-| `%j` | `D` | Day of the year, without leading zeros | Yes |
-| `%k` | ` H` | A space, then the hour, `0` to `23` | No, read as `%k` |
-| `%l` | ` h` | A space, then the hour, `1` to `12` | No, read as `%l` |
-| `%m` | `MM` | Month, `01` to `12` | No, read as `%m` |
-| `%M` | `mm` | Minute | Yes |
-| `%p` | `a` | AM or PM marker of the locale | No, read as `%p` |
-| `%P` | `a` | AM or PM marker of the locale, not in lowercase | No, read as `%P` |
-| `%r` | ` h:mm:ss a` | A space, then the time with an AM or PM marker | No, read as `%r` |
-| `%R` | `HH:mm` | Hour and minute | No, read as `%R` |
-| `%s` | The Unix time | The Unix time, as digits | No, read as `%s` |
-| `%S` | `ss` | Second | No, read as `%S` |
-| `%T` | `HH:mm:ss` | Hour, minute and second | No, read as `%T` |
-| `%u` | `e` | Day of the week as a number, in the order of the locale | No, read as `%u` |
-| `%U` | `ww` | Week of the year | No, read as `%U` |
-| `%V` | `ww` | Week of the year | No, read as `%V` |
-| `%w` | `c` | Day of the week as a number, in the order of the locale | Yes |
-| `%W` | `ww` | Week of the year | Yes |
-| `%y` | `yy` | Two-digit year | Yes |
-| `%Y` | `y` | Year | Yes |
-| `%z` | `xx` | UTC offset, as `+0000` | Yes |
-| `%Z` | `z` | Time zone abbreviation | Yes |
+| `strftime` token | ICU pattern | Meaning |
+| --- | --- | --- |
+| `%a` | `eee` | Abbreviated weekday name |
+| `%A` | `eeee` | Full weekday name |
+| `%b` | `MMM` | Abbreviated month name |
+| `%B` | `MMMM` | Full month name |
+| `%C` | Literal digits | The century, for example `20` for 2026 |
+| `%d` | `dd` | Day of the month, `01` to `31` |
+| `%D` | `MM/dd/yy` | Month, day and two-digit year |
+| `%e` | ` d` | A space, then the day of the month without a leading zero |
+| `%F` | `y-MM-dd` | Year, month and day |
+| `%g` | `yy` | Two-digit year |
+| `%G` | `y` | Year |
+| `%h` | `MMM` | Abbreviated month name |
+| `%H` | `HH` | Hour, `00` to `23` |
+| `%I` | `hh` | Hour, `01` to `12` |
+| `%j` | `DDD` | Day of the year, `001` to `366` |
+| `%k` | ` H` | A space, then the hour, `0` to `23` |
+| `%l` | ` h` | A space, then the hour, `1` to `12` |
+| `%m` | `MM` | Month, `01` to `12` |
+| `%M` | `mm` | Minute |
+| `%p` | `a` | AM or PM marker of the locale |
+| `%P` | `a` | AM or PM marker of the locale, not in lowercase |
+| `%r` | ` h:mm:ss a` | A space, then the time with an AM or PM marker |
+| `%R` | `HH:mm` | Hour and minute |
+| `%s` | The Unix time | The Unix time, as digits |
+| `%S` | `ss` | Second |
+| `%T` | `HH:mm:ss` | Hour, minute and second |
+| `%u` | `e` | Day of the week as a number, in the order of the locale |
+| `%U` | `ww` | Week of the year |
+| `%V` | `ww` | Week of the year |
+| `%w` | `c` | Day of the week as a number, in the order of the locale |
+| `%W` | `ww` | Week of the year |
+| `%y` | `yy` | Two-digit year |
+| `%Y` | `y` | Year |
+| `%z` | `xx` | UTC offset, as `+0000` |
+| `%Z` | `z` | Time zone abbreviation |
 
-The tokens `%c` and `%x` have no ICU equivalent. A format that contains one of them throws a `RuntimeException`
-for every request. `%X` is read as the directive `%X` and writes `-`.
+The tokens `%c`, `%x` and `%X` have no ICU equivalent. A request time format containing one of these tokens
+throws a `RuntimeException`.
