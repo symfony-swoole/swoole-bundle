@@ -12,11 +12,11 @@ OPENSWOOLE_VERSION := v26.11.1
 SWOOLE_SRC_VERSION := v6.3.1
 
 ifeq ($(PHP),8.4)
-  PHP_TAG := 8.4-cli-alpine3.21
+  PHP_TAG := 8.4-cli-alpine3.25
   PHP_API_VERSION := 20240924
   PHP_THREAD_SAFETY := non-zts
 else ifeq ($(PHP),8.5)
-  PHP_TAG := 8.5-cli-alpine3.21
+  PHP_TAG := 8.5-cli-alpine3.25
   PHP_API_VERSION := 20250925
   PHP_THREAD_SAFETY := non-zts
 else ifeq ($(PHP),8.6)

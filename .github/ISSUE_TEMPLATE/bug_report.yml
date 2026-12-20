@@ -100,7 +100,7 @@ body:
     attributes:
       label: Where it runs
       description: Operating system and architecture, and the Docker image if it runs in one
-      placeholder: Linux x86-64, php:8.4-cli-alpine3.21
+      placeholder: Linux x86-64, php:8.4-cli-alpine3.25
 
   - type: textarea
     id: config
