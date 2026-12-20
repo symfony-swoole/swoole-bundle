@@ -295,6 +295,7 @@ final readonly class Configuration implements ConfigurationInterface
                                             ->treatNullLike(false)
                                         ->end()
                                         ->scalarNode('service_name')
+                                            ->defaultValue('web')
                                             ->validate()
                                                 ->always(static fn(string $serviceName): string => trim($serviceName))
                                             ->end()
