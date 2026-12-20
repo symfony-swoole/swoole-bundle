@@ -1,3 +1,34 @@
+# [0.38.0](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.1...v0.38.0) (2026-12-20)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.1...v0.38.0)
+
+### Bug Fixes
+
+* **config:** worker_max_request_grace reaches the server as max_request_grace ([#538](https://github.com/symfony-swoole/swoole-bundle/issues/538)) ([c66da1f](https://github.com/symfony-swoole/swoole-bundle/commit/c66da1fbed2b366387ddab6d73ef622599af5b12))
+* **coroutines:** compile processors run by priority, highest first ([#534](https://github.com/symfony-swoole/swoole-bundle/issues/534)) ([ead8a68](https://github.com/symfony-swoole/swoole-bundle/commit/ead8a683a81ab618cdfa3d7a8331f3c03d3892c3))
+* **coroutines:** z-engine booted from Composer's autoloader is not booted again from a coroutine ([#495](https://github.com/symfony-swoole/swoole-bundle/issues/495)) ([b251c45](https://github.com/symfony-swoole/swoole-bundle/commit/b251c4554de99d72e367ba44aa02b8bee35f8466))
+* **docker:** interpolate ${SWOOLE} in the cli target's cache refs ([#506](https://github.com/symfony-swoole/swoole-bundle/issues/506)) ([518da8e](https://github.com/symfony-swoole/swoole-bundle/commit/518da8e5cb0c0aac12624d897b9c77cc6c16329f))
+* **doctrine:** coroutines with Doctrine and no resetter bundle fail with an error that names the package ([#537](https://github.com/symfony-swoole/swoole-bundle/issues/537)) ([8328479](https://github.com/symfony-swoole/swoole-bundle/commit/8328479c1446c42e2c5a23b87e83ca0c45b46ae9))
+* **log:** access log %A is no longer the client's address, and sizes count bytes ([#541](https://github.com/symfony-swoole/swoole-bundle/issues/541)) ([02844e5](https://github.com/symfony-swoole/swoole-bundle/commit/02844e5131c916c2a611cab5d3dc4677049bca6a))
+* **log:** access log time formats write what strftime writes ([#540](https://github.com/symfony-swoole/swoole-bundle/issues/540)) ([7c72fbf](https://github.com/symfony-swoole/swoole-bundle/commit/7c72fbf5d9b807e4bfb2d08448b715e08d7fb479))
+* **log:** the access log no longer needs webmozart/assert, which the bundle does not require ([#504](https://github.com/symfony-swoole/swoole-bundle/issues/504)) ([31381f8](https://github.com/symfony-swoole/swoole-bundle/commit/31381f88188978e0f493a4555632e05c7032b1d4))
+* **monolog:** a reset no longer waits for the lines queued before it ([#523](https://github.com/symfony-swoole/swoole-bundle/issues/523)) ([2ed052c](https://github.com/symfony-swoole/swoole-bundle/commit/2ed052c092e58ec3d22ac160719ac9f935a8dec0))
+* **server:** swoole:server:stop --no-delay kills every process of the server ([#533](https://github.com/symfony-swoole/swoole-bundle/issues/533)) ([d109de8](https://github.com/symfony-swoole/swoole-bundle/commit/d109de8b1344ab879b509d2a7cfdc4fef8aa1b0b))
+* **server:** the API server binds to swoole.http_server.api.host ([#539](https://github.com/symfony-swoole/swoole-bundle/issues/539)) ([70f09c8](https://github.com/symfony-swoole/swoole-bundle/commit/70f09c86c4384063ccabed0cd4246267a3825593))
+* **task-worker:** worker_count auto or an env placeholder works with task worker commands ([#532](https://github.com/symfony-swoole/swoole-bundle/issues/532)) ([23995ec](https://github.com/symfony-swoole/swoole-bundle/commit/23995ece7f2a77b82cd73502dc718aa3d12a6d8a))
+* **tideways:** tideways_apm.service_name defaults to web ([#535](https://github.com/symfony-swoole/swoole-bundle/issues/535)) ([89f5727](https://github.com/symfony-swoole/swoole-bundle/commit/89f5727f7bc3bce7daed0913eb18bf381eede2e4))
+* **watch:** the supervised server writes to the watcher's own stdout and stderr ([#524](https://github.com/symfony-swoole/swoole-bundle/issues/524)) ([714c388](https://github.com/symfony-swoole/swoole-bundle/commit/714c388fedf4c64cdf6fe0a6fa6a2392c182d1e6))
+
+
+### Features
+
+* swoole:server:restart replaces a daemonized server with a new one, for deploys ([#505](https://github.com/symfony-swoole/swoole-bundle/issues/505)) ([0b87f6f](https://github.com/symfony-swoole/swoole-bundle/commit/0b87f6fb527e36f07e61b45bcac8a014cb80d9ba))
+
+
+### Performance Improvements
+
+* **service-pool:** free instances are a stack, and proxies hold the pool's instances by reference ([#522](https://github.com/symfony-swoole/swoole-bundle/issues/522)) ([3c7332c](https://github.com/symfony-swoole/swoole-bundle/commit/3c7332c69b8a9a66010bf2b182f7ba4dc4a23eeb))
+
 ## [0.37.1](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.0...v0.37.1) (2026-12-18)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.0...v0.37.1)
