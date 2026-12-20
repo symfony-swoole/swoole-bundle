@@ -178,14 +178,16 @@ jobs:
             TAG="$PHP_VERSION-$SWOOLE-$CIRCLE_SHA1"
             echo "export TAG='$TAG'" >> $BASH_ENV
 
-            # PHP 8.6's images are on Alpine 3.25, 8.4's and 8.5's stay on 3.21. From 8.6 on, php's "cli" images
-            # are ZTS builds, and the NTS one is "nts". A ZTS build is a PHP version of its own here ("8.6-zts"):
-            # its image is php:8.6-zts-alpine3.25, and its extensions live in no-debug-zts-<API> instead of
-            # no-debug-non-zts-<API>.
+            # Every PHP version's images are on Alpine 3.25. The 3.21 tags stopped at PHP 8.4.15 and 8.5.0 in
+            # November 2025, before the fix of a garbage collector bug that the tracing JIT brings out
+            # (php/php-src#20766): the official images build new PHP releases on the latest Alpine releases only.
+            # From 8.6 on, php's "cli" images are ZTS builds, and the NTS one is "nts". A ZTS build is a PHP version
+            # of its own here ("8.6-zts"): its image is php:8.6-zts-alpine3.25, and its extensions live in
+            # no-debug-zts-<API> instead of no-debug-non-zts-<API>.
             case "$PHP_VERSION" in
               *-zts) PHP_TAG="${PHP_VERSION%-zts}-zts-alpine3.25"; PHP_THREAD_SAFETY="zts" ;;
               8.6) PHP_TAG="$PHP_VERSION-nts-alpine3.25"; PHP_THREAD_SAFETY="non-zts" ;;
-              *) PHP_TAG="$PHP_VERSION-cli-alpine3.21"; PHP_THREAD_SAFETY="non-zts" ;;
+              *) PHP_TAG="$PHP_VERSION-cli-alpine3.25"; PHP_THREAD_SAFETY="non-zts" ;;
             esac
             echo "export PHP_TAG='$PHP_TAG'" >> $BASH_ENV
             echo "export PHP_THREAD_SAFETY='$PHP_THREAD_SAFETY'" >> $BASH_ENV

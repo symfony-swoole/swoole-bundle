@@ -1,4 +1,4 @@
-ARG PHP_TAG="8.4-cli-alpine3.21"
+ARG PHP_TAG="8.4-cli-alpine3.25"
 ARG COMPOSER_TAG="2.9.5"
 ARG PIE_TAG="1.6.4-bin"
 

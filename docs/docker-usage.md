@@ -69,7 +69,7 @@ Follow these rules in your own `Dockerfile`:
 This `Dockerfile` follows the rules. It builds OpenSwoole by default:
 
 ```dockerfile
-ARG PHP_TAG="8.4-cli-alpine3.23"
+ARG PHP_TAG="8.4-cli-alpine3.25"
 
 FROM php:${PHP_TAG} AS extensions
 RUN apk add --no-cache $PHPIZE_DEPS linux-headers git openssl-dev
@@ -115,9 +115,9 @@ Adapt it to your application:
   ZTS unless the tag says `nts`.
 - **If you run coroutines,** also build the `ffi` extension, because `lisachenko/z-engine` calls into the engine
   through FFI. It needs `libffi-dev` in the `extensions` stage and `libffi` in the `base` stage. The demo also sets
-  `ffi.enable=1`. Keep the JIT's limits at their defaults, as
-  [Keep the JIT's default limits with coroutines](performance-settings.md#keep-the-jits-default-limits-with-coroutines)
-  explains.
+  `ffi.enable=1`. Raise the JIT's limits as
+  [Raise the JIT's limits with coroutines](performance-settings.md#raise-the-jits-limits-with-coroutines) explains,
+  and on arm64, warm the cache with `php -d opcache.jit=disable bin/console cache:warmup`.
 
 To check a running container from the orchestrator, turn on the [liveness endpoint](swoole-health.md) and point
 the liveness probe at it.

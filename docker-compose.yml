@@ -1,7 +1,7 @@
 x-env-aliases:
   - &DEFAULT_BUILD_ARGS
     # PHP_TAG names the php image outright where PHP_VERSION and ALPINE_VERSION cannot, e.g. 8.6-zts-alpine3.25
-    PHP_TAG: "${PHP_TAG:-${PHP_VERSION:-8.4}-cli-alpine${ALPINE_VERSION:-3.21}}"
+    PHP_TAG: "${PHP_TAG:-${PHP_VERSION:-8.4}-cli-alpine${ALPINE_VERSION:-3.25}}"
     PHP_API_VERSION: "${PHP_API_VERSION:-20240924}"
     PHP_THREAD_SAFETY: "${PHP_THREAD_SAFETY:-non-zts}"
     COMPOSER_ARGS: "${COMPOSER_ARGS:-install}"
