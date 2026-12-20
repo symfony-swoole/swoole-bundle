@@ -126,6 +126,7 @@ final class DefaultHttpServerConfiguration implements HttpServerConfiguration
         self::SWOOLE_HTTP_SERVER_CONFIG_TASK_WORKER_COUNT => 'task_worker_num',
         self::SWOOLE_HTTP_SERVER_CONFIG_WORKER_COUNT => 'worker_num',
         self::SWOOLE_HTTP_SERVER_CONFIG_WORKER_MAX_REQUEST => 'max_request',
+        self::SWOOLE_HTTP_SERVER_CONFIG_WORKER_MAX_REQUEST_GRACE => 'max_request_grace',
         self::SWOOLE_HTTP_SERVER_CONFIG_WORKER_MAX_WAIT_TIME => 'max_wait_time',
         self::SWOOLE_HTTP_SERVER_CONFIG_DISPATCH_MODE => 'dispatch_mode',
         self::SWOOLE_HTTP_SERVER_CONFIG_USER => 'user',

@@ -53,6 +53,46 @@ final class DefaultHttpServerConfigurationTest extends TestCase
         $this->makeConfiguration(settings: ['dispatch_mode' => 'least_coroutines']);
     }
 
+    public function testPassesWorkerMaxRequestGraceToSwoole(): void
+    {
+        $configuration = $this->makeConfiguration(settings: [
+            'worker_max_request' => 1000,
+            'worker_max_request_grace' => 100,
+        ]);
+        $swooleSettings = $configuration->getSwooleSettings();
+
+        self::assertSame(1000, $swooleSettings['max_request']);
+        self::assertSame(100, $swooleSettings['max_request_grace']);
+        self::assertSame(100, $configuration->getMaxRequestGrace());
+    }
+
+    public function testPassesAZeroWorkerMaxRequestGraceToSwoole(): void
+    {
+        $configuration = $this->makeConfiguration(settings: [
+            'worker_max_request' => 1000,
+            'worker_max_request_grace' => 0,
+        ]);
+
+        self::assertSame(0, $configuration->getSwooleSettings()['max_request_grace']);
+    }
+
+    public function testLeavesWorkerMaxRequestGraceToSwooleWhenNotConfigured(): void
+    {
+        $configuration = $this->makeConfiguration(settings: [
+            'worker_max_request' => 1000,
+            'worker_max_request_grace' => null,
+        ]);
+
+        self::assertArrayNotHasKey('max_request_grace', $configuration->getSwooleSettings());
+    }
+
+    public function testRejectsANegativeWorkerMaxRequestGrace(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->makeConfiguration(settings: ['worker_max_request_grace' => -1]);
+    }
+
     /**
      * @param array<string, mixed> $settings
      */
