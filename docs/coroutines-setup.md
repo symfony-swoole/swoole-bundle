@@ -135,7 +135,10 @@ proxy, or to add the bundle's tags to services of other bundles. The bundle runs
    `SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\CompileProcessor`.
    Its `process()` method gets two arguments:
    - The `ContainerBuilder`. Use it as in any compiler pass.
-   - The proxifier. Call its `proxifyService()` method with a service id to proxy that service.
+   - The proxifier. Call its `proxifyService()` method with a service id to proxy that service. Its optional
+     second argument is the name of a method of the service, such as `reset`, that resets an instance when a
+     coroutine returns it to the pool. It is a method name, not a service id. To reset with a resetter service,
+     tag the service with a `resetter` instead of calling `proxifyService()`.
 
    ```php
    <?php
