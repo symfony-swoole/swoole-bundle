@@ -9,10 +9,12 @@ use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command\ServerWatchCommand;
 use SwooleBundle\SwooleBundle\Server\Runtime\HMR\ContainerFreshness;
+use SwooleBundle\SwooleBundle\Server\Runtime\Watch\ServerProcess;
 use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Process\Process;
 
 final class ServerWatchCommandTest extends TestCase
 {
@@ -38,6 +40,11 @@ final class ServerWatchCommandTest extends TestCase
     private string $projectDir;
 
     private string $cacheDir;
+
+    /**
+     * Of the file the command under test writes to, which the server is meant to write to as well.
+     */
+    private int $outputInode = 0;
 
     #[Override]
     protected function setUp(): void
@@ -77,15 +84,14 @@ final class ServerWatchCommandTest extends TestCase
 
     /**
      * The handler runs between any two opcodes of the watch loop - with async signals, that includes the
-     * middle of Process::isRunning() on the server itself. So it may only raise the flag: a handler that
+     * middle of ServerProcess::isRunning() on the server itself. So it may only raise the flag: a handler that
      * stopped the server closed the process under that call, which then resumed into
      * proc_get_status(null) and took the command down with a TypeError instead of letting it stop.
      */
     public function testTheSignalHandlerLeavesTheServerToTheLoop(): void
     {
         $command = $this->command();
-        $server = new Process(['sleep', '5']);
-        $server->start();
+        $server = ServerProcess::start(['sleep', '5'], $this->projectDir, [], STDOUT, STDERR);
         $property = new ReflectionProperty(ServerWatchCommand::class, 'server');
         $property->setValue($command, $server);
 
@@ -147,6 +153,27 @@ final class ServerWatchCommandTest extends TestCase
 
         self::assertStringContainsString('out <fg=nothing>as it is</> <info>kept</info>', $display);
         self::assertStringContainsString('err <bg=nothing>as it is</>', $display);
+    }
+
+    /**
+     * The server is given the command's own stream rather than a pipe the command has to read and pass on:
+     * a relay slower than the server made each of its writes wait, and kept all it relayed besides.
+     */
+    public function testTheServerWritesToTheCommandsOwnStream(): void
+    {
+        $this->writeConsoleStub(<<<'PHP'
+            fwrite(STDOUT, sprintf("stdout is inode %d\n", fstat(STDOUT)['ino']));
+            usleep(300_000);
+            $stopWatcher();
+
+            while (true) {
+                sleep(1);
+            }
+            PHP);
+
+        $display = $this->runWatch();
+
+        self::assertStringContainsString(sprintf('stdout is inode %d ', $this->outputInode), $display);
     }
 
     public function testRestartsServerThatDiedOnItsOwn(): void
@@ -343,22 +370,32 @@ final class ServerWatchCommandTest extends TestCase
         pcntl_signal(SIGALRM, $stop);
         pcntl_alarm($safetyTimeout);
 
-        $tester = new CommandTester($command);
+        // A file rather than CommandTester's memory, which the server could not be given to write to. Appended
+        // to, as a terminal or a pipe is: the command and the server would each write at their own offset.
+        $path = tempnam(sys_get_temp_dir(), 'watch_output_');
+        self::assertIsString($path);
+        $file = fopen($path, 'a+');
+        self::assertIsResource($file);
+        unlink($path);
+        $this->outputInode = (int) fstat($file)['ino'];
+        $input = new ArrayInput(array_filter([
+            '--interval' => '100',
+            '--path' => ['src'],
+            '--console' => $console,
+        ]));
+        $input->setInteractive(false);
 
         try {
-            $tester->execute(array_filter([
-                '--interval' => '100',
-                '--path' => ['src'],
-                '--console' => $console,
-            ]));
+            $status = $command->run($input, new StreamOutput($file));
         } finally {
             pcntl_alarm(0);
             pcntl_signal(SIGUSR1, SIG_DFL);
             pcntl_signal(SIGALRM, SIG_DFL);
         }
 
-        self::assertSame(ServerWatchCommand::SUCCESS, $tester->getStatusCode());
+        self::assertSame(ServerWatchCommand::SUCCESS, $status);
+        rewind($file);
 
-        return (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+        return (string) preg_replace('/\s+/', ' ', (string) stream_get_contents($file));
     }
 }
