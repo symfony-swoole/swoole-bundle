@@ -1,631 +1,424 @@
-# Swoole Bundle Configuration
+# Configuration reference
 
-Documentation of available configuration parameters. See also symfony [bundle configuration](./../src/Bridge/Symfony/Bundle/DependencyInjection/Configuration.php) file or [swoole documentation](https://wiki.swoole.com/en/#/)/[openswoole documentation](https://openswoole.com/docs).
+This page lists every option of the bundle. You set the options in `config/packages/swoole.yaml`, under the root
+key `swoole`. Topic pages explain the features, and each section here links to its topic page.
 
-## HTTP Server
+To print the full default configuration, run this command:
 
-*Example*:
+```sh
+bin/console config:dump-reference swoole
+```
+
+To print the values that your application uses, run this command:
+
+```sh
+bin/console debug:config swoole
+```
+
+OPcache, the JIT and io_uring are settings of PHP and of the extension, not options of the bundle.
+[Performance settings](performance-settings.md) covers them.
+
+## Full default configuration
+
+The block below is the output of `bin/console config:dump-reference swoole`, without its first comment line. Its
+comments are the descriptions from
+[`Configuration.php`](../src/Bridge/Symfony/Bundle/DependencyInjection/Configuration.php). To regenerate the
+block, run the command again.
+
+> [!NOTE]
+> The values of `swoole.http_server.running_mode` depend on the extension that is loaded when the command runs.
+> This block was generated with an OpenSwoole that defines `OPENSWOOLE_IO_URING`, so it lists `iouring`.
 
 ```yaml
 swoole:
-  http_server:
-    port: 9501
-    host: 0.0.0.0
-    # one of: process (default), base, iouring (available for openswoole 26.2+ only)
-    running_mode: process 
-    socket_type: tcp
-    ssl_enabled: false
-    trusted_hosts: localhost,127.0.0.1
-    trusted_proxies:
-      - '*'
-      - 127.0.0.1/8
-      - 192.168.2./16
+    http_server:
+        host:                 0.0.0.0
+        port:                 9501
+        trusted_hosts:        []
+        trusted_proxies:      []
+        running_mode:         process # One of "process"; "reactor"; "iouring"
+        socket_type:          tcp # One of "tcp"; "tcp_ipv6"; "udp"; "udp_ipv6"; "unix_dgram"; "unix_stream"
+        ssl_enabled:          false
+        hmr:
+            enabled:              auto # One of "off"; "auto"; "inotify"; "stat"; "external"
+            file_path:            '%swoole_bundle.cache_dir%'
+        api:
+            enabled:              false
+            host:                 0.0.0.0
+            port:                 9200
 
-    # enables static file serving
-    static: advanced
-    # equals to:
-    # ---
-    # static:
-    #     public_dir: '%kernel.project_dir%/public'
-    #     strategy: advanced
-    #     mime_types: ~
-    # ---
-    # strategy can be one of: (default) auto, off, advanced, default
-    #   - off: turn off feature
-    #   - auto: use 'advanced' when debug enabled or not production environment
-    #   - advanced: use request handler class \SwooleBundle\SwooleBundle\Server\RequestHandler\AdvancedStaticFilesServer
-    #   - default: use default swoole static serving (faster than advanced, but supports less content types)
-    # ---
-    # mime types registration by file extension for static files serving in format: 'file extension': 'mime type'
-    # this only works when 'static' strategy is set to 'advanced'
-    #
-    #   mime_types:
-    #       '*': 'text/plain' # fallback override
-    #       customFileExtension: 'custom-mime/type-name'
-    #       sqlite: 'application/x-sqlite3'
+        # Liveness endpoint served by a dedicated process, unaffected by worker pool saturation.
+        healthcheck:
+            enabled:              false
+            host:                 0.0.0.0
+            port:                 9300
+            path:                 /healthz
 
-    # enables hot module reload using inotify - see docs/hot-module-reload.md for which changes a
-    # reload can apply, and what happens with a change that needs a full server restart
-    hmr:
-      enabled: auto
-    # hmr enabled can be one of: off, (default) auto, inotify, stat, external
-    #   - off: turn off feature
-    #   - auto: use inotify if installed in the system, otherwise stat (polling); debug only
-    #   - inotify: use inotify
-    #   - stat: poll file modification times from PHP (no inotify extension) and trigger a graceful
-    #     worker reload. Use when inotify is unavailable/unreliable, e.g. macOS / Docker bind mounts.
-    #   - external: dump files included before server start to text files,
-    # files are parsed and used in swoole entrypoint command to decide if hard/soft reload is needed
-    # files location, usually %kernel.cache_dir%/swoole_bundle/
-    #
-    #    hmr:
-    #        enabled: external
-    #        file_path: '%swoole_bundle.cache_dir%'
+            # Scheduling of the health checks registered by the project. Ignored when none is registered.
+            checks:
 
-    # enables api server on specific port
-    # by default it is disabled (can be also enabled using --api flag via cli)
-    api: true
-    # equals to:
-    # ---
-    # api:
-    #     enabled: true
-    #     host: 0.0.0.0
-    #     port: 9200
+                # Seconds between two passes over every registered check.
+                interval:             5
 
-    # enables the liveness endpoint on a separate port, served by a process of its own
-    # so that it keeps answering while every worker is busy
-    # by default it is disabled
-    healthcheck: true
-    # equals to:
-    # ---
-    # healthcheck:
-    #     enabled: true
-    #     host: 0.0.0.0
-    #     port: 9300
-    #     path: /healthz
-    #     # only relevant once the project registers a HealthCheck, see docs/swoole-health.md
-    #     checks:
-    #         interval: 5
-    #         staleness_threshold: 15
+                # Seconds after which a verdict no longer counts as current and the endpoint reports unhealthy.
+                staleness_threshold:  15
+        static:
+            strategy:             auto # One of "off"; "default"; "advanced"; "auto"
+            public_dir:           '%kernel.project_dir%/public'
 
-    # additional swoole symfony bundle services
-    services:
+            # File extensions to mime types map.
+            mime_types:           []
+        exception_handler:
+            type:                 auto # One of "json"; "production"; "symfony"; "custom"; "auto"
+            verbosity:            auto # One of "trace"; "verbose"; "default"; "auto"
+            handler_id:           null
+        services:
+            debug_handler:        null # Deprecated (Since k911/swoole-bundle 0.11: The "debug_handler" option is deprecated. It is no longer needed to provide debug http kernel.)
+            trust_all_proxies_handler: false
+            cloudfront_proto_header_handler: false
+            blackfire_profiler:   false
+            blackfire_monitoring: false
+            tideways_apm:
+                enabled:              false
+                service_name:         ~
+            access_log:
+                enabled:              false
+                format:               null
+                register_monolog_formatter_service: null
+                monolog_formatter_service_name: null
+                monolog_formatter_format: null
+        settings:
+            log_file:             '%kernel.logs_dir%/swoole_%kernel.environment%.log'
+            log_level:            auto # One of "auto"; "debug"; "trace"; "info"; "notice"; "warning"; "error"
+            pid_file:             null
+            buffer_output_size:   2097152
+            package_max_length:   8388608
+            worker_count:         1
+            reactor_count:        1
+            worker_max_request:   0
+            worker_max_request_grace: null
+            worker_max_wait_time: null
+            dispatch_mode:        null # One of null; "round_robin"; "fixed"; "preemptive"; "ip"; "uid"
+            upload_tmp_dir:       /tmp
+            user:                 ~
+            group:                ~
+            http_compression:     false
+            http_compression_level: 4
+    task_worker:
+        services:
+            reset_handler:        true
+        settings:
+            worker_count:         null
 
-      # see: \SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\TrustAllProxiesRequestHandler
-      trust_all_proxies_handler: true
+        # EXPERIMENTAL. Long running console commands to run inside task worker processes. Each entry is one task worker. An entry may be a single command line, or a list of command lines to run side by side in that one worker - which requires platform.coroutines.enabled.
+        commands:
 
-      # see: \SwooleBundle\SwooleBundle\Bridge\Symfony\HttpFoundation\CloudFrontRequestFactory
-      cloudfront_proto_header_handler: true
+            # Prototype
+            -                     []
+    platform:
+        logging:
 
-      # see: \SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\WithProfiler
-      blackfire_profiler: false
+            # Adds worker, cid and command to the extra of every monolog record, so a line of a log every worker and every coroutine writes to says which of them wrote it. Off by default, because it changes what every log line looks like.
+            worker_context:       false
+        fiber_context:
+            enabled:              auto # One of "auto"; "off"; "on"
 
-      # see: \SwooleBundle\SwooleBundle\Bridge\Blackfire\Monitoring\WithApm
-      blackfire_monitoring: false
+        # EXPERIMENTAL. Opens step-debugging sessions from PHP, which is the only way to debug a swoole server: xdebug decides once per worker process, at fork time, so its own start_with_request and the XDEBUG_SESSION cookie it looks for can never see a request.
+        xdebug:
 
-      # see: \SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\WithApm
-      tideways_apm:
-        enabled: false
-        service_name: 'app_name' # service name for Tideways APM UI
+            # Registers the attach handlers. They cost one function_exists call where the extension is not loaded, and are guarded at runtime rather than at compile time on purpose - a container compiled without xdebug is reused by a process that has it, which is what switching the debugger on by recreating a container does.
+            enabled:              true
 
-      # enable swoole logging
-      access_log:
-        enabled: false
-        # define custom format or use some from AccessLogFormatter
-        format: '!php/const: SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter::FORMAT_COMMON_TIME'
-        # whatever register monolog line formatter service
-        register_monolog_formatter_service: true
-        # service id, can be used in monolog -> handlers -> formatter
-        monolog_formatter_service_name: 'monolog.formatter.line.swoole.access_log'
-        # custom line formatter format, extra section is used by monolog processors
-        monolog_formatter_format: "%%message%% %%context%% %%extra%%\n"
+            # When an http request attaches its worker. trigger: only when the request carries XDEBUG_SESSION or XDEBUG_TRIGGER as a cookie or query parameter, which is what a browser debugging extension sets.
+            requests:             trigger # One of "off"; "trigger"; "always"
 
-    # swoole http server settings
-    # see https://openswoole.com/docs/modules/swoole-server/configuration
-    settings:
-      user: some-user
-      group: some-group
-      # user and group for worker and task worker child processes
+            # Attach every worker, http and task alike, as it starts. The only way to reach code that no request runs - message handlers, projections, long running commands, boot itself. Unconditional, so each worker pays a connection attempt.
+            workers:              false
 
-      reactor_count: 2
-      worker_count: 4
-      # when not set, swoole sets these are automatically set based on count of host CPU cores
+            # Attach a task worker when a task arrives. Reaches message handlers running over the task transport, and unlike workers costs nothing while the queue is empty.
+            tasks:                false
+        coroutines:
+            enabled:              false
+            max_coroutines:       100000
+            max_concurrency:      null
 
-      log_level: auto
-      # can be one of: (default) auto, debug, trace, info, notice, warning, error
-      #   - auto: when debug set to debug, when not set to notice
-      #   - {debug,trace,info,notice,warning,error}: see swoole configuration
+            # How many requests of a worker may wait for a turn while max_concurrency of them run; one over that is answered 503 at once. Null means as many as max_concurrency. Each waiting request holds its memory.
+            max_queued_requests:  null
+            max_service_instances: null
+            max_idle_service_instances: null
+            stateful_services:    []
+            compile_processors:
 
-      log_file: '%kernel.logs_dir%/swoole_%kernel.environment%.log'
-      pid_file: /var/run/swoole_http_server.pid
-
-      buffer_output_size: 2097152
-      # in bytes, 2097152b = 2 MiB
-
-      package_max_length: 8388608
-      # in bytes, 8388608b = 8 MiB
-
-      worker_max_request: 0
-      # integer >= 0, indicates the number of requests after which a worker reloads automatically
-      # This can be useful to limit memory leaks
-      # Refused together with task_worker.commands while coroutines are off - see
-      # docs/swoole-task-worker-commands.md#worker_max_request
-      worker_max_request_grace: ~
-      # 'grace period' for worker reloading. If not set, default is worker_max_request / 2. Worker reloads
-      # after 'worker_max_request + rand(0,worker_max_request_grace)' requests
-
-      dispatch_mode: ~
-      # can be one of: round_robin, fixed, preemptive, ip, uid (default: unset, swoole uses "fixed")
-      # decides how the master hands a request to a worker
-      #   - fixed: worker picked from the connection's file descriptor, so a connection is pinned to one
-      #     worker. Behind a proxy that keeps upstream connections alive, requests on the same connection
-      #     queue behind whatever that worker is busy with, even when other workers are idle
-      #   - preemptive: request goes to an idle worker. Recommended when request handling blocks, i.e.
-      #     when coroutines are off
-      #   - round_robin: request goes to the next worker in turn, busy or not
-      #   - ip / uid: worker chosen by hashing the client IP or a bound user id
-      # note: round_robin and preemptive are not hash based, so the connect and close events are treated
-      # as unsafe and are not emitted
-      
-      upload_tmp_dir: /tmp
-      # directory for temporary files upload
-
-      http_compression: true
-      # default false, enables HTTP compression for responses
-      # gzip, deflate, brotli, zstd (swoole >= 6.0.0) compression algorithms are supported
-      # swoole need to be compiled with zlib, brotli or zstd to work
-      # `$response->end()` uses configured compression automatically, 
-      # `$response->write()` and `$response->sendfile()` does not use compression
-
-      http_compression_level: 4
-      # can be from 1 to 9, where 1 is the fastest and 9 is the slowest compression
-
-  task_worker: # task workers' specific settings
-    services:
-      reset_handler: true # default true, set to false to disable services resetter on task processing end
-    settings:
-      worker_count: 2 # one of: positive number, "auto", or null to disable creation of task worker processes (default: null)
-    # EXPERIMENTAL - long running console commands run inside task worker processes.
-    # Each entry claims one task worker. An entry may be a single command line, or a list of
-    # command lines sharing that one worker - the list form requires platform.coroutines.enabled.
-    # worker_count defaults to the number of entries when omitted.
-    # See docs/swoole-task-worker-commands.md before using this.
-    commands:
-      - 'messenger:consume default --memory-limit=512M'
-      -
-        - 'messenger:consume scheduling --memory-limit=170M'
-        - 'app:projection:run --memory-limit=170M'
-  platform:
-    # Says on every log record which worker, which coroutine and which console command wrote it, as
-    # `worker`, `cid` and `command` in the record's extra.
-    # See docs/swoole-logging-context.md.
-    logging:
-      worker_context: true # default false, since it changes what every line of an existing log looks like
-    fiber_context: 
-      enabled: auto # can be one of: auto, true, false (default: auto, runtime change only works for openswoole, for swoole use ini setting to enable)
-    # EXPERIMENTAL. Opens step-debugging sessions from PHP, which is the only way to debug a swoole
-    # server: xdebug decides once per worker process, at fork time, so its own start_with_request and
-    # the XDEBUG_SESSION cookie it looks for never see a request.
-    # See docs/swoole-xdebug.md before using this.
-    xdebug:
-      enabled: true      # registers the attach handlers; they no-op where the extension is not loaded
-      requests: trigger  # can be one of: off, trigger, always. trigger = only when the request carries
-                         # XDEBUG_SESSION or XDEBUG_TRIGGER as a cookie or query parameter
-      workers: false     # attach every worker, http and task, as it starts - the only thing that
-                         # reaches code no request runs, at the cost of a connect attempt per worker
-      tasks: false       # attach a task worker when a task arrives - reaches message handlers running
-                         # over the task transport, and costs nothing while the queue is empty
-    coroutines:
-      enabled: false
-      # default false. when enabled, swoole coroutine hooks for IO apis get activated
-      # (https://openswoole.com/docs/modules/swoole-coroutine-enableCoroutine) and all stateful services
-      # are being used in contextual way with multiple instances for each service
-      # (https://openswoole.com/article/isolating-variables-with-coroutine-context)
-      max_coroutines: 100
-      # default value is 100000, if not set
-      # (https://openswoole.com/docs/modules/swoole-server/configuration#max_coroutine)
-      max_concurrency: 100
-      # default value is null, if not set
-      # how many requests of a worker run at once; the rest wait for a turn, in the order they came. It also limits
-      # the amount of proxified service instances. In http workers it is enforced by the bundle's request handler on
-      # both runtimes, and OpenSwoole's Co::set() limit is lifted there: its coroutines over the limit spin and still
-      # hold their requests. Task workers keep OpenSwoole's Co::set() limit on how many tasks run at once (Swoole has
-      # no such option).
-      max_queued_requests: 100
-      # default null, which means the same as max_concurrency. A worker answers 503 (Retry-After: 1) to a request
-      # once this many are already waiting for a turn. Each waiting request holds its memory (some 90 KiB on Swoole
-      # and 145 KiB on OpenSwoole before the application touches it), so without a bound a worker past saturation
-      # would hold all its clients send until memory_limit. Raise it to absorb longer bursts.
-      max_service_instances: 100
-      # default is the same as max_concurrency, if not set, or max_coroutines if max_concurrency is not set
-      # it is important to limit the amount of stateful service instances, that need to be created,
-      # otherwise there would be at least so many service instances as coroutines, which might be quite enough
-      # regarding how much coroutines can be run concurrently (e.g. 100000)
-      # this number is by default equal to max_concurrency or max_coroutines, since it doesn't make sense to have
-      # more stateful services than coroutines, but sometimes it might have sense to have less instances (e.g. if max_coroutines is too high)
-      max_idle_service_instances: 4
-      # default null, if not set: a pool keeps every instance given back, so a burst of concurrent requests leaves as
-      # many instances behind as it had at once, for the life of the worker - for a database connection, that many
-      # sessions open on the database server. Set, a pool keeps at most this many instances given back (0 keeps none)
-      # and drops the rest, handing each to its disposer (see Disposers below): a DBAL connection is closed.
-      # A stateful service's tag can set its own with the `idle_limit` attribute.
-      stateful_services:
-        - SomeStatefulServiceId
-          # add stateful service ids which need to be proxified and the bundle cannot detect them alone
-          # check the section below about coroutines usage
-      compile_processors:
-        - class: ProcessorClass1
-          priority: 10
-          config: [] # all data will be propagated to the processor constructor, this attribute is not needed
-        - ProcessorClass2 # default priority
-          # register classes implementing the CompileProcessor interface
-          # check the section below about coroutines usage
-      # configuration options for doctrine processor - set instance limits for each connection type, or global limit
-      doctrine_processor_config:
-        # max connections in each swoole process for each doctrine connections, default is max_service_instances
-        global_limit: 10
-        limits:
-          # connection with name 'default' will have max 9 instances per swoole process, if not set, default is global_limit
-          default: 9
+                # Prototype
+                -
+                    class:                ~
+                    priority:             0
+                    config:               []
+            doctrine_processor_config:
+                global_limit:         null
+                limits:               []
+    session:
+        max_data_bytes:       4096
+        max_active_sessions:  1024
 ```
 
-## Session Storage
+## HTTP server
 
-Session storage backed by an OpenSwoole Table (shared memory). See [swoole-session.md](./swoole-session.md) for full details.
+`swoole.http_server` configures the server that `swoole:server:run` and `swoole:server:start` start. Some
+options have a command-line option that overrides them for one run.
+[Server options](console-commands.md#server-options) lists those command-line options.
 
-To enable, configure both the swoole bundle and Symfony's framework session:
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.host` | string, not empty | `0.0.0.0` | Address that the server listens on. `0.0.0.0` listens on every IPv4 interface. |
+| `swoole.http_server.port` | integer from 0 to 65535 | `9501` | Port that the server listens on. With `0`, the server listens on a free port that the operating system picks. |
+| `swoole.http_server.trusted_hosts` | list of strings, or one string with commas | `[]` | Host patterns that the bundle passes to `Request::setTrustedHosts()` of Symfony when the server starts. A string such as `localhost,127.0.0.1` becomes a list. With an empty list, the bundle leaves the trusted hosts of Symfony as they are. |
+| `swoole.http_server.trusted_proxies` | list of strings, or one string with commas | `[]` | Proxy addresses that the bundle passes to `Request::setTrustedProxies()` when the server starts. The bundle trusts the `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port` and `X-Forwarded-Proto` headers from them. The entry `*` trusts every proxy, and works only when `swoole.http_server.services.trust_all_proxies_handler` is `true`. With an empty list, the bundle leaves the trusted proxies of Symfony as they are. |
+| `swoole.http_server.running_mode` | enum: `process`, `reactor`, `iouring` | `process` | Mode of the server, which the bundle passes to the server constructor. `process` is `SWOOLE_PROCESS`: a master process accepts the connections and hands the requests to the workers. `reactor` is `SWOOLE_BASE`: each worker accepts and handles its own connections. `iouring` is `OPENSWOOLE_IO_URING`. It exists only on OpenSwoole, and only when the extension defines that constant. |
+| `swoole.http_server.socket_type` | enum: `tcp`, `tcp_ipv6`, `udp`, `udp_ipv6`, `unix_dgram`, `unix_stream` | `tcp` | Socket type of the main listener. The values map to `SWOOLE_SOCK_TCP`, `SWOOLE_SOCK_TCP6`, `SWOOLE_SOCK_UDP`, `SWOOLE_SOCK_UDP6`, `SWOOLE_SOCK_UNIX_DGRAM` and `SWOOLE_SOCK_UNIX_STREAM`, in that order. |
+| `swoole.http_server.ssl_enabled` | boolean | `false` | Adds `SWOOLE_SSL` to the socket type of the main listener. The bundle refuses `true` when the extension is built without SSL support. The bundle has no options for the certificate file and the key file. |
+
+### Hot module reload
+
+`swoole.http_server.hmr` configures hot module reload (HMR), which is **alpha**. HMR runs only when
+`kernel.debug` is `true`. [Hot module reload](hot-module-reload.md) explains which changes a reload can apply.
+
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.hmr.enabled` | enum: `off`, `auto`, `inotify`, `stat`, `external`. `false` means `off`. | `auto` | How the bundle finds changed files. `inotify` watches the files with the `inotify` extension and reloads the workers when a file changes. `stat` polls the modification times of the files from PHP, and reloads the workers in the same way. `auto` selects `inotify` when the `inotify` extension is loaded, and `stat` when it is not. `external` writes two lists of files for a script outside the server, and reloads nothing. `off` turns HMR off. |
+| `swoole.http_server.hmr.file_path` | string, directory path | `%swoole_bundle.cache_dir%`, which is `%kernel.cache_dir%/swoole_bundle` | Used only with `external`. Directory of the two lists that the bundle writes at server start. `nonReloadableFiles.txt` lists every file loaded before the server started. `nonReloadableAppFiles.txt` lists the same files without those under `vendor/` and in the kernel cache directory. |
+
+### API server
+
+`swoole.http_server.api` configures the API server, a second listener of the server. The API server answers
+`GET /api/server` with the status of the server, `PATCH /api/server` with a reload of the workers, and
+`DELETE /api/server` with a shutdown. It also serves `/api/server/metrics` and `/healthz`.
+`swoole:server:status` reads the API server. [Console commands](console-commands.md) describes that command.
+
+> [!WARNING]
+> The API server has no authentication. Anyone who can reach its port can reload or shut down the server.
+> The server commands bind it to `0.0.0.0`, whatever `swoole.http_server.api.host` says, so the port is open on
+> every IPv4 interface.
+
+`api: true` is a short form. It turns the API server on with the default host and port.
+
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.api.enabled` | boolean | `false` | Turns the API server on. The `--api` option of the server commands also turns it on. |
+| `swoole.http_server.api.host` | string, not empty | `0.0.0.0` | Address that `swoole:server:status` connects to. The server commands ignore it: they always bind the API server to `0.0.0.0`. |
+| `swoole.http_server.api.port` | integer | `9200` | Port that the API server listens on, and that `swoole:server:status` connects to. The `--api-port` option of the server commands overrides it. |
+
+### Liveness endpoint
+
+`swoole.http_server.healthcheck` configures the liveness endpoint. A dedicated process serves it, on a port of its
+own, so the endpoint keeps answering while every worker is busy. [Liveness endpoint](swoole-health.md) describes
+the answers and how to add checks.
+
+`healthcheck: true` is a short form. It turns the endpoint on with the default host, port and path.
+
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.healthcheck.enabled` | boolean | `false` | Turns the liveness endpoint on. |
+| `swoole.http_server.healthcheck.host` | string, not empty | `0.0.0.0` | Address that the endpoint listens on. |
+| `swoole.http_server.healthcheck.port` | integer | `9300` | Port that the endpoint listens on. |
+| `swoole.http_server.healthcheck.path` | string that starts with `/` | `/healthz` | Path of the endpoint. |
+| `swoole.http_server.healthcheck.checks.interval` | integer, 1 or more, in seconds | `5` | Time between two runs of every health check that the project registers. Ignored when the project registers no check. |
+| `swoole.http_server.healthcheck.checks.staleness_threshold` | integer, 1 or more, in seconds, not lower than `interval` | `15` | Age after which the result of a check no longer counts, and the endpoint reports the server as unhealthy. Ignored when the project registers no check. |
+
+### Static files
+
+`swoole.http_server.static` configures how the server serves files from the public directory. No topic page
+covers static files. The `--serve-static` and `--public-dir` options of the server commands turn static files on
+for one run.
+
+`static: advanced` is a short form. It sets the strategy, and sets the public directory to its default.
+`static: off` clears the public directory.
+
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.static.strategy` | enum: `off`, `default`, `advanced`, `auto`. `false` means `off`. | `auto` | Who serves static files. `default` uses the static handler of the extension, the `enable_static_handler` and `document_root` server settings. That handler supports fewer content types than `advanced`. `advanced` uses the request handler `AdvancedStaticFilesServer` of the bundle, which reads `mime_types`. `auto` selects `advanced` when `kernel.debug` is `true` or the environment is not `prod`, and `off` otherwise. `off` serves no static files. |
+| `swoole.http_server.static.public_dir` | string, existing directory | `%kernel.project_dir%/public` | Directory of the static files. The bundle refuses a directory that does not exist when static files are on. |
+| `swoole.http_server.static.mime_types` | map of file extension to MIME type | `[]` | Used only with `advanced`. MIME types that the bundle adds to its own map, or replaces in it. The key `*` sets the type for extensions that the map does not list, which is `application/octet-stream` by default. The bundle refuses an empty extension or an empty type. |
+
+This example sets two MIME types, one of them the fallback type:
 
 ```yaml
-# config/packages/swoole.yaml
 swoole:
-    session:
-        max_data_bytes: 4096          # max bytes of serialized session data per record (default: 4096)
-        max_active_sessions: 1024     # max concurrent sessions; rounded up to next power of 2 by OpenSwoole (default: 1024)
-
-# config/packages/framework.yaml
-framework:
-    session:
-        storage_factory_id: swoole_bundle.session.table_storage_factory
-        # Optional: delegate persistence to a custom PHP SessionHandlerInterface service
-        # (e.g. Symfony's PdoSessionHandler). When set, the bundle adapts the handler to
-        # its internal Storage interface. See swoole-session.md for limitations.
-        # handler_id: App\Session\PdoSessionHandler
-        cookie_lifetime: 3600
-        # GC is read from PHP ini (session.gc_probability / session.gc_divisor) unless overridden here:
-        # gc_probability: 1
-        # gc_divisor: 100
+    http_server:
+        static:
+            strategy: advanced
+            mime_types:
+                '*': text/plain
+                sqlite: application/x-sqlite3
 ```
 
-| Option | Default | Description |
-| --- | --- | --- |
-| session.max_data_bytes | 4096 | Maximum size in bytes of serialized session data per record |
-| session.max_active_sessions | 1024 | Maximum concurrent session records; OpenSwoole rounds up to the next power of 2 |
+### Exception handler
 
-**Constraints:**
+`swoole.http_server.exception_handler` selects the handler that answers a request when the handling of the
+request throws.
 
-- Session key must not exceed 63 bytes (OpenSwoole Table key limit).
-- Table size is fixed at server start; it cannot grow dynamically.
+`exception_handler: json` is a short form. It sets the type, with `verbosity: auto` and no `handler_id`.
 
-## Additional info for coroutines usage
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.exception_handler.type` | enum: `json`, `production`, `symfony`, `custom`, `auto`. `false` means `auto`. | `auto` | Handler for exceptions that reach the server. `json` answers with the exception as JSON, as `verbosity` sets. `production` answers `500` with a fixed plain-text message. `symfony` renders the error through the error handling of Symfony, and needs the `symfony/error-handler` package. `custom` uses the service that `handler_id` names. `auto` selects `production` in the `prod` environment, and `json` in all other environments. With any type other than `symfony`, the bundle turns off `handle_all_throwables` of the HTTP kernel, so that a PHP `Error` also reaches this handler. |
+| `swoole.http_server.exception_handler.verbosity` | enum: `trace`, `verbose`, `default`, `auto`. `false` means `auto`. | `auto` | Used only with `json`. `default` writes the code and the message. `verbose` adds the class, the file and the line. `trace` adds the stack trace. Each level also writes the previous exception, one level deep. `auto` writes as `default` in the `prod` environment, as `trace` when `kernel.debug` is `true`, and as `verbose` otherwise. |
+| `swoole.http_server.exception_handler.handler_id` | string, service ID, or `null` | `null` | Used only with `custom`. ID of a service that implements `SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\ExceptionHandler`. |
 
-**WARNING!!! Coroutines usage in Symfony is highly EXPERIMENTAL at this stage. It still needs to be tested properly.
-There may be changes in the configuration/implementation in later releases.**
+### Optional services
 
-Current implementation wupports coroutines in the web server and in task workers,
-but no one has ever tested this approach in real life application. The feature was merged because it
-was easier for maintenance. It is not recommended to use this feature in production yet.
+`swoole.http_server.services` turns on optional request handlers and integrations.
 
-To be able to use coroutines in a Symfony app, it is mandatory to change all stateful services of the app into special
-proxies, which preserve separate state for each coroutine context. This bundle has a Proxifier service, which modifies
-the Symfony container for each stateful service. The proxification phase happens during application compiling
-(in a compiler pass).
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.services.debug_handler` | boolean or `null` | `null` | **Deprecated** since `k911/swoole-bundle` 0.11. It has no effect. |
+| `swoole.http_server.services.trust_all_proxies_handler` | boolean | `false` | Registers `TrustAllProxiesRequestHandler`. When `swoole.http_server.trusted_proxies` contains `*`, the handler trusts `127.0.0.1` and the remote address of each request as proxies, for the `X-Forwarded-*` headers. Without `*`, the handler does nothing. |
+| `swoole.http_server.services.cloudfront_proto_header_handler` | boolean | `false` | Registers `CloudFrontRequestFactory`, which copies the `CloudFront-Forwarded-Proto` request header to `X-Forwarded-Proto`. Symfony reads `X-Forwarded-Proto` only from a trusted proxy. |
+| `swoole.http_server.services.blackfire_profiler` | boolean | `false` | Profiles each request that carries the `X-Blackfire-Query` header with Blackfire. Needs the Blackfire PHP extension. [Blackfire](swoole-blackfire.md) has the details. |
+| `swoole.http_server.services.blackfire_monitoring` | boolean | `false` | Records each request as a Blackfire monitoring transaction. Needs the `blackfire/php-sdk` package. Without the package, the bundle ignores the option. |
+| `swoole.http_server.services.tideways_apm.enabled` | boolean | `false` | Profiles each request with Tideways APM. Needs the Tideways PHP extension. Without the extension, the bundle ignores the option. |
+| `swoole.http_server.services.tideways_apm.service_name` | string | none | Service name that Tideways shows. The node has no default, so set it when `enabled` is `true`. A blank name becomes `web`. |
+| `swoole.http_server.services.access_log.enabled` | boolean | `false` | Writes an access log line for each request to the Monolog channel `swoole.access_log`, on `kernel.terminate`. [Access logs](swoole-access-logs.md) has the details. |
+| `swoole.http_server.services.access_log.format` | string or `null` | `null` | Format of the access log line, in the syntax of Apache `mod_log_config`. `null` uses `SimpleAccessLogFormatter::FORMAT_COMMON`, which is `%h %l %u %t "%r" %>s %b`. The other `FORMAT_*` constants of `SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter` hold more formats. To use one, write the tag without quotes: `format: !php/const SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter::FORMAT_COMMON_TIME`. [Format directives](swoole-access-logs.md#format-directives) lists the directives. |
+| `swoole.http_server.services.access_log.register_monolog_formatter_service` | boolean or `null` | `null`, which means `false` | Registers a Monolog `LineFormatter` service for the access log. A Monolog handler can use the service as its `formatter`. |
+| `swoole.http_server.services.access_log.monolog_formatter_service_name` | string or `null` | `null` | ID of the formatter service. `null` uses `monolog.formatter.line.swoole.access_log`. |
+| `swoole.http_server.services.access_log.monolog_formatter_format` | string or `null` | `null` | Format of the formatter service. `null` uses `"%%message%% %%context%% %%extra%%\n"`. |
 
-There are some generally known services registered, which need to be proxified. Additionally, all services implementing
-the `Symfony\Contracts\Service\ResetInterface` are proxified as well. For convenience it is also possible to register
-stateful services to be processed by the bundle using 3 ways:
- - using `coroutines_support.stateful_services` configuration option
- - using compile processors
- - using the `swoole_bundle.stateful_service` service tag
+### Server settings
 
-**ANOTHER WARNING!!! This feature is dependent on the PHP FFI extension and [`lisachenko/z-engine`](https://github.com/lisachenko/z-engine),
-which changes the engine's own structures at runtime. Feel free to reconsider usage of coroutines.**
+`swoole.http_server.settings` holds the options that the bundle passes to the server with `Server::set()`. The
+description of each option names the server setting that it maps to. The
+[Swoole documentation](https://wiki.swoole.com/en/#/) and the
+[OpenSwoole server configuration](https://openswoole.com/docs/modules/swoole-server/configuration) describe the
+settings. The bundle refuses keys that this table does not list.
 
-The Z-Engine library is used to remove the `final` flag from classes in PHP runtime, because to make a proxy
-for a class, tha class cannot be final by design. This is a working solution for final classes from 3rd party
-libraries. Other solutions are considered, but none of them seems to be better than this one. Any better ideas
-are appreciated.
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.settings.log_file` | string, file path | `%kernel.logs_dir%/swoole_%kernel.environment%.log` | File that the extension writes its own log to. Server setting `log_file`. |
+| `swoole.http_server.settings.log_level` | enum: `auto`, `debug`, `trace`, `info`, `notice`, `warning`, `error` | `auto` | Lowest level that the extension logs. Server setting `log_level`, with the matching `SWOOLE_LOG_*` constant. `auto` selects `debug` when `kernel.debug` is `true`, and `notice` otherwise. |
+| `swoole.http_server.settings.pid_file` | string or `null` | `null` | Keep it `null`. With a value, the server commands fail with `Pid file can only be configured when using daemon mode.` The `--pid-file` option of `swoole:server:start`, `swoole:server:restart`, `swoole:server:stop` and `swoole:server:reload` sets the pid file instead. Its default is `var/swoole.pid` in the project directory. |
+| `swoole.http_server.settings.buffer_output_size` | integer greater than 0, in bytes | `2097152` (2 MiB) | Size of the output buffer of the server. Server setting `buffer_output_size`. |
+| `swoole.http_server.settings.package_max_length` | integer greater than 0, in bytes | `8388608` (8 MiB) | Largest request that the server accepts, uploaded files included. Server setting `package_max_length`. |
+| `swoole.http_server.settings.worker_count` | integer, 0 or more, or `null` | `1` | Number of HTTP workers. Server setting `worker_num`. `null` starts two workers for each CPU core. |
+| `swoole.http_server.settings.reactor_count` | integer, 0 or more, or `null` | `1` | Number of reactor threads. Server setting `reactor_num`. `null` starts one reactor thread for each CPU core. |
+| `swoole.http_server.settings.worker_max_request` | integer, 0 or more | `0` | Number of requests after which a worker exits and the manager process starts a new one. `0` never restarts a worker. Server setting `max_request`. The bundle refuses a value above `0` when `swoole.task_worker.commands` is set and coroutines are off. [Long-running commands](swoole-task-worker-commands.md#worker_max_request) explains why. |
+| `swoole.http_server.settings.worker_max_request_grace` | integer, 0 or more, or `null` | `null` | Keep it `null`. The bundle maps no server setting to this option, so a value makes the server commands fail with `There is no configuration mapping for setting "worker_max_request_grace".` |
+| `swoole.http_server.settings.worker_max_wait_time` | integer greater than 0, in seconds, or `null` | `null` | Time that a worker gets to finish its work after it is told to exit. After that time, the extension kills the worker. Server setting `max_wait_time`. `null` keeps the default of the extension, 3 seconds. |
+| `swoole.http_server.settings.dispatch_mode` | enum: `round_robin`, `fixed`, `preemptive`, `ip`, `uid`, or `null` | `null` | How the server picks the worker for a request. Server setting `dispatch_mode`, values 1 to 5 in the order listed. `null` keeps the default of the extension, `fixed`. `fixed` picks the worker from the file descriptor of the connection, so every request on one connection waits for the same worker, even when other workers are idle. `preemptive` picks an idle worker. `round_robin` picks the next worker in turn, busy or not. `ip` and `uid` pick the worker from a hash of the client IP address or of a bound user ID. With `round_robin` and `preemptive`, the extension emits no connect events and no close events. |
+| `swoole.http_server.settings.upload_tmp_dir` | string, existing directory | `/tmp` | Directory for uploaded files. Server setting `upload_tmp_dir`. |
+| `swoole.http_server.settings.user` | string | none | Operating system user of the worker and task worker processes. Server setting `user`. When it is not set, the processes run as the user that starts the server. |
+| `swoole.http_server.settings.group` | string | none | Operating system group of the worker and task worker processes. Server setting `group`. When it is not set, the processes run with the group of the user that starts the server. |
+| `swoole.http_server.settings.http_compression` | boolean | `false` | Compresses the responses. Server setting `http_compression`. The extension uses the compression libraries that it is built with. `Response::end()` compresses, but `Response::write()` and `Response::sendfile()` do not. |
+| `swoole.http_server.settings.http_compression_level` | integer from 0 to 9 | `4` | Compression level. `1` is the fastest, and `9` gives the smallest output. Server setting `http_compression_level`. |
 
-To work as intended, install `lisachenko/z-engine` for your PHP minor version:
+## Task workers
 
-```shell script
-composer require lisachenko/z-engine
-```
+`swoole.task_worker` configures the task workers. When the configuration has no `swoole.task_worker` key, the
+server starts no task workers. [Send Messenger messages to task workers](swoole-task-symfony-messenger-transport.md)
+and [Long-running commands in task workers](swoole-task-worker-commands.md) describe what runs in them.
 
-Its releases so far have no engine definitions for Linux on arm64 (aarch64, e.g. Docker on Apple silicon); there,
-until the next release, require the branch of your PHP version instead: `lisachenko/z-engine:8.4.x-dev`,
-`lisachenko/z-engine:8.5.x-dev` or `lisachenko/z-engine:8.6.x-dev`.
+When the server has task workers, the bundle also sets the server setting `task_use_object` to `true`. When
+coroutines are on, it sets `task_enable_coroutine` to `true`.
 
-`swoole-bundle/z-engine`, the fork the bundle used to need, is not needed any more: replace it with
-`lisachenko/z-engine`.
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.task_worker.services.reset_handler` | boolean | `true` | Resets the services of the `services_resetter` service before each task that a task worker handles. |
+| `swoole.task_worker.settings.worker_count` | integer, `auto` or `null` | `null` | Number of task workers. Server setting `task_worker_num`. `auto` starts one task worker for each CPU core. `null` starts none, unless `commands` is set. Then the number of task workers is the number of entries in `commands`. With `commands`, set a number or leave this option `null`. With `auto`, the container build fails with a `TypeError`. With a number lower than the number of entries in `commands`, the container build fails too. |
+| `swoole.task_worker.commands` | list. Each entry is a command line, or a list of command lines. | `[]` | **Experimental.** Long-running console commands that run in task workers. Each entry takes one task worker. An entry that is a list runs its command lines side by side in one task worker, and needs `swoole.platform.coroutines.enabled`. The container build fails for an empty entry. |
 
-### Application kernel modification
-
-To be able to use coroutines in your application the following trait has to be used in the application kernel class:
-`SwooleBundle\SwooleBundle\Bridge\Symfony\Kernel\CoroutinesSupportingKernel`. 
-
-This trait will disable state resetting of the app kernel while cloning it and makes some default overrides 
-and initializations.
-
-The custom kernel also has to implement the `Symfony\Component\HttpKernel\CacheWarmer\WarmableInterface` interface, 
-which is used to patch the kernel container for correct functioning of the cache warmup process for coroutines usage.
-
-Since Symfony 8.1 the `Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait` carries `initializeContainer()` and
-`getContainerBaseClass()` of its own, which collide with the ones this trait provides. A kernel using both traits has
-to say which wins, and it has to be this one - it installs the blocking container and the container modifications
-coroutines depend on, and it still defers to the same `Kernel` implementation `MicroKernelTrait` would have reached:
-
-```php
-final class Kernel extends BaseKernel
-{
-    use CoroutinesSupportingKernel;
-    use MicroKernelTrait {
-        CoroutinesSupportingKernel::initializeContainer insteadof MicroKernelTrait;
-        CoroutinesSupportingKernel::getContainerBaseClass insteadof MicroKernelTrait;
-    }
-}
-```
-
-Naming a method `MicroKernelTrait` does not declare is harmless, so the same code compiles on Symfony 7.4, 8.1 and 8.2.
-
-### Proxification
-
-To be able to run a Symfony app with Swoole coroutines without modifications of the app, this bundle implements
-a technique, that identifies services critical for concurrent access (typically resettable services with request
-scoped data) and enhances them to be safe for concurrent workload. It is done wia proxification this bundle
-wraps the services to special proxies using the DI container. These proxies behave exactly as the same instance
-types as the wrapped services, but under the hood, the proxies have a separate service instance for each coroutine.
-This helps to hide and separate contextually scoped coroutine data under one service instance. With this technique, 
-it is possible to achieve a correct non-blocking workloads with coroutines within Symfony apps without 
-any code modification.
-
-#### Final and readonly services
-
-A proxy is a subclass of the service it wraps, so a service class has to be one PHP lets it extend.
-
-- **`final` classes** are proxified as well: the bundle removes the `final` flag from them at runtime (through
-  z-engine) before their proxy is loaded.
-- **`readonly` classes** are proxified by a proxy that is `readonly` itself, which is the only kind of class
-  PHP lets extend a readonly one. Nothing about the service changes - its properties stay readonly, and
-  `ReflectionClass::isReadOnly()` still answers `true` for it. A readonly proxy keeps what an ordinary proxy
-  keeps in static properties in constants instead, and reads the service's public properties by value.
-
-Readonly is not the same as stateless, which is when proxifying a readonly service is worth it. A readonly
-property can hold something mutable, and when that something is not a service of its own - a `CurlHandle`
-in an HTTP client is the typical case - the client is the only thing that can be pooled:
-
-```php
-final readonly class ApiClient
-{
-    private CurlHandle $handle;
-
-    public function __construct()
-    {
-        $this->handle = curl_init();
-    }
-}
-```
-
-Listed in `stateful_services` (or tagged `swoole_bundle.stateful_service`), each coroutine then gets an
-`ApiClient` - and a curl handle - of its own. When the mutable state a readonly service holds is a service
-that is already pooled, such as an entity manager, the readonly service is safe to share as it is and does
-not need a proxy at all.
-
-Writing a property through the proxy fails the same way it fails on the service itself, since the property
-is readonly either way.
-
-The same goes for a factory tagged `swoole_bundle.unmanaged_factory` and for the objects it creates.
-The factory is wrapped by an access interceptor, which for a readonly factory is readonly too; it
-keeps its wrapped object and its interceptors in one mutable state object held by its only property,
-so interceptors can still be set on it after it is built, as ProxyManager's interface allows. Each
-object the factory creates is handed out as a pooled proxy, readonly when the object's class is.
-
-### Compile processors
-
-Compile processors are project/other-bundle level extensions where it is possible to setup proxification
-of custom services unknown to the proxification mechanism in this bundle. The intention is to have a programmatic
-way to proxify chosen services or to add special tags to services ina a dynamic way.
-
-All compile processors have to implement the interface 
-`K\SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\CompileProcessor`.
-Compile processors run in the proxification phase of the `StatefulServicePass` compiler pass at the end of application
-compilation. 
-
-Two services are accessible in the compile processor:
-- Symfony container builder (you can use it the same way as in casual compiler passes)
-- proxifier from this bundle (you can use it to proxify any service directly)
-
-This is an example compile processor:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\DependencyInjection\CompilerPass;
-
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\CompileProcessor;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\ServiceProxifier;
-use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\SleepingCounter;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
-
-final class SleepingCounterCompileProcessor implements CompileProcessor
-{
-    public function process(ContainerBuilder $container, ServiceProxifier $proxifier): void
-    {
-        // this line can be achieved by registering FQCN to the coroutines_support.stateful_services configuration
-        $proxifier->proxifyService(SleepingCounter::class);
-    }
-}
-```
-
-### Special tags
-
-This bundle provides 6 special tags for marking some services to be handled specially, so they can safely run 
-in multiple coroutine contexts:
-
-- `swoole_bundle.stateful_service` - use to mark a service to be proxified
-- `swoole_bundle.decorated_stateful_service` - use to mark a decorated service to be proxified. (the bundle needs to guess
-  the decorated service in the decorated chain, which needs to be proxified, and there may be changes in this feature).
-- `swoole_bundle.safe_stateful_service` - use to mark a resettable service as safe for coroutine usage, so it doesn't need to be proxified
-- `swoole_bundle.unmanaged_factory` - use to mark services which create other stateful services (-> factories) outside of the SF container context, 
-  e.g. in runtime (the point is to proxify those services in runtime)
-- `swoole_bundle.stability_checker` - use this tag to mark a service as a stability checker
-- `swoole_bundle.disposer` - use this tag to mark a service as a disposer
-
-### Resetters
-
-This bundle overrides Symfony resetting mechanism (`kernel.reset` tag), because the original mechanism is not well suited
-for concurrent request processing. The main problem is that Symfony service resetter resets each already initialised 
-service on each request, which would lock a service instance of each service for each coroutine serving a request.
-But not all of the services may be needed to be available for the request. Such behaviour might produce unnecessary
-slowdowns while handling requests, since there are srvice instance limits implemented into the bundle. That means
-that requests that don't need specific services would need to wait for other requests (which may or may not need 
-the same service instances as the waiting/blocked request), until they release the specific service instance.
-
-This behaviour is problematic, so this bundle activates the resetting mechanism on each service instance only when 
-it is used for the first time in the request (while assigning it for concrete coroutine in the service pool). When
-the request does not need the specific service, it won't get assigned to the coroutine. This helps the app to serve requests
-without unnecessary blocking, e.g. when there are liveliness probes in the app that do not touch any database,
-there is no need to assign a database connection for them. Since database connections (and maybe some other services) 
-are expensive resources, they will be used on demand, not always.
-
-By default, this bundle automatically extracts all the resetter methods from Symfony service resetter and assigns
-them to the service pools for each resettable service. That means, there is no need to do anything special in the app.
-
-Since Symfony 8.2 a `kernel.reset` tag can say when its method runs with the `on_shutdown` attribute. A method tagged
-`on_shutdown: only` - the event dispatcher's `shutdown()`, `close()` of mailer and messenger transports, of lock stores
-and of session handlers - runs only when the kernel shuts down, so it is no resetter: the bundle never runs it on a
-pooled instance between requests, and a service whose `kernel.reset` tags carry nothing else is not pooled because of
-them. `on_shutdown: flag` and no `on_shutdown` at all both mean a method run between requests, as before.
-
-Sometimes there are special cases that emerge for using Symfony with coroutines turned on, like pinging DBAL connections
-before the first query on each request (because the connections may be already closed, btw this bundle already has
-a solution for this, using connection pingers 
-from [swoole-bundle/resetter-bundle](https://github.com/symfony-swoole/resetter-bundle)).
-
-For special cases like this, you can implement a custom service resetter. The resetter has to implement
-the `SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Resetter` interface and has to be registered in the SF container
-as a service. After that, you can configure any stateful service to use the resetter just by adding the resetter
-service id to the stateful service tag like this:
+This example runs one command in one task worker, and two commands in a second task worker:
 
 ```yaml
-services:
-  my_custom_resetter:
-    class: My\Custom\ResetterClass
-
-  some_stateful_service:
-    class: My\Stateful\ServiceClass
-    tags: [{ name: swoole_bundle.stateful_service, resetter: my_custom_resetter, reset_on_each_request: true}]
-    
-  some_SAFE_stateful_service:
-      class: My\Stateful\SafeServiceClass
-      tags: [{ name: swoole_bundle.safe_stateful_service, reset_on_each_request: true}]
-
-  some_unmanaged_factory:
-    class: My\Unmanaged\FactoryClass2
-    tags: [{ name: swoole_bundle.unmanaged_factory, resetter: my_custom_resetter}]
+swoole:
+    task_worker:
+        commands:
+            - 'messenger:consume default --memory-limit=512M'
+            -
+                - 'messenger:consume scheduling --memory-limit=170M'
+                - 'app:projection:run --memory-limit=170M'
 ```
 
-By default, each resetted service is being reset on first usage during request. But there are some services, 
-that need to be reset on each request. To activate this, use the `reset_on_each_request` attribute.
+## Platform
 
-### Stability checkers
+`swoole.platform` configures logging, the fiber context, step debugging and coroutines.
 
-Stability checkers are services which make run-time checks for paired stateful services. They check,
-if the paired service is stable and is able to be used for the next request (e.g. it can check if the entity manager is still open).
-A stability checker usually doesn't have to be tagged manually, autoconfiguration will tag all services implementing
-the `SwooleBundle\SwooleBundle\Bridge\Symfony\Container\StabilityChecker` interface automatically.
+> [!NOTE]
+> When the configuration has no `swoole.platform` key, the bundle does not register the Xdebug handlers, although
+> `swoole.platform.xdebug.enabled` defaults to `true`. `platform: ~` is enough to apply the defaults.
 
-An example of a stability checker:
+### Logging
 
-```php
-<?php
+`swoole.platform.logging` adds the origin of each line to the logs. [Logging context](swoole-logging-context.md)
+has the details.
 
-declare(strict_types=1);
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.platform.logging.worker_context` | boolean | `false` | Adds `worker`, `cid` and `command` to the `extra` of every Monolog record. These keys say which worker, which coroutine and which console command wrote the line. It is off by default because it changes how every log line looks. |
 
-namespace SwooleBundle\SwooleBundle\Bridge\Doctrine\ORM;
+### Fiber context
 
-use Doctrine\ORM\EntityManager;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\StabilityChecker;
-use UnexpectedValueException;
+`swoole.platform.fiber_context` turns on the fiber context of OpenSwoole.
 
-final class EntityManagerStabilityChecker implements StabilityChecker
-{
-    public function isStable(object $service): bool
-    {
-        if (!$service instanceof EntityManager) {
-            throw new UnexpectedValueException(\sprintf('Invalid service - expected %s, got %s', EntityManager::class, \get_class($service)));
-        }
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.platform.fiber_context.enabled` | enum: `auto`, `off`, `on`. `false` means `off`. | `auto` | `on` sets `use_fiber_context` with `Co::set()` on OpenSwoole when the server starts. On Swoole, `on` makes the server fail to start. Set the ini setting `swoole.enable_fiber_mock=On` instead. `auto` turns the fiber context on with OpenSwoole when the `xdebug`, `pcov`, `blackfire` or `tideways` extension is loaded. Otherwise `auto` leaves it off. `off` leaves it off. |
 
-        return $service->isOpen();
-    }
+### Xdebug
 
-    public static function getSupportedClass(): string
-    {
-        return EntityManager::class;
-    }
-}
-```
+`swoole.platform.xdebug` configures step debugging with Xdebug, which is **experimental**. The bundle opens the
+debugging sessions from PHP, because Xdebug decides once for each worker process, when the process starts.
+[Step debugging](swoole-xdebug.md) describes the setup.
 
-When the checker returns false, the coroutine engine will forget the unstable service and will fetch a fresh instance
-from the DI container. Otherwise, the engine will mark the service instance as unused and will assign it to a coroutine 
-in the next web request.
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.platform.xdebug.enabled` | boolean | `true` | Registers the handlers that attach a worker to the debugger. The handlers check at runtime whether Xdebug is loaded, and do nothing when it is not. |
+| `swoole.platform.xdebug.requests` | enum: `off`, `trigger`, `always` | `trigger` | Which HTTP requests attach their worker. `trigger` attaches for requests that carry `XDEBUG_SESSION` or `XDEBUG_TRIGGER` as a cookie or a query parameter, which a browser debugging extension sets. `always` attaches for every request. `off` attaches for no request. |
+| `swoole.platform.xdebug.workers` | boolean | `false` | Attaches every worker, HTTP and task, when it starts. It reaches code that no request runs, such as message handlers, long-running commands and the boot of the worker. Each worker makes a connection attempt to the debugger. |
+| `swoole.platform.xdebug.tasks` | boolean | `false` | Attaches a task worker when a task arrives. It reaches message handlers that run over the task transport. It costs nothing while no task arrives. |
 
-The bundle ships checkers for Doctrine's entity managers and DBAL connections, and for the event dispatchers it pools -
-the application's and every firewall's, with or without the debug dispatcher around them. An event dispatcher sorts an
-event's listeners the first time it dispatches it, and builds each lazy listener on the way; when building one throws,
-it keeps the listeners sorted so far as the whole list and never sorts that event again. On Symfony 8.2 that list is
-empty, so a pooled debug dispatcher that failed this way once would have left out every `kernel.request` listener,
-the router included, for every later request it served. The checker drops such a dispatcher when its request ends.
+### Coroutines
 
-### Idle limits and disposers
+`swoole.platform.coroutines` configures coroutines, which are **alpha** and not ready for production.
+[How coroutines work](coroutines.md) explains stateful services, service pools and proxies.
+[Set up coroutines](coroutines-setup.md) lists the steps to turn them on. [Doctrine](swoole-doctrine.md) covers the
+Doctrine integration.
 
-A service pool keeps the instances coroutines give back, for the next coroutines to use. Without a limit it keeps
-every one of them: a burst of concurrent requests leaves as many instances behind as were in use at once, for as long
-as the worker lives. For most services that is memory, but an instance can hold a session on another server - a
-database connection does - and each one kept is a session that server keeps open for nothing, until its own idle
-timeout ends it (8 hours by default for MySQL's `wait_timeout`). A few workers after a few bursts can hold more
-sessions than the database allows.
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.platform.coroutines.enabled` | boolean | `false` | Turns coroutines on. The bundle sets the server settings `enable_coroutine`, `task_enable_coroutine` and `hook_flags`, and replaces the stateful services with proxies. Needs the `lisachenko/z-engine` and `symfony/error-handler` packages. Without them, the container build fails. |
+| `swoole.platform.coroutines.max_coroutines` | integer from 1 to 100000 | `100000` | Largest number of coroutines in one process. Server setting `max_coroutine`. |
+| `swoole.platform.coroutines.max_concurrency` | integer from 1 to 100000, or `null` | `null` | Largest number of requests that one HTTP worker handles at once. The other requests wait for a turn, in the order they arrived. On OpenSwoole, the bundle also sets `max_concurrency` with `Co::set()`, which limits the tasks that a task worker runs at once. HTTP workers lift that limit when they start. Swoole has no such option. `null` sets no limit. |
+| `swoole.platform.coroutines.max_queued_requests` | integer from 0 to 100000, or `null` | `null` | Used only when `max_concurrency` is set. Largest number of requests that wait for a turn in one HTTP worker. The worker answers the next request at once with `503` and `Retry-After: 1`. `null` means the value of `max_concurrency`. Each waiting request holds its memory, about 90 KiB on Swoole and 145 KiB on OpenSwoole before the application touches it. |
+| `swoole.platform.coroutines.max_service_instances` | integer from 1 to 100000, or `null` | `null` | Largest number of instances of one stateful service in one worker. `null` means the value of `max_concurrency`, or of `max_coroutines` when `max_concurrency` is `null`. The `limit` attribute of the `swoole_bundle.stateful_service` tag overrides it for one service. |
+| `swoole.platform.coroutines.max_idle_service_instances` | integer from 0 to 100000, or `null` | `null` | Largest number of instances that a service pool keeps after coroutines give them back. The pool drops the other instances and hands each one to the disposer of its class. The disposer of the bundle closes a DBAL connection. `null` keeps every instance. The `idle_limit` attribute of the `swoole_bundle.stateful_service` tag overrides it for one service. |
+| `swoole.platform.coroutines.stateful_services` | list of service IDs | `[]` | Services to replace with proxies, in addition to the services that the bundle detects. The `swoole_bundle.stateful_service` tag does the same for one service. |
+| `swoole.platform.coroutines.compile_processors` | list. Each entry is a class name, or a map with `class`, `priority` and `config`. | `[]` | Compile processors that run during the container build, together with the processors of the bundle. They can replace more services with proxies, or tag services. |
+| `swoole.platform.coroutines.compile_processors[].class` | string, not empty | none | Class that implements `SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\CompileProcessor`. |
+| `swoole.platform.coroutines.compile_processors[].priority` | integer | `0` | A processor with priority `0` runs after the processors of the bundle, which have priority `0` too. A processor with any other priority runs before them. The bundle does not sort by the value: it runs the groups of one priority in the reverse order of the first appearance of each priority in the list. |
+| `swoole.platform.coroutines.compile_processors[].config` | map | `[]` | Array that the bundle passes to the constructor of the processor. |
+| `swoole.platform.coroutines.doctrine_processor_config.global_limit` | integer from 1 to 200, or `null` | `null` | Largest number of instances of each Doctrine DBAL connection in one worker, for connections that `limits` does not name. `null` means the value of `max_service_instances`. An entity manager gets the limit of its connection. |
+| `swoole.platform.coroutines.doctrine_processor_config.limits` | map of connection name to integer | `[]` | Largest number of instances of the named DBAL connection in one worker. A connection without an entry gets `global_limit`. |
 
-`max_idle_service_instances` caps how many a pool keeps, and the `idle_limit` attribute of the stateful service tag
-sets it for one service:
+This example shows the short form and the long form of a compile processor:
 
 ```yaml
-services:
-  some_stateful_service:
-    class: My\Stateful\ServiceClass
-    tags: [{ name: swoole_bundle.stateful_service, limit: 20, idle_limit: 2 }]
+swoole:
+    platform:
+        coroutines:
+            compile_processors:
+                - App\DependencyInjection\FirstProcessor
+                - class: App\DependencyInjection\SecondProcessor
+                  priority: 10
+                  config:
+                      some_option: value
 ```
 
-`limit` is how many instances may be in use at once, `idle_limit` how many of them are kept once they are given back.
-An instance given back to a pool that already keeps that many is dropped, and so is one its stability checker
-rejects, and one the pool drains as a worker exits. A dropped instance is handed to the disposer of its class, which
-lets go of what it holds: a disposer implements `SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Disposer`
-and is tagged `swoole_bundle.disposer` by autoconfiguration, as stability checkers are. The bundle's own,
-`ConnectionDisposer`, closes a DBAL connection, so its session on the database ends as it is dropped. A class without
-a disposer is let go of as PHP collects it.
+## Sessions
 
-A coroutine gives its instances back as it ends, but before it has ended. A coroutine taking one from the free pool
-takes one whose coroutine has ended, and when all of them are still on their way out, waits the moment it takes for one
-to be gone - so an instance is never used by two coroutines that are both still running.
+`swoole.session` sizes the shared-memory table of the session storage of the bundle. [Sessions](swoole-session.md)
+describes how to turn the storage on in `framework.session`, and its limits.
 
-## Opcache problems
-
-This bundle overrides generated Symfony container class, it renames the original container class (and corresponding filename)
-and generates a new container class which extends the original class.
-
-Including these two relatively big classes into the engine at runtime somehow corrupts the Opcache 
-(in cases where `opcache.enable_cli` is enabled, which can save some RAM, not sure why) and results in segmentation fault. 
-That is why this bundle generates a blacklist file which can be used for the `opcache.blacklist_filename` setting. 
-With this blacklist file, Opcache can still be enabled for CLI and there are no segmentation faults.
-The generated file is stored under this path: `{$PROJECT_DIR}/var/cache/{$ENV}/swoole_bundle/opcache/blacklist.txt`
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.session.max_data_bytes` | integer, in bytes | `4096` | Largest size of the serialized data of one session. The storage refuses larger data with `Storage data must not exceed ... bytes`. |
+| `swoole.session.max_active_sessions` | integer | `1024` | Number of rows of the table, which is the largest number of sessions at once. The extension rounds the number up to a power of 2. When the table cannot store a session, the storage throws an exception that says `the session table is full`. |

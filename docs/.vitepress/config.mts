@@ -3,6 +3,7 @@ import { dirname, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { slug } from 'github-slugger'
 import { defineConfig } from 'vitepress'
+import { withMermaid } from 'vitepress-plugin-mermaid'
 
 const repository = 'https://github.com/symfony-swoole/swoole-bundle'
 const branch = 'develop'
@@ -31,7 +32,8 @@ function linkOutsideDocsToGitHub(href: string, page: string): string | null {
     return `${repository}/${kind}/${branch}/${target}${hash === undefined ? '' : `#${hash}`}`
 }
 
-export default defineConfig({
+// withMermaid renders the ```mermaid blocks, which GitHub renders too.
+export default withMermaid(defineConfig({
     title: 'Swoole Bundle',
     description: 'Run Symfony on Swoole or OpenSwoole: a long-running HTTP server, coroutines, Messenger on task workers.',
     base: '/swoole-bundle/',
@@ -65,6 +67,8 @@ export default defineConfig({
         },
     },
 
+    mermaid: {},
+
     themeConfig: {
         nav: [
             { text: 'Guide', link: '/getting-started' },
@@ -76,7 +80,7 @@ export default defineConfig({
                 ],
             },
             { text: 'Contributing', link: '/architecture' },
-            { text: 'Demo', link: demo },
+            { text: 'Demo', link: '/demo' },
             {
                 text: 'v0.37',
                 items: [
@@ -91,26 +95,32 @@ export default defineConfig({
                 text: 'Introduction',
                 items: [
                     { text: 'Getting started', link: '/getting-started' },
-                    { text: 'Docker', link: '/docker-usage' },
-                    { text: 'Performance settings', link: '/performance-settings' },
+                    { text: 'The demo application', link: '/demo' },
                 ],
             },
             {
-                text: 'Reference',
+                text: 'Guides',
                 items: [
-                    { text: 'Configuration', link: '/configuration-reference' },
-                    { text: 'Console commands', link: '/console-commands' },
-                ],
-            },
-            {
-                text: 'Features',
-                items: [
-                    { text: 'Messenger task transport', link: '/swoole-task-symfony-messenger-transport' },
-                    { text: 'Commands in task workers', link: '/swoole-task-worker-commands' },
+                    { text: 'Run the server in Docker', link: '/docker-usage' },
+                    { text: 'Tune OPcache, the JIT and io_uring', link: '/performance-settings' },
                     { text: 'Hot module reload', link: '/hot-module-reload' },
                     { text: 'Liveness endpoint', link: '/swoole-health' },
-                    { text: 'Sessions', link: '/swoole-session' },
+                    { text: 'Sessions in shared memory', link: '/swoole-session' },
                     { text: 'Doctrine', link: '/swoole-doctrine' },
+                ],
+            },
+            {
+                text: 'Task workers',
+                items: [
+                    { text: 'Messenger on task workers', link: '/swoole-task-symfony-messenger-transport' },
+                    { text: 'Commands in task workers', link: '/swoole-task-worker-commands' },
+                ],
+            },
+            {
+                text: 'Coroutines (alpha)',
+                items: [
+                    { text: 'How coroutines work', link: '/coroutines' },
+                    { text: 'Turn on coroutines', link: '/coroutines-setup' },
                 ],
             },
             {
@@ -119,7 +129,14 @@ export default defineConfig({
                     { text: 'Access logs', link: '/swoole-access-logs' },
                     { text: 'Context on log records', link: '/swoole-logging-context' },
                     { text: 'Step debugging with Xdebug', link: '/swoole-xdebug' },
-                    { text: 'Profiling with Blackfire', link: '/swoole-blackfire' },
+                    { text: 'Profiling and monitoring', link: '/swoole-blackfire' },
+                ],
+            },
+            {
+                text: 'Reference',
+                items: [
+                    { text: 'Configuration', link: '/configuration-reference' },
+                    { text: 'Console commands', link: '/console-commands' },
                 ],
             },
             {
@@ -147,4 +164,4 @@ export default defineConfig({
             message: 'Released under the MIT License. Sponsored by <a href="https://blackfire.io/">Blackfire.io</a>.',
         },
     },
-})
+}))
