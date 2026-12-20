@@ -87,9 +87,10 @@ December 2026.
 
 > [!WARNING]
 > On arm64, the tracing JIT of PHP 8.4, 8.5 and 8.6 can link a guard to the wrong side trace once its code spans
-> more than 1 MB. The process then usually crashes with signal 11. No release fixes it yet, in December 2026. The
-> raised limits make it more likely, because the JIT compiles more code. The demo hit it on PHP 8.6.1, in the
-> `cache:warmup` of its coroutines environment. On x86-64, the JIT is not affected.
+> more than 1 MB ([php/php-src#26393](https://github.com/php/php-src/issues/26393)). The process then usually
+> crashes with signal 11. No release fixes it yet, in December 2026. The raised limits make it more likely, because
+> the JIT compiles more code. The demo hit it on PHP 8.6.1, in the `cache:warmup` of its coroutines environment. On
+> x86-64, the JIT is not affected.
 
 On arm64, run the commands that dump the container with the JIT off, for example
 `php -d opcache.jit=disable bin/console cache:warmup` in the build of your image. A one-off command gains nothing
