@@ -377,6 +377,8 @@ final class StatefulServicesPass implements CompilerPassInterface
             $reducer,
             []
         );
+        // highest priority first, as Symfony runs compiler passes; the order of the list within one priority
+        krsort($compileProcessors);
         /**
          * @var array<int, array{
          *     class: class-string<CompileProcessor>,
@@ -384,7 +386,7 @@ final class StatefulServicesPass implements CompilerPassInterface
          *     config?: array<string, mixed>,
          * }> $compileProcessors
          */
-        $compileProcessors = array_merge(...array_reverse($compileProcessors));
+        $compileProcessors = array_merge(...array_values($compileProcessors));
 
         foreach ($compileProcessors as $processorConfig) {
             /** @var CompileProcessor $processor */

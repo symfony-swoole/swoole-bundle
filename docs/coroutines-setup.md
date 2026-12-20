@@ -172,7 +172,9 @@ proxy, or to add the bundle's tags to services of other bundles. The bundle runs
              config: { some_option: true }
    ```
 
-   The bundle passes the `config` array to the processor's constructor.
+   The bundle passes the `config` array to the processor's constructor. Processors with a higher `priority` run
+   first. The bundle's own processors have priority `0` and run before yours of the same priority, so give a
+   processor a positive priority to run it before them.
 
 > [!NOTE]
 > Either tag a service or call `proxifyService()` for it, never both. The bundle proxies tagged services after the
