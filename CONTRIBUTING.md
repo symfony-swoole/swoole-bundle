@@ -2,6 +2,9 @@
 
 Thank you for wanting to improve swoole-bundle. This guide takes you from a fresh clone to a pull request.
 
+To find your way around the code first, [the architecture overview](docs/architecture.md) explains what runs where
+and how a request gets from Swoole to the kernel.
+
 - [Getting started](#getting-started)
   - [With Docker and make](#with-docker-and-make)
   - [In a devcontainer or GitHub Codespaces](#in-a-devcontainer-or-github-codespaces)
