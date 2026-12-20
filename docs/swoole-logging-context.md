@@ -1,81 +1,86 @@
-# Worker, coroutine and command on every log record
+# Tell log lines apart by worker, coroutine and command
 
-A swoole server writes one log from many processes at once, and inside each of them from many coroutines
-at once. The lines of one request, one message or one activity therefore arrive in the file interleaved
-with everybody else's, and nothing on a line says which of the writers it belongs to.
+The server writes one log from many processes at once. Inside each process, many coroutines write at the same
+time. The lines of one request or one message therefore arrive mixed with the lines of all the others, and
+nothing on a line says who wrote it.
 
-Turning this on adds three fields to the `extra` of every monolog record:
+The bundle can add three fields to the `extra` of every Monolog record: the worker, the coroutine and the
+console command. With them, you can filter the log down to one process, one unit of work or one command.
 
-| field     | what it says                                                                | absent when                            |
-|-----------|-----------------------------------------------------------------------------|----------------------------------------|
-| `worker`  | `web-0` … `web-N` for http workers, `task-0` … `task-N` for task workers     | the process is not a worker of a server |
-| `cid`     | the coroutine the line was written in                                        | there is no coroutine                   |
-| `command` | the console command the line belongs to                                      | nothing above it is a command           |
+## Turn on the fields
 
-A field with nothing to say is left out rather than written empty, so a line from a plain console run
-does not carry three nulls explaining that it is not from a server.
+1. Set `swoole.platform.logging.worker_context` to `true`:
 
-```yaml
-swoole:
-  platform:
-    logging:
-      worker_context: true
-```
+    ```yaml
+    # config/packages/swoole.yaml
+    swoole:
+      platform:
+        logging:
+          worker_context: true
+    ```
 
-Off by default. Everything here lands in `extra`, which the default line formatter prints, so turning it
-on unasked would change what every line of an existing application's log looks like.
+2. Restart the server.
 
-With monolog's `LineFormatter` a record then reads:
+The setting is off by default. Monolog's default `LineFormatter` prints `extra` on every line, so turning it on
+changes what every line of an existing log looks like.
+
+With the default `LineFormatter`, a record now looks like this:
 
 ```
 [2026-08-31T14:56:28+00:00] app.WARNING: Something happened. [] {"worker":"task-0","cid":8,"command":"messenger:consume default"}
 ```
 
-## Why not a log file per worker
+## What the fields contain
 
-That was the obvious alternative and it answers less.
+The bundle adds a field only when it has a value. It does not write an empty field. A line from a plain console
+run therefore carries no `worker` and no `cid`.
 
-A task worker runs a whole **group** of commands side by side - two messenger consumers, say, or two
-projection runners differing only in a `--group` - so a file per worker still cannot say which of them
-wrote a line. It also cannot follow one request through the interleaving inside a worker, and it leaves
-an aggregator with several files to stitch back together. Three fields in `extra` are what a log shipper
-already knows how to index.
+| Field | Value | Left out when |
+| --- | --- | --- |
+| `worker` | `web-0` to `web-N` for an HTTP worker, `task-0` to `task-N` for a task worker | The process is not a worker: the master process, or a console command |
+| `cid` | The id of the coroutine that wrote the line | The line was written outside a coroutine |
+| `command` | The console command the line belongs to | No command started the code that wrote the line, for example during an HTTP request |
 
-## How the command is found
+## How the workers are numbered
 
-The command line is kept in the **coroutine's own context**, not in a field on a service. A field would
-be the commands of a group overwriting each other - which is wrong on its own, and fatal under fiber
-context checking, where two coroutines writing one property is an error by definition.
+Swoole numbers the task workers after the HTTP workers. The bundle subtracts the number of HTTP workers, so the
+first task worker is always `task-0`. For example, with four HTTP workers, Swoole's worker 4 is `task-0`.
 
-A coroutine does not inherit its parent's context, so a lookup walks **up the parent chain** until it
-finds a command or runs out. That is what covers the coroutines a command spawns rather than runs in,
-which is where nearly all the real work happens: a consumer handling a message in a coroutine of its own
-is still `messenger:consume`. The walk is bounded, because a chain that somehow looped would otherwise
-take the worker with it.
+The bundle reads the number of HTTP workers from the running server, which takes it from
+`swoole.http_server.settings.worker_count`. The task workers use the same numbers to pick their group of
+commands. `task-1` therefore always runs the second group in `swoole.task_worker.commands`. See
+[long-running commands in task workers](swoole-task-worker-commands.md).
 
-Two cases have no coroutine to be kept in, and get a field instead:
+## What the command field records
 
-- a task worker running its command **with coroutines off**, where there is no scheduler to spawn into;
-- a command run from a supervisor rather than from the server - `bin/console messenger:consume` - where
-  `console.command` fires before anything has started.
+The `command` field depends on where the code runs:
 
-Both are safe, because a process outside a coroutine is running exactly one command. The field is
-forgotten when the process becomes a worker: every worker is forked from a master running
-`swoole:server:run`, and nothing a worker goes on to do belongs to that command.
+| Where the code runs | What `command` contains |
+| --- | --- |
+| A command in a task worker | The full command line, as configured in `swoole.task_worker.commands` |
+| A command from the console, such as `bin/console messenger:consume` under a process supervisor | The command name only |
+| A coroutine that a command started | The command that started it |
+| An HTTP worker | Nothing. The field is left out. |
 
-What a task worker runs is recorded **whole**, as configured, so `--group=open_banking` is on the line
-that distinguishes two otherwise identical runners. A command run from the console records its **name
-only**: a command line typed at a shell can carry anything - a token in an argument, a path someone
-would rather not publish - and it would end up on every line that command writes.
+A task worker command is recorded whole, so two runners that differ only in an option, such as
+`--group=open_banking`, show different values. A console command is recorded by name only. A command line typed
+at a shell can contain a token or a private path, and the field goes on every line the command writes.
 
-## Reading it back
+A consumer that handles each message in a coroutine of its own still shows `messenger:consume`. An HTTP worker
+shows no command, although every worker is forked from a master that runs `swoole:server:run`. The bundle clears
+that command when the worker starts.
 
-`worker` numbering follows swoole's own: task workers are numbered straight on from the http ones, so
-with four http workers, worker 4 is the first task worker and is labelled `task-0`. That is the same
-arithmetic the bundle uses to decide which group of commands a task worker runs, so `task-1` is always
-the second group of `swoole.task_worker.commands`.
+To find the command of a coroutine, the bundle walks up the chain of parent coroutines, at most 16 levels. A
+coroutine does not inherit the context of its parent, so the command is stored in the coroutine that runs the
+command and found from its children.
+
+## Why fields and not a log file per worker
+
+A task worker runs a whole group of commands side by side, so a file per worker cannot tell two of its commands
+apart. It also cannot follow one request through the lines of one worker. Three fields in `extra` answer both
+questions, and log shippers already index `extra`.
 
 ## See also
 
-- [Long running console commands in task workers](swoole-task-worker-commands.md)
+- [Long-running commands in task workers](swoole-task-worker-commands.md)
 - [Configuration reference](configuration-reference.md)

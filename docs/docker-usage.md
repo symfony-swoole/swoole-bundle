@@ -1,68 +1,79 @@
-# Docker usage
+# Run the server in Docker
 
-## Streaming logs
+This guide shows you how to run the server in a container: how to send its logs to the container's output, how to
+build a production image, and how to develop with the source mounted into a container. The
+[demo project](demo.md) does all three, and you can copy from it.
 
-Symfony application logs are kept in files by default. In Docker containers, which should be ephemeral, you should either stream logs to specific service (like AWS CloudWatch) or print them to the `stdout` or `sterr` streams. For both cases you should use `monolog` bundle.
+## Send the logs to the container's output
+
+A container is ephemeral, so don't keep logs in files inside it. Send them to `stdout` or `stderr`, where Docker
+collects them, or stream them to a log service.
+
+### Send the application logs
+
+The bundle logs through Monolog. Install the Monolog bundle if your application does not have it yet:
 
 ```bash
-composer require monolog
+composer require symfony/monolog-bundle
 ```
 
-### Streaming Symfony application logs to the container's output
+Then point the Monolog handlers at the output streams. The demo sends the application logs to `stderr` and the
+access logs to `stdout`. See its
+[`config/packages/monolog.yaml`](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/monolog.yaml).
 
-The [demo project](https://github.com/symfony-swoole/swoole-bundle-symfony-demo) sends every log to the
-container's output. Relevant configuration files:
+> [!NOTE]
+> The Symfony profiler shows the logs of a request only when `APP_RUNTIME_MODE` contains `web=1`. The value
+> `web=1&worker=1`, which the bundle requires (see [getting started](getting-started.md)), contains it.
 
-- [config/packages/monolog.yaml](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/monolog.yaml) - application logs to `stderr`, access logs to `stdout`
-- [config/packages/swoole.yaml](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/swoole.yaml) - Swoole's own log, see below
+### Send the log of the extension
 
-### Streaming Swoole HTTP Server logs to the container's output
-
-Swoole writes its internal log to `swoole.http_server.settings.log_file`, which defaults to a file in
-`%kernel.logs_dir%`. Point it at the container's output instead:
+The extension writes its own log to `swoole.http_server.settings.log_file`. By default, this is a file in
+`%kernel.logs_dir%`. Point it at the container's `stderr` instead:
 
 ```yaml
-# source: https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/swoole.yaml
-
 swoole:
     http_server:
         settings:
             log_file: /proc/self/fd/2
 ```
 
-### Debug log configuration
+The demo does the same in its
+[`config/packages/swoole.yaml`](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/config/packages/swoole.yaml).
 
-To enable debug log processor when Symfony is run from CLI set env variable `APP_RUNTIME_MODE: 'web=1'`, or parameter `kernel.runtime_mode.web: true` (Since Symfony ^6.4). 
-Without debug log processor, there are no logs being shown in the symfony profiler.
+## Build a production image
 
-## Recommended Dockerfile
+The demo's [`Dockerfile`](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/Dockerfile)
+builds a production image for every PHP version and extension that the bundle supports, and its CI checks each of
+them. The wiki page
+[Building your own image](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Building-your-own-image)
+explains every stage.
 
-The demo project's [Dockerfile](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/blob/master/Dockerfile) builds a production image for every PHP version and extension
-the bundle supports, and its CI checks each of them. Its
-[wiki page](https://github.com/symfony-swoole/swoole-bundle-symfony-demo/wiki/Building-your-own-image) explains
-every stage. In short:
+Follow these rules in your own `Dockerfile`:
 
-- Compile the extensions in a stage of their own and copy only `/usr/local/lib/php/extensions/` and
-  `/usr/local/etc/php/conf.d/` into the final image, so no compiler ships with it.
-- Build OpenSwoole or Swoole from its git tag (`phpize && ./configure && make`); Swoole 6 needs `openssl-dev` to
-  configure. Install other extensions with [PIE](https://github.com/php/pie): the `php:8.6` images no longer ship
-  `pecl`.
-- Enable OPcache for the CLI (`opcache.enable_cli=1`): the server is a CLI process. Turn on the tracing JIT, which
-  PHP 8.4 and later ship off, and build without io_uring unless you have measured that it helps: see
-  [Performance settings](performance-settings.md).
-- Install the dependencies before copying the source, dump an authoritative classmap, run
-  `composer dump-env prod`, and warm the cache at build time. Resolve `composer.lock` with the extension the image
-  builds: the bundle requires `upscale/ext-openswoole` or `upscale/ext-swoole`, whichever matches the extension
-  present, so a lock resolved with OpenSwoole does not install where only Swoole is.
-- Run as an unprivileged user, with `bin/console swoole:server:run` as the container's command, so the
-  orchestrator supervises the server itself.
+- **Compile the extensions in a stage of their own.** Copy only `/usr/local/lib/php/extensions/` and
+  `/usr/local/etc/php/conf.d/` into the final image, so that no compiler ships with it.
+- **Build the extension from its git tag** with `phpize && ./configure && make`. Install `openssl-dev` first,
+  because Swoole 6 needs it to configure. Install other extensions with [PIE](https://github.com/php/pie), because
+  the `php:8.6` images no longer ship `pecl`.
+- **Turn on OPcache for the CLI and the tracing JIT.** The server is a CLI process, and PHP 8.4 and later ship the
+  JIT off. Build without io_uring unless you have measured that it helps. See
+  [Tune OPcache, the JIT and io_uring](performance-settings.md).
+- **Install the dependencies before you copy the source,** so that a change in the code does not install them
+  again. Then dump an authoritative class map, run `composer dump-env prod`, and warm the cache at build time.
+- **Resolve `composer.lock` with the extension that the image builds.** The bundle requires
+  `upscale/ext-openswoole` and `upscale/ext-swoole`, and the installed extension satisfies them. A lock resolved
+  with one extension does not install where only the other extension is.
+- **Run as an unprivileged user, with `bin/console swoole:server:run` as the command of the container.** The
+  server then runs in the foreground, and the orchestrator supervises the server itself.
+
+This `Dockerfile` follows the rules. It builds OpenSwoole by default:
 
 ```dockerfile
 ARG PHP_TAG="8.4-cli-alpine3.23"
 
 FROM php:${PHP_TAG} AS extensions
 RUN apk add --no-cache $PHPIZE_DEPS linux-headers git openssl-dev
-# for Swoole: swoole/swoole-src, v6.3.1, swoole
+# for Swoole, on PHP 8.4 or 8.5 only: swoole/swoole-src, v6.3.1, swoole
 ARG SWOOLE_REPOSITORY="openswoole/ext-openswoole"
 ARG SWOOLE_VERSION="v26.11.1"
 ARG SWOOLE_EXTENSION="openswoole"
@@ -77,7 +88,6 @@ RUN apk add --no-cache libstdc++ && adduser -u 1000 -S -D app && mkdir /app && c
 COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=extensions /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 RUN printf '%s\n' opcache.enable_cli=1 opcache.jit=tracing opcache.jit_buffer_size=64M \
-        opcache.jit_max_exit_counters=65536 opcache.jit_max_root_traces=4096 \
         > /usr/local/etc/php/conf.d/zz-opcache.ini
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 WORKDIR /app
@@ -97,162 +107,59 @@ COPY --from=vendor --chown=app /app ./
 CMD ["bin/console", "swoole:server:run"]
 ```
 
-## Demo project
+Adapt it to your application:
 
-[`symfony-swoole/swoole-bundle-symfony-demo`](https://github.com/symfony-swoole/swoole-bundle-symfony-demo) runs a
-Symfony application on the bundle in Docker - on any supported PHP version, with OpenSwoole or Swoole, with or
-without coroutines:
+- **To build Swoole instead of OpenSwoole,** set the three `SWOOLE_*` build arguments to the values in the comment.
+  Swoole does not support PHP 8.6 yet. On PHP 8.6, build OpenSwoole.
+- **To build for PHP 8.6,** use the tag `8.6-nts-alpine3.25` or `8.6-zts-alpine3.25`. The `php:8.6` images are
+  ZTS unless the tag says `nts`.
+- **If you run coroutines,** also build the `ffi` extension, because `lisachenko/z-engine` calls into the engine
+  through FFI. It needs `libffi-dev` in the `extensions` stage and `libffi` in the `base` stage. The demo also sets
+  `ffi.enable=1`. Keep the JIT's limits at their defaults, as
+  [Keep the JIT's default limits with coroutines](performance-settings.md#keep-the-jits-default-limits-with-coroutines)
+  explains.
+
+To check a running container from the orchestrator, turn on the [liveness endpoint](swoole-health.md) and point
+the liveness probe at it.
+
+## Develop in a container
+
+To develop in a container, mount your source into it and run `swoole:server:watch` as its command:
+
+```dockerfile
+CMD ["bin/console", "swoole:server:watch"]
+```
+
+`swoole:server:watch` starts `swoole:server:run` as a child process. When a watched file changes, it restarts the
+whole server, so every change takes effect. It works in this way:
+
+- It watches `src` and `config` by default. It reacts to `.php` files that you add, delete or edit, and to
+  configuration files: `.yaml`, `.yml`, `.xml`, `.env`, `.neon`, `.ini`, and any file under a `config/` directory.
+- It polls the modification times of the files, once a second by default. It needs no `inotify` extension, so it
+  works on Docker bind mounts and on macOS.
+- Before it restarts, it runs `php -l` on each added or changed `.php` file. If one has a syntax error, it keeps the
+  running server up and waits until you save a fixed file.
+- It passes `APP_ENV` and `APP_DEBUG` to the server, so `bin/console --env=dev swoole:server:watch` starts the
+  server in the `dev` environment.
+
+To watch other directories or poll more often, set `--path` and `--interval`. To pass options to
+`swoole:server:run`, write them after `--`. The server gets them again on every restart:
 
 ```bash
-git clone https://github.com/symfony-swoole/swoole-bundle-symfony-demo.git
-cd swoole-bundle-symfony-demo
-docker compose up
+bin/console swoole:server:watch --path=src --path=config --path=templates --interval=500 -- --host=0.0.0.0 --api
 ```
 
-## Local development
+An option that you don't pass comes from `config/packages/swoole.yaml` on every restart. So a change to that file
+takes effect on the next restart. See
+[`swoole:server:watch`](console-commands.md#swooleserverwatch) for every option.
 
-For easy local realtime app development use entry point file bellow. For non test/development env script will run server with standard command `bin/console swoole:server:run`.
-After swoole server start, script will watch for file changes and perform soft or hard swoole server reload.
+A restart costs a full boot of the kernel. For a faster reload of some changes, also turn on
+[hot module reload](hot-module-reload.md). That page explains which changes a worker reload applies, and how HMR
+works together with `swoole:server:watch`.
 
-### Recommended: `swoole:server:watch`
-
-The `swoole:server:watch` console command is the recommended local dev entrypoint: it supervises `bin/console swoole:server:run` as a managed child process and performs a full server restart whenever any watched file changes — `.php` files added, deleted or edited, and config files (`.yaml`, `.yml`, `.xml`, `.env`, `.neon`, `.ini`, or anything under a `config/` directory). Before restarting, it runs `php -l` on the changed/added `.php` files and skips the restart if a syntax error is found, keeping the previously running (working) server up; it then stays quiet until you save again. No `inotify` extension is required — it polls file modification times, so this works in Docker and on macOS.
-
-A full restart is used for every change on purpose. A worker reload (`hmr.enabled: auto|stat|inotify`) can only apply edits to files that were **not** already loaded before the workers forked — `StatHMR::boot()`/`InotifyHMR::boot()` mark everything in `get_included_files()` non-reloadable, because PHP cannot redeclare a class a forked worker already has in memory.
-
-```bash
-bin/console swoole:server:watch
-```
-
-Options:
-
-- `--path` (repeatable, default `src config`): directories to watch, relative to the project directory.
-- `--interval` (milliseconds, default `1000`): poll interval.
-
-```bash
-bin/console swoole:server:watch --path=src --path=config --path=templates --interval=500
-```
-
-Anything after `--` is forwarded verbatim to the supervised `swoole:server:run` and re-applied on every restart, so every option that command accepts (`--host`, `--port`, `--serve-static`, `--public-dir`, `--trusted-hosts`, `--trusted-proxies`, `--api`, `--api-port`) works here too:
-
-```bash
-bin/console swoole:server:watch --interval=500 -- --host=0.0.0.0 --port=9501 --api
-```
-
-Options you do not pass are left alone, so the server keeps resolving them from `config/packages/swoole.yaml` on every restart — editing that config, which is exactly what triggers a restart, takes effect instead of being overridden by values frozen when the watcher started.
-
-The supervised server inherits the watcher's full environment, and `APP_ENV` / `APP_DEBUG` are forwarded explicitly, so `bin/console --env=dev swoole:server:watch` starts the child in the same kernel environment even when it was selected via a console flag rather than an environment variable.
-
-### External `inotifywait` script (legacy)
-
-Requirements:
-
-> **Tip:** For a simpler setup that needs no `inotify-tools` and works on macOS, set `hmr: enabled: stat` (or leave the default `auto`, which falls back to `stat` when the `inotify` extension is absent). It polls file modification times from PHP and triggers a graceful worker reload in-process — no external watcher script required. The `external` recipe below remains available if you prefer an external watcher.
-
-- In swoole configuration set `hmr: enabled: ` to `external`.
-- You can configure `file_path`, don forget to reflect this path in shell script bellow.
-- For `inotifywait` command you need to install lib `inotify-tools` (standard lib available in official repositories).
-- In some cases, big/more projects inotify watch limit can be reached, then you need just increase `max_user_watches`.
-
-Configuration:
-
-- Edit: `appDir`, `cacheDir` base on your app configuration
-- `inotifywait` line with folders to watch for changes can be adjusted too
-
-```shell
-#!/bin/bash
-
-# not compatible with: set -e
-set -o pipefail
-
-if [[ $ENV != "test" && $ENV != "development" ]]; then
-
-    # production, staging, feature, ...
-    exec bin/console swoole:server:run;
-
-else
-
-  envCache='test';
-  if [[ $ENV == "development" ]]; then
-    envCache='dev';
-  fi
-
-  # edit paths to your app needs
-  appDir="/var/www";
-  appCacheDir="${appDir}/var/cache";
-  cacheDir="${appCacheDir}/${envCache}/swoole_bundle";
-  # pid file must be outside env cache to prevent deletion (cache:clear, ...)
-  pidFile="${appCacheDir}/swoole_${ENV}.pid";
-
-  if [ -z "$(which inotifywait)" ]; then
-      echo "inotifywait not installed. Running swoole without reload.";
-      echo "In most distros, it is available in the inotify-tools package.";
-      exec bin/console swoole:server:run;
-  fi
-
-  # start server in detached mode
-  # --pid-file is used to distinct pid file for local test/dev environment
-  bin/console swoole:server:start --open-console --pid-file="$pidFile";
-
-  # files included before server start cannot be reloaded - server hard restart
-  IFS=$'\n' read -d '' -r -a nonReloadableFiles < ${cacheDir}/nonReloadableFiles.txt;
-  IFS=$'\n' read -d '' -r -a nonReloadableAppFiles < ${cacheDir}/nonReloadableAppFiles.txt;
-  #echo "${nonReloadableFiles[@]}"
-
-  # https://linux.die.net/man/1/inotifywait
-  # -r recursively
-  # -q quiet
-  # -e events
-  # -m monitor, execute indefinitely
-
-  lastModificationTime=0;
-
-  # %w%f - full path with file name
-  # %T - timestamp
-  inotifywait -rmq -e modify -e delete ${appDir}/config ${appDir}/src ${appDir}/vendor/composer ${appDir}/tests --format %w%f:%T --timefmt %s | while IFS=':' read -r changedFile changedTime; do
-
-    # skip if file contains ~ on end (can be changed below in array comparison somehow)
-    if [[ $changedFile == *~ ]]; then
-        continue ;
-    fi
-
-    # if modification time is different, there are more events/files in same sec, we want only first
-    if [[ "$changedTime" =~ ^[0-9]+$ && ${lastModificationTime} -lt "$changedTime" ]]; then
-
-      lastModificationTime=$changedTime;
-
-      if [[ "${nonReloadableFiles[*]}" =~ $changedFile ]]; then
-
-        echo "Changed file:timestamp:  $changedFile:$changedTime";
-
-        # check if application files are valid by php lint
-        if time printf "%s\0" "${nonReloadableAppFiles[@]}" | xargs -0 -n 1 -P $(nproc) php -l &> /dev/null; then
-          if ! time bin/console swoole:server:stop --no-delay --pid-file="$pidFile"; then
-              # in some cases (invalid app settings) stop command is failing
-              continue ;
-          fi
-
-          # wait until port is available again, close connection coroutine has 3 sec timeout (can be configured)
-          while timeout 1 bash -c "(echo > /dev/tcp/0.0.0.0/80) &>/dev/null"; do sleep 0.05; done
-
-          bin/console swoole:server:start --open-console --pid-file="$pidFile";
-          # refresh arrays of files
-          IFS=$'\n' read -d '' -r -a nonReloadableFiles < ${cacheDir}/nonReloadableFiles.txt;
-          IFS=$'\n' read -d '' -r -a nonReloadableAppFiles < ${cacheDir}/nonReloadableAppFiles.txt;
-
-        else
-          echo "Status code: ${PIPESTATUS[0]}, skip hard reload server, php files are not valid";
-        fi
-
-      else
-
-        bin/console swoole:server:reload --pid-file="$pidFile";
-
-      fi
-    fi
-  done
-
-fi
-
-```
-
+> [!TIP]
+> To use a watcher of your own instead, set `swoole.http_server.hmr.enabled` to `external`, and run the server in
+> debug mode. The bundle then lists the files that the server loaded before it created the workers in
+> `nonReloadableFiles.txt` and `nonReloadableAppFiles.txt`. It writes them to the directory that
+> `swoole.http_server.hmr.file_path` names. A change to a listed file or to the configuration needs a restart. A
+> change to any other PHP file needs only `swoole:server:reload`.
