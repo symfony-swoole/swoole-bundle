@@ -45,9 +45,16 @@ Each setting does one job:
 > On arm64, keep `opcache.jit_buffer_size` at 128M or less. Above 128M, PHP writes one warning at start and leaves
 > the JIT off.
 
-These settings work with coroutines too. With OPcache on for the CLI and the tracing JIT at its default limits, the
-bundle's coroutine feature tests pass. Don't raise the JIT's limits for coroutines, as
-[Keep the JIT's default limits with coroutines](#keep-the-jits-default-limits-with-coroutines) explains.
+These settings work with coroutines too. With coroutines, also raise two limits of the JIT, as
+[Raise the JIT's limits with coroutines](#raise-the-jits-limits-with-coroutines) explains.
+
+> [!IMPORTANT]
+> Use PHP 8.4.18 or later, or PHP 8.5.3 or later. Earlier releases have a bug in the garbage collector
+> ([php/php-src#20766](https://github.com/php/php-src/pull/20766)) that the tracing JIT brings out: the collector can
+> use the memory of a `foreach` variable after the engine has freed it. On PHP 8.4.15, 8.4.16 and 8.4.17, every run
+> of `cache:clear` in the bundle's coroutines test environment crashed or hung. On PHP 8.4.28, all of the bundle's
+> coroutine feature tests passed. The official `php:8.4-cli-alpine3.21` and `php:8.5-cli-alpine3.21` images stopped
+> at PHP 8.4.15 and 8.5.0 in November 2025. Use a tag of a current Alpine release.
 
 ### What the JIT saves
 
@@ -61,23 +68,32 @@ coroutines almost nothing.
 | Tracing | 314 µs | 229 µs |
 | Tracing, larger exit counters and root traces | 301 µs | 229 µs |
 
-### Keep the JIT's default limits with coroutines
+### Raise the JIT's limits with coroutines
 
 The coroutine build compiles more code than a build without coroutines. It fills the 8,192 exit counters that the
 JIT has by default. From then on, the JIT stops compiling new hot code, and its debug output says "too many side
-exits". In the benchmark, the JIT gave up on 195 functions with coroutines, against 7 without them. With
-`opcache.jit_max_exit_counters=65536` and `opcache.jit_max_root_traces=4096`, it gave up on 9, and saved a further
-2 to 4% of CPU. The last row of the table shows that gain.
+exits". In the benchmark, the JIT gave up on 195 functions with coroutines, against 7 without them. With the two
+limits raised, it gave up on 9, and saved a further 2 to 4% of CPU. The last row of the table shows that gain.
 
-> [!CAUTION]
-> Don't raise both limits with coroutines. With `opcache.jit_max_exit_counters=65536` and
-> `opcache.jit_max_root_traces=4096`, 10 of the bundle's 46 coroutine feature tests crashed with signal 11, in two
-> separate runs. Each crash was in a process that ran coroutines with debug off. With the default limits, all 46
-> tests passed.
+Add the two limits to the settings of the server:
 
-The crash was measured on PHP 8.4.15 with OpenSwoole 26.11.1 on arm64, in December 2026. With only one of the two
-limits raised, the tests didn't crash, but each of those settings ran once only. That is too little evidence to
-recommend either one. Keep the defaults with coroutines, and accept the 2 to 4% of CPU that they leave.
+```ini
+opcache.jit_max_exit_counters=65536
+opcache.jit_max_root_traces=4096
+```
+
+With these limits, all 46 of the bundle's coroutine feature tests passed on PHP 8.4.28 with OpenSwoole 26.11.1, in
+December 2026.
+
+> [!WARNING]
+> On arm64, the tracing JIT of PHP 8.4, 8.5 and 8.6 can link a guard to the wrong side trace once its code spans
+> more than 1 MB. The process then usually crashes with signal 11. No release fixes it yet, in December 2026. The
+> raised limits make it more likely, because the JIT compiles more code. The demo hit it on PHP 8.6.1, in the
+> `cache:warmup` of its coroutines environment. On x86-64, the JIT is not affected.
+
+On arm64, run the commands that dump the container with the JIT off, for example
+`php -d opcache.jit=disable bin/console cache:warmup` in the build of your image. A one-off command gains nothing
+from the JIT. If a worker crashes with signal 11 on arm64, try the default limits.
 
 > [!CAUTION]
 > Don't raise `opcache.jit_blacklist_root_trace` or `opcache.jit_blacklist_side_trace` either. At 255, the coroutine
@@ -107,7 +123,8 @@ buffer must grow. If `on` is `true` and the used part stays the same, the JIT co
 ## Use the OPcache blacklist file if the container crashes a worker
 
 With coroutines on, the bundle writes an OPcache blacklist file. You don't need to set it up. Use it only if a
-process crashes with a segmentation fault while it loads the container, and the JIT's limits are at their defaults.
+process crashes with a segmentation fault while it loads the container, and none of the PHP bugs on this page
+explains the crash.
 
 ### What the blacklist file holds
 
@@ -121,10 +138,9 @@ Nothing in the bundle reads the file, and nothing turns the setting on for you. 
 January 2023, after workers crashed with a segmentation fault as they loaded the two container classes with
 `opcache.enable_cli=1`.
 
-Those crashes didn't come back in December 2026. With `opcache.enable_cli=1`, with or without the tracing JIT at its
-default limits, the bundle's coroutine feature tests passed without the blacklist file. The crashes that the raised
-JIT limits cause are a different problem, and the blacklist file doesn't prevent them: the same 10 tests crashed
-with the file set.
+Those crashes didn't come back in December 2026. With `opcache.enable_cli=1`, with or without the tracing JIT, the
+bundle's coroutine feature tests passed without the blacklist file. The blacklist file doesn't prevent the crashes
+of the garbage collector bug above: on PHP 8.4.15, the same 10 tests crashed with the file set.
 
 ### Set the blacklist
 
