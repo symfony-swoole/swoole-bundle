@@ -161,7 +161,7 @@ A directive can carry a `<` or `>` after the `%`, as in `%>s`. The bundle accept
 | --- | --- |
 | `%%` | A literal `%` |
 | `%a` | The client IP address, from Symfony's `Request::getClientIp()`. Trusted proxies apply. |
-| `%A` | The `REMOTE_ADDR` server parameter. Apache writes the local address here. |
+| `%A` | The local server IP address, from `SERVER_ADDR`, or `-` when the address is unavailable or invalid. |
 | `%b` | The size of the response body, or `-` when the body is empty |
 | `%B` | The size of the response body, or `0` when the body is empty |
 | `%D` | The time taken to serve the request, in microseconds |
@@ -184,8 +184,7 @@ A directive can carry a `<` or `>` after the `%`, as in `%>s`. The bundle accept
 | `%V` | The host name of the machine, from `gethostname()` |
 | `%k`, `%l`, `%L`, `%P`, `%R`, `%X` | Always `-` |
 
-The sizes count characters, not bytes, when the `mbstring` extension is loaded. A body with multibyte characters
-then shows a smaller size than the number of bytes sent.
+Sizes are measured in bytes. Swoole does not provide `SERVER_ADDR` in its request parameters, so `%A` normally logs `-`.
 
 The time taken to serve the request runs from the start of the request to the moment the bundle writes the log
 line. That moment is after the response is sent.

@@ -53,7 +53,7 @@ final class SymfonyAccessLogDataMap implements AccessLogDataMap
      */
     public function getLocalIp(): string
     {
-        return $this->getServerParamIp('REMOTE_ADDR');
+        return $this->getServerParamIp('SERVER_ADDR');
     }
 
     /**
@@ -70,9 +70,7 @@ final class SymfonyAccessLogDataMap implements AccessLogDataMap
      */
     public function getResponseBodySize(string $default): string
     {
-        $strlen = function_exists('mb_strlen') ? 'mb_strlen' : 'strlen';
-
-        return (string) $strlen((string) $this->response->getContent()) ?: $default;
+        return (string) strlen((string) $this->response->getContent()) ?: $default;
     }
 
     /**
@@ -264,15 +262,13 @@ final class SymfonyAccessLogDataMap implements AccessLogDataMap
      */
     public function getRequestMessageSize(int|string $default = 0): int|string
     {
-        $strlen = function_exists('mb_strlen') ? 'mb_strlen' : 'strlen';
-
-        $bodySize = (int) $strlen((string) $this->request->getContent());
+        $bodySize = strlen((string) $this->request->getContent());
 
         if ($bodySize === 0) {
             return $default;
         }
 
-        $firstLine = $strlen($this->getRequestLine());
+        $firstLine = strlen($this->getRequestLine());
         $headersSize = $this->getHeadersSize($this->request->headers->all());
 
         return $firstLine + 2 + $headersSize + 4 + $bodySize;
@@ -289,8 +285,7 @@ final class SymfonyAccessLogDataMap implements AccessLogDataMap
             return $default;
         }
 
-        $strlen = function_exists('mb_strlen') ? 'mb_strlen' : 'strlen';
-        $firstLineSize = (int) $strlen($this->getResponseLine());
+        $firstLineSize = strlen($this->getResponseLine());
         $headerSize = $this->getHeadersSize($this->response->headers->all());
 
         return $firstLineSize + 2 + $headerSize + 4 + $bodySize;
@@ -382,8 +377,6 @@ final class SymfonyAccessLogDataMap implements AccessLogDataMap
      */
     private function getHeadersSize(array $headers): int
     {
-        $strlen = function_exists('mb_strlen') ? 'mb_strlen' : 'strlen';
-
         $allHeaders = [];
         foreach ($headers as $header => $value) {
             if (is_array($value)) {
@@ -396,6 +389,6 @@ final class SymfonyAccessLogDataMap implements AccessLogDataMap
             $allHeaders[] = sprintf('%s: %s', $header, $value);
         }
 
-        return (int) $strlen(implode("\r\n", $allHeaders));
+        return strlen(implode("\r\n", $allHeaders));
     }
 }

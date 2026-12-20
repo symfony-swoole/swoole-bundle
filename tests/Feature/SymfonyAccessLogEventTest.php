@@ -42,7 +42,7 @@ final class SymfonyAccessLogEventTest extends ServerTestCase
         });
 
         $this->assertStringContainsString(
-            'swoole.access_log.INFO: 127.0.0.1 - -',
+            'swoole.access_log.INFO: - 127.0.0.1 - -',
             file_get_contents($this->getVarDirectoryPath() . '/log/access_log.log')
         );
     }

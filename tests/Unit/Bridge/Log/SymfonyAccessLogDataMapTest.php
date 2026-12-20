@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter;
 use SwooleBundle\SwooleBundle\Bridge\Log\SymfonyAccessLogDataMap;
 use Symfony\Component\HttpFoundation\HeaderBag;
 use Symfony\Component\HttpFoundation\Request as HttpFoundationRequest;
@@ -78,6 +79,51 @@ final class SymfonyAccessLogDataMapTest extends TestCase
         $map = new SymfonyAccessLogDataMap(false)->setRequestResponse($this->request, $this->response);
 
         $this->assertEquals($expectedIp, $map->getClientIp());
+    }
+
+    /**
+     * @return iterable<array{?string, string}>
+     */
+    public static function provideLocalAddress(): iterable
+    {
+        yield 'IPv4' => ['192.0.2.1', '192.0.2.1'];
+        yield 'IPv6' => ['2001:db8::1', '2001:db8::1'];
+        yield 'missing' => [null, '-'];
+        yield 'invalid' => ['not-an-address', '-'];
+    }
+
+    #[DataProvider('provideLocalAddress')]
+    public function testLogsLocalAddressSeparatelyFromClientAddress(?string $serverAddress, string $expected): void
+    {
+        $this->request->server->set('REMOTE_ADDR', '203.0.113.7');
+        if ($serverAddress !== null) {
+            $this->request->server->set('SERVER_ADDR', $serverAddress);
+        }
+
+        $map = new SymfonyAccessLogDataMap()->setRequestResponse($this->request, $this->response);
+        $formatter = new SimpleAccessLogFormatter('%a %A');
+
+        $this->assertSame('203.0.113.7 ' . $expected, $formatter->format($map));
+    }
+
+    public function testLogsMessageSizesInBytes(): void
+    {
+        $body = 'žluťoučký kůň';
+        $request = new HttpFoundationRequest(server: [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/café',
+            'SERVER_PROTOCOL' => 'HTTP/1.1',
+            'HTTP_X_LABEL' => 'été',
+        ], content: $body);
+        $response = new HttpFoundationResponse($body, 200, [
+            'X-Label' => 'été',
+            'Cache-Control' => 'no-cache, private',
+            'Date' => 'Thu, 01 Jan 1970 00:00:00 GMT',
+        ]);
+        $map = new SymfonyAccessLogDataMap()->setRequestResponse($request, $response);
+        $formatter = new SimpleAccessLogFormatter('%B %b %I %O %S');
+
+        $this->assertSame('19 19 59 125 184', $formatter->format($map));
     }
 
     public function testGetRequestTimeAsRequestedByFormatterReturnsFormattedString(): void
