@@ -1,6 +1,6 @@
 {
     "name": "swoole-bundle/swoole-bundle",
-    "type": "library",
+    "type": "symfony-bundle",
     "description": "Open/Swoole Symfony Bundle",
     "keywords": [
         "PHP",
