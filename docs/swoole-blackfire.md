@@ -123,7 +123,7 @@ Tideways needs the Tideways PHP extension, which provides the class `Tideways\Pr
 
 1. Install the Tideways daemon and the PHP extension. Follow
    [Tideways' documentation](https://tideways.com/).
-2. Turn on Tideways, and give the service a name:
+2. Turn on Tideways. The service name is optional, and defaults to `web`:
 
     ```yaml
     # config/packages/swoole.yaml
