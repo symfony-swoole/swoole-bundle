@@ -384,7 +384,9 @@ final class StatefulServicesPass implements CompilerPassInterface
          *     config?: array<string, mixed>,
          * }> $compileProcessors
          */
-        $compileProcessors = array_merge(...array_reverse($compileProcessors));
+        // Run the highest priority first; processors of one priority keep the order of the list.
+        krsort($compileProcessors);
+        $compileProcessors = array_merge(...array_values($compileProcessors));
 
         foreach ($compileProcessors as $processorConfig) {
             /** @var CompileProcessor $processor */

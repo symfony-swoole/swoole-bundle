@@ -13,6 +13,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolCo
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\SimpleResetter;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestAppKernel;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyGhostExample;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\RecordingCompileProcessor;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -275,6 +276,34 @@ final class StatefulServicesPassTest extends TestCase
         );
 
         self::assertArrayNotHasKey(2, $container->getDefinition('services_resetter')->getArguments());
+    }
+
+    /**
+     * Processors run by priority, highest first, and in list order within one priority.
+     */
+    public function testCompileProcessorsRunByPriorityAndKeepTheirOrderWithinOne(): void
+    {
+        RecordingCompileProcessor::$processed = [];
+
+        $this->process(
+            static function (ContainerBuilder $container): void {
+                self::writeServicesResetter($container, []);
+            },
+            static function (ContainerBuilder $container): void {
+                $container->setParameter(ContainerConstants::PARAM_COROUTINES_COMPILE_PROCESSORS, [
+                    ['class' => RecordingCompileProcessor::class, 'priority' => -10, 'config' => ['name' => 'last']],
+                    ['class' => RecordingCompileProcessor::class, 'priority' => 100, 'config' => ['name' => 'first']],
+                    ['class' => RecordingCompileProcessor::class, 'config' => ['name' => 'zero-a']],
+                    ['class' => RecordingCompileProcessor::class, 'priority' => 0, 'config' => ['name' => 'zero-b']],
+                ]);
+            },
+        );
+
+        $processed = RecordingCompileProcessor::$processed;
+
+        self::assertSame('first', $processed[0]);
+        self::assertSame('last', $processed[count($processed) - 1]);
+        self::assertSame(['zero-a', 'zero-b'], array_slice($processed, -3, 2));
     }
 
     /**
