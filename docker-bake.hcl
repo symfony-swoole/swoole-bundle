@@ -11,8 +11,8 @@ variable "COMPOSER_AUTH" {
 }
 
 target "cli" {
-    cache-from = ["type=registry,ref=symfonywithswoole/swoole-bundle-cache:${PHP_VERSION}-{$SWOOLE}-cli"]
-    cache-to   = ["type=registry,ref=symfonywithswoole/swoole-bundle-cache:${PHP_VERSION}-{$SWOOLE}-cli,mode=max"]
+    cache-from = ["type=registry,ref=symfonywithswoole/swoole-bundle-cache:${PHP_VERSION}-${SWOOLE}-cli"]
+    cache-to   = ["type=registry,ref=symfonywithswoole/swoole-bundle-cache:${PHP_VERSION}-${SWOOLE}-cli,mode=max"]
     output     = ["type=registry"]
 }
 
