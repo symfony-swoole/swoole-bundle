@@ -108,7 +108,7 @@
         "symfony/mercure": "To give every coroutine a traced Mercure hub of its own when the profiler is on, so two publishes cannot write one trace.",
         "symfony/messenger": "For using Symfony Messenger Swoole Task Transport.",
         "blackfire/php-sdk": "To enable Blackfire monitoring (blackfire_monitoring)",
-        "swoole-bundle/resetter-bundle": "To be able to recover Doctrine Entity Managers from errors",
+        "swoole-bundle/resetter-bundle": "To keep Doctrine connections alive between requests. Required to use Doctrine with coroutines.",
         "symfony/error-handler": "To use Symfony Error Handler",
         "lisachenko/z-engine": "To be able to use coroutines.",
         "openswoole/core": "On OpenSwoole, to run long running commands in task workers (swoole.task_worker.commands). Ships OpenSwoole\\Core\\Coroutine\\WaitGroup, which the extension does not; swoole has its own and needs nothing."

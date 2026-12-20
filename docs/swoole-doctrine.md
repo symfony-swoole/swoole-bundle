@@ -42,7 +42,7 @@ Doctrine for concurrent requests:
 
 > [!IMPORTANT]
 > The bundle's Doctrine integration builds on the resetter bundle. With coroutines on, if DoctrineBundle is installed
-> and the resetter bundle is not, the container does not compile.
+> and the resetter bundle is not, the container does not compile, and the error names the package to install.
 
 ## What the resetter bundle adds
 
