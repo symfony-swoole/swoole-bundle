@@ -111,6 +111,17 @@ console: ## Run the test application's console, e.g. make console ARGS="debug:co
 serve: ## Run the test application's server on http://localhost:9501
 	docker compose run --rm -p 9501:9501 dev composer console -- swoole:server:run --host 0.0.0.0 --port 9501
 
+# The documentation site is built with VitePress, in a Node container of its own. Files it writes belong to you.
+DOCS_RUN := docker run --rm --init -u $(shell id -u):$(shell id -g) -e HOME=/tmp -v $(CURDIR)/docs:/docs -w /docs
+
+.PHONY: docs
+docs: ## Serve the documentation site on http://localhost:5173/swoole-bundle/, reloading as you edit docs/
+	$(DOCS_RUN) -p 5173:5173 node:24-alpine sh -c 'npm ci --no-audit --no-fund && npm run dev -- --port 5173'
+
+.PHONY: docs-build
+docs-build: ## Build the documentation site into docs/.vitepress/dist; fails on a link to a page that does not exist
+	$(DOCS_RUN) node:24-alpine sh -c 'npm ci --no-audit --no-fund && npm run build'
+
 .PHONY: down
 down: ## Stop MySQL and remove the containers
 	docker compose down --remove-orphans

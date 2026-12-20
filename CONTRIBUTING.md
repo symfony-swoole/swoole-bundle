@@ -168,6 +168,17 @@ configurations. `make serve` starts its server on <http://localhost:9501>, and `
 the bundle in an application of your own, the [demo](https://github.com/symfony-swoole/swoole-bundle-symfony-demo)
 runs on every supported PHP version and extension.
 
+## Changing the documentation
+
+The pages in `docs/` are the [documentation site](https://symfony-swoole.github.io/swoole-bundle/), built with
+[VitePress](https://vitepress.dev/) and published from `develop` on every push. `make docs` serves it on
+<http://localhost:5173/swoole-bundle/> and reloads as you edit, and `make docs-build` builds it the way CI does,
+failing on a link to a page that doesn't exist. Both run in a Node container; nothing needs installing.
+
+Write links between pages as relative links to the `.md` files, so they work on GitHub too. A link that leaves `docs/`,
+such as `../src/Server/HttpServer.php`, goes to the file on GitHub on the site. A new page needs an entry in the
+sidebar, in `docs/.vitepress/config.mts`.
+
 ## Creating a pull request
 
 1. [Fork this repository](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/fork-a-repo)
