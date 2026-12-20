@@ -9,11 +9,13 @@ use PHPUnit\Framework\TestCase;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Configuration;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\SwooleExtension;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\CommandGroupRunner;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\Exception\TooFewTaskWorkersForCommands;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\Exception\WorkerMaxRequestUnsupported;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\LongRunningCommandsWorkerStartHandler;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RaiseStopSignalOnTaskWorkerExit;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RaiseStopSignalOnWorkerShutdown;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RefuseMaxRequestWithBlockingCommands;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RefuseTooFewTaskWorkersForCommands;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\TaskWorkerCommands;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WorkerStopSignal;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -97,6 +99,56 @@ final class TaskWorkerCommandsConfigurationTest extends TestCase
             ['settings' => ['worker_count' => 1], 'commands' => ['first', 'second']],
             coroutinesEnabled: true,
         );
+    }
+
+    /**
+     * auto is the number of CPU cores of the machine the server runs on, so the container keeps it, and
+     * the server checks it against the groups when it starts.
+     */
+    public function testThatAutoIsLeftToTheServer(): void
+    {
+        $container = $this->load(
+            ['settings' => ['worker_count' => 'auto'], 'commands' => ['first', ['second-a', 'second-b']]],
+            coroutinesEnabled: true,
+        );
+
+        self::assertSame('auto', $this->taskWorkerSettings($container)['task_worker_count']);
+        self::assertSame(
+            2,
+            $container->getDefinition(RefuseTooFewTaskWorkersForCommands::class)->getArgument('$commandGroups'),
+        );
+    }
+
+    public function testThatAnEnvPlaceholderWorkerCountIsLeftToTheServer(): void
+    {
+        $container = $this->load(
+            ['settings' => ['worker_count' => '%env(int:TASK_WORKER_COUNT)%'], 'commands' => ['first']],
+            coroutinesEnabled: true,
+        );
+
+        self::assertTrue($container->hasDefinition(RefuseTooFewTaskWorkersForCommands::class));
+    }
+
+    public function testThatANumericStringWorkerCountIsCheckedAsANumber(): void
+    {
+        $this->expectException(TooFewTaskWorkersForCommands::class);
+        $this->expectExceptionMessage('raise worker_count to at least 2');
+
+        $this->load(
+            ['settings' => ['worker_count' => '1'], 'commands' => ['first', 'second']],
+            coroutinesEnabled: true,
+        );
+    }
+
+    public function testThatANumberIsNotCheckedAgainWhenTheServerStarts(): void
+    {
+        $container = $this->load(
+            ['settings' => ['worker_count' => 3], 'commands' => ['first', 'second']],
+            coroutinesEnabled: true,
+        );
+
+        self::assertSame(3, $this->taskWorkerCount($container));
+        self::assertFalse($container->hasDefinition(RefuseTooFewTaskWorkersForCommands::class));
     }
 
     /**
@@ -194,11 +246,19 @@ final class TaskWorkerCommandsConfigurationTest extends TestCase
 
     private function taskWorkerCount(ContainerBuilder $container): int
     {
+        return (int) $this->taskWorkerSettings($container)['task_worker_count'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function taskWorkerSettings(ContainerBuilder $container): array
+    {
         /** @var array<string, mixed> $settings */
         $settings = $container->getDefinition('SwooleBundle\SwooleBundle\Server\HttpServerConfiguration')
             ->getArgument(3);
 
-        return (int) $settings['task_worker_count'];
+        return $settings;
     }
 
     /**

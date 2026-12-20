@@ -46,11 +46,13 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Mime\MimeAddressValidatorInstaller;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\ApplicationCommandResolver;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\CommandGroupRunner;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\Exception\CommandNotRunnable;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\Exception\TooFewTaskWorkersForCommands;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\Exception\WorkerMaxRequestUnsupported;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\LongRunningCommandsWorkerStartHandler;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RaiseStopSignalOnTaskWorkerExit;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RaiseStopSignalOnWorkerShutdown;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RefuseMaxRequestWithBlockingCommands;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RefuseTooFewTaskWorkersForCommands;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\RunningCommand;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\StopCheck;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\StopMessengerWorkerOnShutdown;
@@ -146,7 +148,7 @@ use ZEngine\Core;
  * @phpstan-type TaskWorkerConfig = array{
  *   services: TaskWorkerServicesConfig,
  *   settings: array{
- *     worker_count: int|null,
+ *     worker_count: int|string|null,
  *   },
  *   commands?: array<int, list<string>>,
  * }
@@ -1108,16 +1110,17 @@ final class SwooleExtension extends Extension
      * EXPERIMENTAL. Registers the long running console command machinery.
      *
      * @param list<list<string>> $commandGroups one group per task worker
-     * @return int the task worker count the configured groups need
+     * @param int|string|null $workerCount a string while it is auto or an env placeholder
+     * @return int|string the task worker count: the one configured, else the number of groups
      * @see docs/swoole-task-worker-commands.md
      */
     private function configureTaskWorkerCommands(
         array $commandGroups,
-        ?int $workerCount,
+        int|string|null $workerCount,
         bool $coroutinesEnabled,
         int|string $workerMaxRequest,
         ContainerBuilder $container,
-    ): int {
+    ): int|string {
         $this->assertCommandGroupsRunnable($commandGroups, $coroutinesEnabled);
 
         if (!$coroutinesEnabled) {
@@ -1136,15 +1139,23 @@ final class SwooleExtension extends Extension
         $required = count($commandGroups);
         $workerCount ??= $required;
 
-        if ($workerCount < $required) {
-            throw new InvalidConfigurationException(sprintf(
-                'swoole.task_worker.commands configures %d task worker(s) but '
-                . 'swoole.task_worker.settings.worker_count is %d. Every command group needs a task '
-                . 'worker of its own, so raise worker_count to at least %d or remove some groups.',
-                $required,
-                $workerCount,
-                $required,
-            ));
+        if (is_string($workerCount) && ctype_digit($workerCount)) {
+            $workerCount = (int) $workerCount;
+        }
+
+        if (is_int($workerCount) && $workerCount < $required) {
+            throw TooFewTaskWorkersForCommands::forGroups($required, $workerCount);
+        }
+
+        if (is_string($workerCount)) {
+            // auto, or an env placeholder: a number only once the server runs, so it is checked then
+            $container->register(RefuseTooFewTaskWorkersForCommands::class)
+                ->setPublic(false)
+                ->setAutowired(false)
+                ->setAutoconfigured(false)
+                ->setArgument('$configuration', new Reference(HttpServerConfiguration::class))
+                ->setArgument('$commandGroups', $required)
+                ->addTag('swoole_bundle.server_configurator');
         }
 
         $container->register(WorkerStopSignal::class)
