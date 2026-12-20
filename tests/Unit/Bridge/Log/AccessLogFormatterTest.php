@@ -120,4 +120,48 @@ final class AccessLogFormatterTest extends TestCase
 
         $this->assertEquals($expected, $message);
     }
+
+    /**
+     * %b, %H, %m and %S are directives of the log format too. Inside %{...}t they belong to the time format.
+     */
+    public function testTheTimeFormatIsPassedOnWhole(): void
+    {
+        $dataMap = $this->createMock(AccessLogDataMap::class);
+        $dataMap->expects($this->once())
+            ->method('getRequestTime')
+            ->with('%d/%b/%Y %H:%M:%S %m')
+            ->willReturn('[03/Feb/2026 14:05:06 02]');
+        $dataMap->expects($this->never())->method('getResponseBodySize');
+        $dataMap->expects($this->never())->method('getProtocol');
+        $dataMap->expects($this->never())->method('getMethod');
+        $dataMap->expects($this->never())->method('getTransferredSize');
+
+        $message = new SimpleAccessLogFormatter('%{%d/%b/%Y %H:%M:%S %m}t')->format($dataMap);
+
+        self::assertSame('[03/Feb/2026 14:05:06 02]', $message);
+    }
+
+    /**
+     * A value in the log is the client's to choose, and is written as it is.
+     */
+    public function testValuesAreNotReadForDirectives(): void
+    {
+        $dataMap = $this->createMock(AccessLogDataMap::class);
+        $dataMap->method('getPath')->willReturn('/%{Authorization}i/%m');
+        $dataMap->expects($this->never())->method('getRequestHeader');
+        $dataMap->expects($this->never())->method('getMethod');
+
+        self::assertSame('/%{Authorization}i/%m', new SimpleAccessLogFormatter('%U')->format($dataMap));
+    }
+
+    /**
+     * %% is a percent sign, and what follows it is text, even when it looks like the rest of a directive.
+     */
+    public function testAnEscapedPercentSignStartsNoDirective(): void
+    {
+        $dataMap = $this->createMock(AccessLogDataMap::class);
+        $dataMap->expects($this->never())->method('getRequestHeader');
+
+        self::assertSame('100%{Referer}i', new SimpleAccessLogFormatter('100%%{Referer}i')->format($dataMap));
+    }
 }

@@ -39,49 +39,62 @@ final class StrftimeToICUFormatMap
         return static function (array $matches) use ($requestTime): string {
             Assertion::keyExists($matches, 'token');
 
-            return match (true) {
-                $matches['token'] === '%a' => 'eee',
-                $matches['token'] === '%A' => 'eeee',
-                $matches['token'] === '%b' => 'MMM',
-                $matches['token'] === '%B' => 'MMMM',
-                $matches['token'] === '%C' => 'yy',
-                $matches['token'] === '%d' => 'dd',
-                $matches['token'] === '%D' => 'MM/dd/yy',
-                $matches['token'] === '%e' => ' d',
-                $matches['token'] === '%F' => 'y-MM-dd',
-                $matches['token'] === '%g' => 'yy',
-                $matches['token'] === '%G' => 'y',
-                $matches['token'] === '%h' => 'MMM',
-                $matches['token'] === '%H' => 'HH',
-                $matches['token'] === '%I' => 'KK',
-                $matches['token'] === '%j' => 'D',
-                $matches['token'] === '%k' => ' H',
-                $matches['token'] === '%l' => ' h',
-                $matches['token'] === '%m' => 'MM',
-                $matches['token'] === '%M' => 'mm',
-                $matches['token'] === '%p' => 'a',
-                $matches['token'] === '%P' => 'a',
-                $matches['token'] === '%r' => ' h:mm:ss a',
-                $matches['token'] === '%R' => 'HH:mm',
-                $matches['token'] === '%S' => 'ss',
-                $matches['token'] === '%s' => (string) $requestTime->getTimestamp(),
-                $matches['token'] === '%T' => 'HH:mm:ss',
-                $matches['token'] === '%u' => 'e',
-                $matches['token'] === '%U' => 'ww',
-                $matches['token'] === '%w' => 'c',
-                $matches['token'] === '%W' => 'ww',
-                $matches['token'] === '%V' => 'ww',
-                $matches['token'] === '%y' => 'yy',
-                $matches['token'] === '%Y' => 'y',
-                $matches['token'] === '%z' => 'xx',
-                $matches['token'] === '%Z' => 'z',
+            $token = $matches['token'];
+            Assertion::string($token);
+
+            return match ($token) {
+                '%a' => 'eee',
+                '%A' => 'eeee',
+                '%b', '%h' => 'MMM',
+                '%B' => 'MMMM',
+                '%C' => sprintf('%02d', intdiv((int) $requestTime->format('Y'), 100)),
+                '%d' => 'dd',
+                '%D' => 'MM/dd/yy',
+                '%e' => sprintf('%2d', (int) $requestTime->format('j')),
+                '%F' => 'y-MM-dd',
+                '%g' => sprintf('%02d', (int) $requestTime->format('o') % 100),
+                '%G' => $requestTime->format('o'),
+                '%H' => 'HH',
+                '%I' => 'hh',
+                '%j' => 'DDD',
+                '%k' => sprintf('%2d', (int) $requestTime->format('G')),
+                '%l' => sprintf('%2d', (int) $requestTime->format('g')),
+                '%m' => 'MM',
+                '%M' => 'mm',
+                '%p', '%P' => 'a',
+                '%r' => 'hh:mm:ss a',
+                '%R' => 'HH:mm',
+                '%S' => 'ss',
+                '%s' => (string) $requestTime->getTimestamp(),
+                '%T' => 'HH:mm:ss',
+                '%u' => $requestTime->format('N'),
+                '%U' => self::weekOfYear($requestTime, firstDay: 0),
+                '%V' => $requestTime->format('W'),
+                '%w' => $requestTime->format('w'),
+                '%W' => self::weekOfYear($requestTime, firstDay: 1),
+                '%y' => 'yy',
+                '%Y' => 'y',
+                '%z' => 'xx',
+                '%Z' => 'z',
                 default => throw new RuntimeException(
                     sprintf(
                         'The request time format token "%s" is unsupported; please use ICU Date/Time format codes',
-                        $matches['token']
+                        $token
                     )
                 ),
             };
         };
+    }
+
+    /**
+     * Week of the year as strftime's %U (weeks start on Sunday, firstDay 0) and %W (on Monday, firstDay 1)
+     * count it: the days before the first such day of the year are in week 00.
+     */
+    private static function weekOfYear(DateTimeInterface $requestTime, int $firstDay): string
+    {
+        $dayOfYear = (int) $requestTime->format('z');
+        $daysSinceFirstDay = ((int) $requestTime->format('w') - $firstDay + 7) % 7;
+
+        return sprintf('%02d', intdiv($dayOfYear + 7 - $daysSinceFirstDay, 7));
     }
 }
