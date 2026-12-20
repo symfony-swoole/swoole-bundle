@@ -230,48 +230,46 @@ letter as a pattern letter, so put literal text in single quotes:
 %{end:y-MM-dd'T'HH:mm:ssxxx}t     [2026-12-20T10:04:05+00:00]
 ```
 
-The bundle also translates `strftime` tokens to ICU, as the following table shows. Most of them do not reach
-the translation. The bundle replaces the [directives without a parameter](#directives-without-a-parameter)
-first, in the whole format, `%{FORMAT}t` included. A token such as `%b` or `%H` is therefore written as that
-directive's value, the body size or the protocol. The last column says which tokens you can use.
+The bundle also translates `strftime` tokens to ICU, so a format such as `%{%d/%b/%Y:%H:%M:%S %z}t` writes what
+`strftime` would. Text around the tokens is still read as an ICU pattern, so quote ASCII letters:
+`%{%Y-%m-%d'T'%H:%M:%S%z}t`. Where ICU has no pattern for a token, the bundle writes the token's value at the time
+of the request. The time zone is PHP's default time zone.
 
-| `strftime` token | ICU pattern | Meaning | Usable in `%{FORMAT}t` |
-| --- | --- | --- | --- |
-| `%a` | `eee` | Abbreviated weekday name | No, read as `%a` |
-| `%A` | `eeee` | Full weekday name | No, read as `%A` |
-| `%b` | `MMM` | Abbreviated month name | No, read as `%b` |
-| `%B` | `MMMM` | Full month name | No, read as `%B` |
-| `%C` | `yy` | Two-digit year, not the century | Yes |
-| `%d` | `dd` | Day of the month, `01` to `31` | Yes |
-| `%D` | `MM/dd/yy` | Month, day and two-digit year | No, read as `%D` |
-| `%e` | ` d` | A space, then the day of the month without a leading zero | Yes |
-| `%F` | `y-MM-dd` | Year, month and day | Yes |
-| `%g` | `yy` | Two-digit year | Yes |
-| `%G` | `y` | Year | Yes |
-| `%h` | `MMM` | Abbreviated month name | No, read as `%h` |
-| `%H` | `HH` | Hour, `00` to `23` | No, read as `%H` |
-| `%I` | `KK` | Hour, `00` to `11` | No, read as `%I` |
-| `%j` | `D` | Day of the year, without leading zeros | Yes |
-| `%k` | ` H` | A space, then the hour, `0` to `23` | No, read as `%k` |
-| `%l` | ` h` | A space, then the hour, `1` to `12` | No, read as `%l` |
-| `%m` | `MM` | Month, `01` to `12` | No, read as `%m` |
-| `%M` | `mm` | Minute | Yes |
-| `%p` | `a` | AM or PM marker of the locale | No, read as `%p` |
-| `%P` | `a` | AM or PM marker of the locale, not in lowercase | No, read as `%P` |
-| `%r` | ` h:mm:ss a` | A space, then the time with an AM or PM marker | No, read as `%r` |
-| `%R` | `HH:mm` | Hour and minute | No, read as `%R` |
-| `%s` | The Unix time | The Unix time, as digits | No, read as `%s` |
-| `%S` | `ss` | Second | No, read as `%S` |
-| `%T` | `HH:mm:ss` | Hour, minute and second | No, read as `%T` |
-| `%u` | `e` | Day of the week as a number, in the order of the locale | No, read as `%u` |
-| `%U` | `ww` | Week of the year | No, read as `%U` |
-| `%V` | `ww` | Week of the year | No, read as `%V` |
-| `%w` | `c` | Day of the week as a number, in the order of the locale | Yes |
-| `%W` | `ww` | Week of the year | Yes |
-| `%y` | `yy` | Two-digit year | Yes |
-| `%Y` | `y` | Year | Yes |
-| `%z` | `xx` | UTC offset, as `+0000` | Yes |
-| `%Z` | `z` | Time zone abbreviation | Yes |
+| `strftime` token | Writes |
+| --- | --- |
+| `%a` | Abbreviated weekday name, ICU `eee` |
+| `%A` | Full weekday name, ICU `eeee` |
+| `%b`, `%h` | Abbreviated month name, ICU `MMM` |
+| `%B` | Full month name, ICU `MMMM` |
+| `%C` | Century, `20` |
+| `%d` | Day of the month, `01` to `31` |
+| `%D` | Month, day and two-digit year, as `02/03/26` |
+| `%e` | Day of the month, `1` to `31`, padded with a space to two characters |
+| `%F` | Year, month and day, as `2026-02-03` |
+| `%g` | Two-digit ISO 8601 week-based year |
+| `%G` | ISO 8601 week-based year |
+| `%H` | Hour, `00` to `23` |
+| `%I` | Hour, `01` to `12` |
+| `%j` | Day of the year, `001` to `366` |
+| `%k` | Hour, `0` to `23`, padded with a space to two characters |
+| `%l` | Hour, `1` to `12`, padded with a space to two characters |
+| `%m` | Month, `01` to `12` |
+| `%M` | Minute, `00` to `59` |
+| `%p`, `%P` | AM or PM marker of the locale, ICU `a`. `%P` is not in lowercase. |
+| `%r` | Time with an AM or PM marker, as `02:05:06 PM` |
+| `%R` | Hour and minute, as `14:05` |
+| `%s` | Unix time in seconds |
+| `%S` | Second, `00` to `59` |
+| `%T` | Hour, minute and second, as `14:05:06` |
+| `%u` | ISO 8601 day of the week, `1` (Monday) to `7` (Sunday) |
+| `%U` | Week of the year, `00` to `53`, with weeks from Sunday. Days before the first Sunday are in week `00`. |
+| `%V` | ISO 8601 week of the year, `01` to `53` |
+| `%w` | Day of the week, `0` (Sunday) to `6` (Saturday) |
+| `%W` | Week of the year, `00` to `53`, with weeks from Monday. Days before the first Monday are in week `00`. |
+| `%y` | Two-digit year |
+| `%Y` | Year |
+| `%z` | UTC offset, as `+0000` |
+| `%Z` | Time zone abbreviation, ICU `z` |
 
-The tokens `%c` and `%x` have no ICU equivalent. A format that contains one of them throws a `RuntimeException`
-for every request. `%X` is read as the directive `%X` and writes `-`.
+The tokens `%c`, `%x` and `%X` have no ICU equivalent. A format that contains one of them throws a
+`RuntimeException` for every request.

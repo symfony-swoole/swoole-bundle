@@ -20,11 +20,14 @@ final class StrftimeToICUFormatMapTest extends TestCase
         );
     }
 
+    /**
+     * The tokens that ICU has no pattern for come out as their value at that moment, 2023-11-14 22:13:20 UTC.
+     */
     public function testMapsEverySupportedToken(): void
     {
         $this->assertSame(
-            'eee eeee MMM MMMM yy dd MM/dd/yy  d y-MM-dd yy y MMM HH KK D  H  h MM mm a a '
-            . ' h:mm:ss a HH:mm ss 1700000000 HH:mm:ss e ww c ww ww yy y xx z',
+            'eee eeee MMM MMMM 20 dd MM/dd/yy 14 y-MM-dd 23 2023 MMM HH hh DDD 22 10 MM mm a a '
+            . 'hh:mm:ss a HH:mm ss 1700000000 HH:mm:ss 2 46 2 46 46 yy y xx z',
             StrftimeToICUFormatMap::mapStrftimeToICU(
                 '%a %A %b %B %C %d %D %e %F %g %G %h %H %I %j %k %l %m %M %p %P %r %R %S %s '
                 . '%T %u %U %w %W %V %y %Y %z %Z',
