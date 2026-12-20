@@ -7,6 +7,8 @@
 
 Symfony integration with [Open Swoole](https://openswoole.com/) and [Swoole](https://wiki.swoole.com/en/#/) to speed up your applications.
 
+**Documentation: [symfony-swoole.github.io/swoole-bundle](https://symfony-swoole.github.io/swoole-bundle/)**
+
 | Sponsored by:                         |                                                                                                 |
 |---------------------------------------|-------------------------------------------------------------------------------------------------|
 | [Blackfire.io](https://blackfire.io/) | [<img src="docs/img/blackfire-io.png" width="100" alt="Blackfire.io"/>](https://blackfire.io/)  |

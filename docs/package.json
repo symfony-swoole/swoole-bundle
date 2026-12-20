@@ -1,0 +1,14 @@
+{
+    "name": "swoole-bundle-docs",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vitepress dev --host 0.0.0.0",
+        "build": "vitepress build",
+        "preview": "vitepress preview --host 0.0.0.0"
+    },
+    "devDependencies": {
+        "github-slugger": "^2.0.0",
+        "vitepress": "^1.6.4"
+    }
+}
