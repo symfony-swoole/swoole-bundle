@@ -8,6 +8,7 @@ use Override;
 use SwooleBundle\SwooleBundle\Server\Runtime\HMR\ContainerFreshness;
 use SwooleBundle\SwooleBundle\Server\Runtime\Watch\FileWatcher;
 use SwooleBundle\SwooleBundle\Server\Runtime\Watch\ProcessStopper;
+use SwooleBundle\SwooleBundle\Server\Runtime\Watch\ServerProcess;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\SignalableCommandInterface;
 use Symfony\Component\Console\Input\InputArgument;
@@ -15,6 +16,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
@@ -41,7 +43,7 @@ final class ServerWatchCommand extends Command implements SignalableCommandInter
      */
     private const string DEFAULT_CONSOLE = 'bin/console';
 
-    private ?Process $server = null;
+    private ?ServerProcess $server = null;
 
     private bool $stopping = false;
 
@@ -90,7 +92,7 @@ final class ServerWatchCommand extends Command implements SignalableCommandInter
     public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
         // Only the flag. With async signals this runs between any two opcodes of whatever the loop is
-        // doing - including the middle of Process::isRunning() on this very server - so stopping the
+        // doing - including the middle of ServerProcess::isRunning() on this very server - so stopping the
         // server from here closed it under a call still using it, and that call resumed into
         // proc_get_status(null). The loop looks at the flag every 50ms and stops the server itself, on
         // its way out, where nothing is half way through using it.
@@ -259,31 +261,44 @@ final class ServerWatchCommand extends Command implements SignalableCommandInter
         return self::SUCCESS;
     }
 
-    private function startServer(OutputInterface $output): Process
+    /**
+     * The server writes to this command's own streams, not through it: see {@see ServerProcess} for what
+     * relaying its output cost. What it prints is passed on as it is either way - it is not this command's to
+     * format.
+     */
+    private function startServer(OutputInterface $output): ServerProcess
     {
-        $process = new Process(
-            [PHP_BINARY, $this->consolePath(), 'swoole:server:run', ...$this->serverArgs],
+        $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+
+        return ServerProcess::start(
+            [PHP_BINARY, $this->consolePath(), 'swoole:server:run', ...array_values($this->serverArgs)],
             $this->projectDir,
             [
                 'APP_ENV' => $this->kernelEnvironment,
                 'APP_DEBUG' => $this->kernelDebug ? '1' : '0',
             ],
+            self::fileOf($output, STDOUT),
+            self::fileOf($errorOutput, STDERR),
         );
-        $process->setTimeout(null);
-        // Passed on as it is: what a server prints is not this command's to format. A log line holding a "<" - a
-        // binary query parameter is enough - is otherwise read as a style tag, and one naming no style throws, in the
-        // middle of the loop that supervises the server.
-        $process->start(static function (string $type, string $buffer) use ($output): void {
-            if ($type === Process::ERR && $output instanceof ConsoleOutputInterface) {
-                $output->getErrorOutput()->write($buffer, false, OutputInterface::OUTPUT_RAW);
+    }
 
-                return;
-            }
+    /**
+     * The stream an output writes to, where a child process can be given it: one backed by a file descriptor -
+     * the console, a pipe, a file - and not one living in this process's memory, which a test's output does.
+     * Where it cannot, the server writes to this process's own stream instead.
+     *
+     * @param resource $fallback
+     * @return resource
+     */
+    private static function fileOf(OutputInterface $output, $fallback)
+    {
+        if (!$output instanceof StreamOutput) {
+            return $fallback;
+        }
 
-            $output->write($buffer, false, OutputInterface::OUTPUT_RAW);
-        });
+        $stream = $output->getStream();
 
-        return $process;
+        return stream_get_meta_data($stream)['stream_type'] === 'STDIO' ? $stream : $fallback;
     }
 
     /**

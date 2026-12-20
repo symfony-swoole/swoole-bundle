@@ -141,6 +141,8 @@ whole server, so every change takes effect. It works in this way:
   running server up and waits until you save a fixed file.
 - It passes `APP_ENV` and `APP_DEBUG` to the server, so `bin/console --env=dev swoole:server:watch` starts the
   server in the `dev` environment.
+- The server writes to the watcher's own standard output and error, not through the watcher. Its logs reach the
+  terminal or `docker logs` as they would from `swoole:server:run`, however much it logs.
 
 To watch other directories or poll more often, set `--path` and `--interval`. To pass options to
 `swoole:server:run`, write them after `--`. The server gets them again on every restart:

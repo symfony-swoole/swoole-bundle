@@ -42,7 +42,7 @@ final readonly class ProcessStopper
      * @param float $timeout seconds the process is given before it is taken apart by force
      * @return list<int> pids that outlived the stop and were killed
      */
-    public function stop(Process $process, float $timeout): array
+    public function stop(Process|ServerProcess $process, float $timeout): array
     {
         $pid = $process->getPid();
         $tree = $pid === null ? [] : $this->tree->of($pid);
