@@ -24,6 +24,7 @@ use SwooleBundle\SwooleBundle\Server\Config\Sockets;
  *   package_max_length?: string,
  *   worker_max_request: int,
  *   worker_max_request_grace?: int,
+ *   max_request_grace?: int,
  *   worker_max_wait_time?: int,
  *   dispatch_mode?: int|string,
  *   enable_coroutine?: bool,

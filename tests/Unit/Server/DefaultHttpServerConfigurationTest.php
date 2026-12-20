@@ -32,6 +32,16 @@ final class DefaultHttpServerConfigurationTest extends TestCase
         self::assertSame(self::PID_FILE, $configuration->getSwooleSettings()['pid_file']);
     }
 
+    public function testPassesWorkerMaxRequestGraceToSwoole(): void
+    {
+        $configuration = $this->makeConfiguration(settings: [
+            'worker_max_request' => 1000,
+            'worker_max_request_grace' => 100,
+        ]);
+
+        self::assertSame(100, $configuration->getSwooleSettings()['max_request_grace']);
+    }
+
     public function testTranslatesDispatchModeToItsSwooleValue(): void
     {
         $configuration = $this->makeConfiguration(settings: ['dispatch_mode' => 'preemptive']);
