@@ -186,6 +186,48 @@ final class SymfonyAccessLogDataMapTest extends TestCase
         self::assertSame('[ 0|12]', $this->requestTimeInUtc('2026-01-01T00:00:00Z', '%k|%l'));
     }
 
+    public function testLocalIpIsNotTheClientsAddress(): void
+    {
+        $this->request->server = new ServerBag(['REMOTE_ADDR' => '203.0.113.7']);
+        $map = new SymfonyAccessLogDataMap(false)->setRequestResponse($this->request, $this->response);
+
+        self::assertSame('-', $map->getLocalIp());
+    }
+
+    public function testLocalIpIsTheServerAddress(): void
+    {
+        $this->request->server = new ServerBag(['REMOTE_ADDR' => '203.0.113.7', 'SERVER_ADDR' => '10.0.0.5']);
+        $map = new SymfonyAccessLogDataMap(false)->setRequestResponse($this->request, $this->response);
+
+        self::assertSame('10.0.0.5', $map->getLocalIp());
+    }
+
+    /**
+     * 13 characters, 19 bytes in UTF-8.
+     */
+    public function testSizesAreInBytes(): void
+    {
+        $body = 'žluťoučký kůň';
+        $request = HttpFoundationRequest::create(
+            '/',
+            'POST',
+            server: ['SERVER_PROTOCOL' => 'HTTP/1.1'],
+            content: $body,
+        );
+        $request->headers->replace(['x-name' => 'kůň']);
+        $response = new HttpFoundationResponse($body, 200, ['x-name' => 'kůň']);
+        $response->headers->remove('cache-control');
+        $map = new SymfonyAccessLogDataMap(false)->setRequestResponse($request, $response);
+        // Symfony adds a date header of its own, all ASCII
+        $dateHeaderSize = strlen("\r\ndate: " . $response->headers->get('date'));
+
+        self::assertSame('19', $map->getResponseBodySize('-'));
+        // "POST / HTTP/1.1" CRLF "x-name: kůň" (13 bytes) CRLF CRLF body
+        self::assertSame(15 + 2 + 13 + 4 + 19, $map->getRequestMessageSize());
+        // "HTTP/1.1 200 OK" CRLF "x-name: kůň" CRLF "date: ..." CRLF CRLF body
+        self::assertSame(15 + 2 + 13 + $dateHeaderSize + 4 + 19, $map->getResponseMessageSize());
+    }
+
     public function testGetServerNameReturnsHostname(): void
     {
         $map = new SymfonyAccessLogDataMap(false);
