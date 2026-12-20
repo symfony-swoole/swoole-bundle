@@ -115,7 +115,7 @@ final class SerialQueue
      *
      * Called from the consumer itself the task simply runs - it is already in the right place, and queueing
      * it up behind the payload currently being consumed would wait for something that cannot happen until
-     * this call returns. Monolog does exactly that: resetting a stream handler closes it.
+     * this call returns. Monolog does exactly that: a rotating file handler closes its stream from its write().
      *
      * @param Closure(): void $task
      */

@@ -10,6 +10,8 @@ use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler as OriginalStreamHandler;
 use Monolog\Level;
 use Monolog\LogRecord;
+use Monolog\Processor\ProcessorInterface;
+use Monolog\ResettableInterface;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use Swoole\Coroutine\Scheduler;
@@ -347,6 +349,63 @@ final class CoroutineSafeWritesTest extends TestCase
         self::assertIsResource($streams[0]);
         self::assertSame([$streams[0], $streams[0]], [$streams[1], $streams[2]]);
         self::assertSame(['before', 'after'], $this->readLines($logFile));
+    }
+
+    /**
+     * Monolog's reset() is the processors' reset and a close, and the close is left out. The processors run in
+     * the coroutine that logs, so nothing of the reset belongs to the consumer: handing it over only made each
+     * request wait for every line queued before it to be written out first.
+     */
+    public function testAResetResetsTheProcessorsInTheCoroutineAskingForIt(): void
+    {
+        $swoole = $this->swoole();
+        $handler = new StreamHandler(sprintf('%s/processors.log', $this->logDir), Level::Debug);
+        $handler->setSwoole($swoole);
+        $handler->setFormatter(new LineFormatter("%message%\n"));
+        /** @var ArrayObject<int, int> $resetIn */
+        $resetIn = new ArrayObject();
+        $handler->pushProcessor(new class ($swoole, $resetIn) implements ProcessorInterface, ResettableInterface {
+            /**
+             * @param ArrayObject<int, int> $resetIn
+             */
+            public function __construct(
+                private readonly Swoole $swoole,
+                private readonly ArrayObject $resetIn,
+            ) {}
+
+            public function __invoke(LogRecord $record): LogRecord
+            {
+                return $record;
+            }
+
+            public function reset(): void
+            {
+                $this->resetIn[] = $this->swoole->getCoroutineId();
+            }
+        });
+        /** @var ArrayObject<int, int> $askedIn */
+        $askedIn = new ArrayObject();
+
+        $swoole->enableCoroutines();
+
+        try {
+            $scheduler = new Scheduler();
+            $scheduler->add(static function () use ($handler, $swoole, $askedIn): void {
+                // a consumer exists from here on
+                $handler->handle(self::newRecord('before'));
+                usleep(20_000);
+
+                $askedIn[] = $swoole->getCoroutineId();
+                $handler->reset();
+            });
+            $scheduler->start();
+        } finally {
+            $swoole->disableCoroutines();
+        }
+
+        $handler->close();
+
+        self::assertSame($askedIn->getArrayCopy(), $resetIn->getArrayCopy());
     }
 
     /**
