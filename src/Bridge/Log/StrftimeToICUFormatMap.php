@@ -7,7 +7,6 @@ namespace SwooleBundle\SwooleBundle\Bridge\Log;
 use Assert\Assertion;
 use DateTimeInterface;
 use RuntimeException;
-use Webmozart\Assert\Assert;
 
 /**
  * Translate a strftime format to an ICU date/time format.
@@ -38,7 +37,7 @@ final class StrftimeToICUFormatMap
     private static function generateMapCallback(DateTimeInterface $requestTime): callable
     {
         return static function (array $matches) use ($requestTime): string {
-            Assert::keyExists($matches, 'token');
+            Assertion::keyExists($matches, 'token');
 
             return match (true) {
                 $matches['token'] === '%a' => 'eee',

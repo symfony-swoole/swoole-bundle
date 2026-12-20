@@ -20,6 +20,19 @@ final class StrftimeToICUFormatMapTest extends TestCase
         );
     }
 
+    public function testMapsEverySupportedToken(): void
+    {
+        $this->assertSame(
+            'eee eeee MMM MMMM yy dd MM/dd/yy  d y-MM-dd yy y MMM HH KK D  H  h MM mm a a '
+            . ' h:mm:ss a HH:mm ss 1700000000 HH:mm:ss e ww c ww ww yy y xx z',
+            StrftimeToICUFormatMap::mapStrftimeToICU(
+                '%a %A %b %B %C %d %D %e %F %g %G %h %H %I %j %k %l %m %M %p %P %r %R %S %s '
+                . '%T %u %U %w %W %V %y %Y %z %Z',
+                new DateTimeImmutable('@1700000000')
+            )
+        );
+    }
+
     public function testDoesNotReplaceICUFormats(): void
     {
         $this->assertSame(
