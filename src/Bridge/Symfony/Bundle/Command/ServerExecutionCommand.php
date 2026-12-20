@@ -126,6 +126,13 @@ abstract class ServerExecutionCommand extends Command
             )
             ->addOption('api', null, InputOption::VALUE_NONE, 'Enable API Server')
             ->addOption(
+                'api-host',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Host name to bind the API Server to',
+                $this->parameterBag->get('swoole.http_server.api.host')
+            )
+            ->addOption(
                 'api-port',
                 null,
                 InputOption::VALUE_REQUIRED,
@@ -219,9 +226,12 @@ abstract class ServerExecutionCommand extends Command
         if ((bool) $input->getOption('api') || $sockets->hasApiSocket()) {
             /** @var string $apiPort */
             $apiPort = $input->getOption('api-port');
+            /** @var string|null $apiHost */
+            $apiHost = $input->getOption('api-host');
             Assertion::numeric($apiPort, 'Port must be a number.');
+            Assertion::string($apiHost, 'Host must be a string.');
 
-            $sockets->changeApiSocket(new Socket('0.0.0.0', (int) $apiPort));
+            $sockets->changeApiSocket(new Socket($apiHost, (int) $apiPort));
         }
 
         if (!filter_var($input->getOption('serve-static'), FILTER_VALIDATE_BOOLEAN)) {
