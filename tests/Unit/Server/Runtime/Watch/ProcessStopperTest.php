@@ -160,6 +160,56 @@ final class ProcessStopperTest extends TestCase
     }
 
     /**
+     * swoole:server:stop --no-delay: the whole tree goes at once, without being asked to stop first.
+     */
+    public function testThatAServerKilledByItsPidIsKilledWhole(): void
+    {
+        // well behaved, so that only the SIGKILL could have taken the child down with the parent
+        $process = $this->startTree(ignoresTermination: false);
+        $pid = $process->getPid();
+        self::assertIsInt($pid);
+        $tree = new ProcessTree()->of($pid);
+        self::assertCount(2, $tree);
+
+        $killed = new ProcessStopper()->killPid($pid);
+
+        self::assertEqualsCanonicalizing($tree, $killed);
+        self::assertSame(
+            [],
+            array_values(array_filter($tree, new ProcessTree()->isRunning(...))),
+            'Part of the tree outlived the kill, and would hold the port the next server binds.',
+        );
+    }
+
+    /**
+     * Without /proc nothing is known of the tree but the master, so the master is what is killed.
+     */
+    public function testThatWithoutProcTheMasterIsKilled(): void
+    {
+        $process = $this->startTree(ignoresTermination: true);
+        $pid = $process->getPid();
+        self::assertIsInt($pid);
+        $tree = new ProcessTree()->of($pid);
+
+        $killed = new ProcessStopper(new ProcessTree($this->directory . '/no-proc'))->killPid($pid);
+
+        new ProcessTree()->kill($tree, 9);
+
+        self::assertSame([$pid], $killed);
+        self::assertFalse(new ProcessTree()->isRunning($pid), 'The master outlived the kill.');
+    }
+
+    public function testThatAPidThatIsGoneIsNotKilled(): void
+    {
+        $process = $this->startTree(ignoresTermination: false);
+        $pid = $process->getPid();
+        self::assertIsInt($pid);
+        new ProcessStopper()->stopPid($pid, 5.0);
+
+        self::assertSame([], new ProcessStopper()->killPid($pid));
+    }
+
+    /**
      * Builds a parent with one child. The parent optionally ignores SIGTERM, which is what makes
      * Process::stop() fall through to SIGKILL - the signal the parent cannot pass on.
      */

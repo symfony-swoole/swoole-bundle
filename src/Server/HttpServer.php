@@ -15,6 +15,7 @@ use SwooleBundle\SwooleBundle\Server\Exception\NotRunningException;
 use SwooleBundle\SwooleBundle\Server\Exception\PortUnavailableException;
 use SwooleBundle\SwooleBundle\Server\Exception\UnexpectedPortException;
 use SwooleBundle\SwooleBundle\Server\Exception\UninitializedException;
+use SwooleBundle\SwooleBundle\Server\Runtime\Watch\ProcessStopper;
 use Throwable;
 
 /**
@@ -41,6 +42,7 @@ final class HttpServer
     public function __construct(
         private readonly HttpServerConfiguration $configuration,
         private bool $running = false,
+        private readonly ProcessStopper $processStopper = new ProcessStopper(),
     ) {
         $this->signalTerminate = defined('SIGTERM') ? (int) constant('SIGTERM') : 15;
         $this->signalReload = defined('SIGUSR1') ? (int) constant('SIGUSR1') : 10;
@@ -182,8 +184,21 @@ final class HttpServer
         throw PortUnavailableException::fortPort($port);
     }
 
+    /**
+     * With ext-posix, the server is the master and everything below it, and all of it is given the
+     * timeout. Killing the master alone would leave its manager and workers running on Swoole, and the
+     * port bound.
+     *
+     * @see ProcessStopper::stopPid()
+     */
     private function gracefulSignalShutdown(int $masterPid, float $timeoutSeconds): void
     {
+        if (function_exists('posix_kill')) {
+            $this->processStopper->stopPid($masterPid, $timeoutSeconds);
+
+            return;
+        }
+
         Process::kill($masterPid, $this->signalTerminate);
 
         $start = $now = microtime(true);
@@ -200,8 +215,17 @@ final class HttpServer
         Process::kill($masterPid, $this->signalKill);
     }
 
+    /**
+     * @see ProcessStopper::killPid()
+     */
     private function immediateSignalShutdown(int $masterPid): void
     {
+        if (function_exists('posix_kill')) {
+            $this->processStopper->killPid($masterPid);
+
+            return;
+        }
+
         Process::kill($masterPid, $this->signalKill);
     }
 }

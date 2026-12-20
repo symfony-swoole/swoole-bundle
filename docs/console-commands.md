@@ -155,7 +155,7 @@ bin/console swoole:server:stop [--pid-file=PID-FILE] [--no-delay]
 | Argument or option | Default | Description |
 | --- | --- | --- |
 | `--pid-file` | `%kernel.project_dir%/var/swoole.pid` | The pid file to read the master process id from. |
-| `--no-delay` | Off | Kills the master process at once, without the graceful shutdown. |
+| `--no-delay` | Off | Kills the server at once, without the graceful shutdown. |
 
 ```bash
 bin/console swoole:server:stop
@@ -163,8 +163,11 @@ bin/console swoole:server:stop --no-delay
 ```
 
 The command sends `SIGTERM` to the master process. It waits up to 10 seconds
-(`HttpServer::GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS`) for the server to stop, and then sends `SIGKILL`. With
-`--no-delay`, it sends `SIGKILL` at once.
+(`HttpServer::GRACEFUL_SHUTDOWN_TIMEOUT_SECONDS`) for the server's processes to stop, and then sends `SIGKILL` to
+those still running. With `--no-delay`, it sends `SIGKILL` at once. `SIGKILL` goes to the master and to every
+process below it, which the command reads from `/proc` before it sends anything: in the `reactor` running mode
+the workers would otherwise outlive a killed master and keep the port. Without `/proc` or the `posix` extension,
+the command signals the master alone.
 
 If no live process has the pid in the pid file, the command prints `Swoole HTTP Server has not been running.` and
 exits with status 1.

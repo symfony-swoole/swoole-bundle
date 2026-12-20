@@ -28,6 +28,11 @@ final readonly class ProcessStopper
 
     private const int SIGNAL_KILL = 9;
 
+    /**
+     * Linux's number; it is sent only where /proc was read, which is Linux.
+     */
+    private const int SIGNAL_STOP = 19;
+
     private const int SIGNAL_TERMINATE = 15;
 
     private const int SIGNAL_EXISTENCE = 0;
@@ -103,6 +108,40 @@ final readonly class ProcessStopper
         }
 
         return [];
+    }
+
+    /**
+     * Kills a process this one did not start, together with everything below it, without asking it to
+     * stop first: a daemonized server that swoole:server:stop --no-delay takes down.
+     *
+     * Killing the master alone is not enough: on Swoole its manager is reparented to init, keeps its
+     * workers, and they keep the listen socket. So the tree is read first, and all of it is stopped
+     * before any of it is killed, so that a manager cannot see a worker die and fork a new one that is
+     * not in the tree that was read.
+     *
+     * Where there is no /proc, the master is all that is known, and it alone is killed. Signals are sent
+     * with ext-posix, which the caller has to make sure of: without it nothing is signalled at all.
+     *
+     * @return list<int> pids that were killed
+     */
+    public function killPid(int $pid): array
+    {
+        if ($this->tree->stateOf($pid) === null) {
+            if (!$this->signal($pid, self::SIGNAL_KILL)) {
+                return [];
+            }
+
+            $this->awaitGone([$pid], procReadable: false);
+
+            return [$pid];
+        }
+
+        $tree = $this->tree->of($pid);
+        $this->tree->kill($tree, self::SIGNAL_STOP);
+        $killed = $this->tree->kill($tree, self::SIGNAL_KILL);
+        $this->awaitGone($killed);
+
+        return $killed;
     }
 
     /**
