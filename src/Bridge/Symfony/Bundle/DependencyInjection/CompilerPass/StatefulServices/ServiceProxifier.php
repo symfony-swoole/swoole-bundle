@@ -15,8 +15,15 @@ namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Co
 interface ServiceProxifier
 {
     /**
-     * @param string|null $externalResetter service id of a resetter to run when the instance is
-     *                                      returned to the pool, or null to reset it by its own means
+     * @param string $serviceId id of the service to replace with a proxy that takes an instance from a pool
+     *                          for each coroutine
+     * @param string|null $externalResetter name of a method of the service that resets an instance when a
+     *                                      coroutine returns it to the pool, called without arguments, e.g.
+     *                                      'reset', or null for none. Not a service id: to reset with a
+     *                                      resetter service, tag the service swoole_bundle.stateful_service
+     *                                      with a resetter attribute instead of calling this method.
+     * @param int $resetPriority priority of the pool among the pools reset after a coroutine; it matters only
+     *                           with a reset method or a resetter
      */
     public function proxifyService(string $serviceId, ?string $externalResetter = null, int $resetPriority = 0): void;
 }
