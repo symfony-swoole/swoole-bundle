@@ -23,10 +23,9 @@ use SwooleBundle\SwooleBundle\Component\Concurrency\SerialQueue;
  * one at a time in a single consumer coroutine. Only one coroutine is ever inside the original write(), so
  * none of that state can be observed by anyone else and the upstream implementation is used as it is.
  *
- * The stream is opened by that consumer, which is why the queue's consumer is pinned and why closing and
- * resetting are handed over to it as well instead of being done where they are asked for. These handlers are
- * reset once per request, from whichever coroutine happens to be releasing the pooled instance, and closing a
- * file from a coroutine other than the one that opened it is the exact violation this trait exists to avoid.
+ * The stream is opened by that consumer, which is why the queue's consumer is pinned and why closing is
+ * handed over to it as well instead of being done where it is asked for: closing a file from a coroutine other
+ * than the one that opened it is the exact violation this trait exists to avoid.
  *
  * The stream outlives the request, though. Monolog closes the file on reset so that an externally rotated one
  * is picked up, which from Monolog 3.10 on its write() does by itself: before every write it compares the
@@ -52,12 +51,6 @@ trait CoroutineSafeWrites
 
     private ConsumerRetention|null $consumerRetention = null;
 
-    /**
-     * Set while Monolog's own reset() runs, which ends by closing the stream - the one close() that is not
-     * passed on.
-     */
-    private bool $resetting = false;
-
     public function setSwoole(Swoole $swoole): void
     {
         $this->swoole = $swoole;
@@ -75,10 +68,6 @@ trait CoroutineSafeWrites
     public function close(): void
     {
         $this->inWriteQueue(function (): void {
-            if ($this->resetting) {
-                return;
-            }
-
             parent::close();
         });
     }
@@ -86,20 +75,18 @@ trait CoroutineSafeWrites
     /**
      * Resets the processors as Monolog does, and keeps the stream open: see the trait's description.
      *
-     * The flag cannot be seen by any other close(): this runs in the consumer, or where there is none, and a
-     * close() asked for anywhere else while it runs is queued up behind it.
+     * Monolog's reset() is nothing but that and a close, so with the close left out there is nothing in it for
+     * the consumer to do. The processors are not the consumer's: they run where a record is handled, in the
+     * coroutine that logs, before anything is queued. So they are reset right here, and nobody waits.
+     *
+     * Waiting is what handing the reset over cost: these handlers are reset once per request or message, and
+     * a task run in the consumer runs behind every line queued before it, each of which is written out first.
+     * Where the stream is a pipe whose reader falls behind - a server's output relayed by another process -
+     * that was a request waiting seconds before it had even started, on a logger that had nothing to log.
      */
     public function reset(): void
     {
-        $this->inWriteQueue(function (): void {
-            $this->resetting = true;
-
-            try {
-                parent::reset();
-            } finally {
-                $this->resetting = false;
-            }
-        });
+        $this->resetProcessors();
     }
 
     /**
