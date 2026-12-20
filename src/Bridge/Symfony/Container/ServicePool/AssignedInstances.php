@@ -9,8 +9,9 @@ namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool;
  *
  * The pool keeps it private and is the only one to write it; it hands the same object to the proxies generated for
  * it, which look their instance up here on every method call and ask the pool only when the coroutine has none yet.
- * Reading a property of an object costs no more than reading one of the pool, where a getter would add a method call
- * to every proxied call - and the pool itself has no public property for anybody to write.
+ * A getter would add a method call to every proxied call - and the pool itself has no public property for anybody to
+ * write. A proxy holds $byCoroutine itself, by reference, which saves it reading this object on every call; only the
+ * proxy of a readonly class, whose properties cannot be references, holds this object instead.
  *
  * @internal
  * @template T of object

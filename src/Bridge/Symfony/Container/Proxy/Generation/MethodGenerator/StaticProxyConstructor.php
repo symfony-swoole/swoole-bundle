@@ -9,6 +9,7 @@ use Laminas\Code\Generator\ParameterGenerator;
 use Laminas\Code\Generator\PropertyGenerator;
 use ProxyManager\Generator\MethodGenerator;
 use ReflectionClass;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\PropertyGenerator\AssignedInstancesProperty;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\UnsetProperties;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePool;
 
@@ -26,7 +27,7 @@ final class StaticProxyConstructor extends MethodGenerator
      */
     public function __construct(
         PropertyGenerator $servicePoolProperty,
-        PropertyGenerator $assignedInstancesProperty,
+        AssignedInstancesProperty $assignedInstancesProperty,
         ReflectionClass $originalClass,
     ) {
         parent::__construct('staticProxyConstructor', [], self::FLAG_PUBLIC | self::FLAG_STATIC);
@@ -44,7 +45,7 @@ final class StaticProxyConstructor extends MethodGenerator
             . '$instance   = $reflection->newInstanceWithoutConstructor();' . "\n\n"
             . UnsetProperties::generateSnippet($originalClass, 'instance')
             . '$instance->' . $servicePoolProperty->getName() . ' = $servicePool;' . "\n"
-            . '$instance->' . $assignedInstancesProperty->getName() . ' = $servicePool->assignedInstances();' . "\n\n"
+            . $assignedInstancesProperty->assignFrom('$instance', '$servicePool') . "\n\n"
             . 'return $instance;'
         );
         $this->setReturnType('object');

@@ -8,6 +8,7 @@ use Laminas\Code\Generator\ParameterGenerator;
 use Laminas\Code\Generator\PropertyGenerator;
 use ProxyManager\Generator\MagicMethodGenerator;
 use ReflectionClass;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\PropertyGenerator\AssignedInstancesProperty;
 
 // phpcs:disable Generic.Files.LineLength.TooLong
 // phpcs:disable SlevomatCodingStandard.Files.LineLength.LineTooLong
@@ -21,7 +22,7 @@ final class Unserialize extends MagicMethodGenerator
             $object = $reflection->newInstanceWithoutConstructor();
             $object->__unserialize($data);
             $this->{{$servicePoolPropertyName}} = new \SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\StaticServicePool($object);
-            $this->{{$assignedInstancesPropertyName}} = $this->{{$servicePoolPropertyName}}->assignedInstances();
+            {{$assignedInstancesAssignment}}
         PHP;
 
     /**
@@ -33,14 +34,17 @@ final class Unserialize extends MagicMethodGenerator
     public function __construct(
         ReflectionClass $originalClass,
         PropertyGenerator $servicePoolProperty,
-        PropertyGenerator $assignedInstancesProperty,
+        AssignedInstancesProperty $assignedInstancesProperty,
     ) {
         parent::__construct($originalClass, '__unserialize', [new ParameterGenerator('data')]);
 
         $servicePoolPropertyName = $servicePoolProperty->getName();
         $replacements = [
             '{{$servicePoolPropertyName}}' => $servicePoolPropertyName,
-            '{{$assignedInstancesPropertyName}}' => $assignedInstancesProperty->getName(),
+            '{{$assignedInstancesAssignment}}' => $assignedInstancesProperty->assignFrom(
+                '$this',
+                '$this->' . $servicePoolPropertyName,
+            ),
         ];
 
         $this->setBody(str_replace(

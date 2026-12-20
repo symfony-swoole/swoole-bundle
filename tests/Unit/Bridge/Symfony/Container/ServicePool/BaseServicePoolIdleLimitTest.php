@@ -58,7 +58,8 @@ final class BaseServicePoolIdleLimitTest extends TestCase
         $this->releaseInCoroutines($pool, 1, 2, 3);
 
         self::assertSame([], $this->disposed);
-        self::assertSameInstances($instances, $this->getInCoroutines($pool, 4, 5, 6));
+        // the one given back last is taken first
+        self::assertSameInstances(array_reverse($instances), $this->getInCoroutines($pool, 4, 5, 6));
     }
 
     public function testPastTheIdleLimitAnInstanceGivenBackIsDisposedOf(): void
