@@ -80,7 +80,8 @@ final readonly class ContextualAccessForwarderGenerator implements ProxyGenerato
         $publicProperties = new PublicPropertiesMap(Properties::fromReflectionClass($originalClass));
         $classGenerator->setImplementedInterfaces($interfaces);
         $classGenerator->addPropertyFromGenerator($servicePoolProperty = new ServicePoolProperty());
-        $classGenerator->addPropertyFromGenerator($assignedProperty = new AssignedInstancesProperty());
+        $assignedProperty = new AssignedInstancesProperty(byReference: !$isReadonly);
+        $classGenerator->addPropertyFromGenerator($assignedProperty);
         $isPublicProperty = PublicPropertiesLookup::add($classGenerator, $publicProperties);
         $closure = static function (MethodGenerator $generatedMethod) use ($originalClass, $classGenerator): void {
             ClassGeneratorUtils::addMethodIfNotFinal($originalClass, $classGenerator, $generatedMethod);

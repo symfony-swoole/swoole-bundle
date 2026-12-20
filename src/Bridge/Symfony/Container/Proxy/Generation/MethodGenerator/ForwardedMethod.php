@@ -9,6 +9,7 @@ use Laminas\Code\Generator\PropertyGenerator;
 use Laminas\Code\Reflection\MethodReflection;
 use ProxyManager\Generator\MethodGenerator;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\MethodGenerator\Util\MethodForwarderGenerator;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Proxy\Generation\PropertyGenerator\AssignedInstancesProperty;
 
 /**
  * Method with additional pre- and post- interceptor logic in the body.
@@ -21,7 +22,7 @@ final class ForwardedMethod extends MethodGenerator
     public static function generateMethod(
         MethodReflection $originalMethod,
         PropertyGenerator $servicePoolHolderProperty,
-        PropertyGenerator $assignedInstancesProperty,
+        AssignedInstancesProperty $assignedInstancesProperty,
         string $coroutineIdExpression,
     ): self {
         $method = self::fromReflectionWithoutBodyAndDocBlock($originalMethod);

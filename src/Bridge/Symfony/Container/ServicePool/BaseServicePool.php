@@ -73,12 +73,19 @@ abstract class BaseServicePool implements ServicePool
     private int $assignedCount = 0;
 
     /**
+     * spl_object_id() of this pool, the key it has in $touchedByCoroutine.
+     */
+    private readonly int $poolId;
+
+    /**
+     * The free instances, last given back last: a coroutine takes the one on top, the one most recently used.
+     *
      * @var array<int, T>
      */
     private array $freePool = [];
 
     /**
-     * The coroutine each instance in the free pool was given back by, by the instance's object id.
+     * The coroutine each instance in the free pool was given back by, at the same position as the instance.
      *
      * @var array<int, int>
      */
@@ -96,6 +103,7 @@ abstract class BaseServicePool implements ServicePool
         /** @var AssignedInstances<T> $assigned */
         $assigned = new AssignedInstances();
         $this->assigned = $assigned;
+        $this->poolId = spl_object_id($this);
     }
 
     /**
@@ -115,9 +123,9 @@ abstract class BaseServicePool implements ServicePool
         }
 
         $this->assignedCount++;
-        self::$touchedByCoroutine[$cId][spl_object_id($this)] = true;
+        self::$touchedByCoroutine[$cId][$this->poolId] = true;
 
-        return $this->assigned->byCoroutine[$cId] = $this->getServiceToAssign();
+        return $this->assigned->byCoroutine[$cId] = $this->getServiceToAssign($cId);
     }
 
     /**
@@ -173,7 +181,10 @@ abstract class BaseServicePool implements ServicePool
         unset($this->assigned->byCoroutine[$cId]);
         $this->assignedCount--;
 
-        if (!$this->isServiceStable($service) || $this->isFreePoolFull()) {
+        if (
+            ($this->stabilityChecker !== null && !$this->stabilityChecker->isStable($service))
+            || ($this->idleLimit !== null && count($this->freePool) >= $this->idleLimit)
+        ) {
             $this->unlockPool();
             $this->dispose($service);
 
@@ -181,7 +192,7 @@ abstract class BaseServicePool implements ServicePool
         }
 
         $this->freePool[] = $service;
-        $this->givenBackBy[spl_object_id($service)] = $cId;
+        $this->givenBackBy[] = $cId;
         $this->unlockPool();
     }
 
@@ -226,45 +237,55 @@ abstract class BaseServicePool implements ServicePool
     /**
      * @return T
      */
-    private function getServiceToAssign(): object
+    private function getServiceToAssign(int $cId): object
     {
-        $assigned = $this->freePool === [] ? $this->newServiceInstance() : $this->takeFreeInstance();
+        $assigned = $this->freePool === [] ? $this->newServiceInstance() : $this->takeFreeInstance($cId);
         $this->initializer?->initialize($assigned);
 
         return $assigned;
     }
 
     /**
-     * One whose coroutine has ended if there is one, and otherwise the one given back first, once its coroutine has
-     * ended.
+     * The one on top whose coroutine has ended - the one given back last, normally - and when every free one is with
+     * a coroutine still on its way out, the one given back first, once its coroutine has ended.
+     *
+     * The one on top is taken from the end of the list, and one below it is swapped with the top before that, so
+     * taking one moves no other: a pool keeps as many free instances as it ever had in use at once.
      *
      * @return T
      */
-    private function takeFreeInstance(): object
+    private function takeFreeInstance(int $cId): object
     {
-        foreach ($this->freePool as $index => $service) {
-            if ($this->isStillEnding($this->givenBackBy[spl_object_id($service)] ?? 0)) {
+        $top = count($this->freePool) - 1;
+
+        for ($index = $top; $index >= 0; $index--) {
+            if ($this->isStillEnding($this->givenBackBy[$index], $cId)) {
                 continue;
             }
 
-            array_splice($this->freePool, $index, 1);
-            unset($this->givenBackBy[spl_object_id($service)]);
+            $service = $this->freePool[$index];
+
+            if ($index !== $top) {
+                $this->freePool[$index] = $this->freePool[$top];
+                $this->givenBackBy[$index] = $this->givenBackBy[$top];
+            }
+
+            array_pop($this->freePool);
+            array_pop($this->givenBackBy);
 
             return $service;
         }
 
         $service = array_shift($this->freePool);
+        $givenBackBy = array_shift($this->givenBackBy) ?? 0;
 
         if ($service === null) {
             return $this->newServiceInstance();
         }
 
-        $givenBackBy = $this->givenBackBy[spl_object_id($service)] ?? 0;
-        unset($this->givenBackBy[spl_object_id($service)]);
-
         $yields = 0;
 
-        while ($this->isStillEnding($givenBackBy)) {
+        while ($this->isStillEnding($givenBackBy, $cId)) {
             if ($this->swoole instanceof CoroutineYielding && $yields < self::ENDING_COROUTINE_YIELDS) {
                 $yields++;
                 $this->swoole->yieldToOtherCoroutines();
@@ -282,11 +303,11 @@ abstract class BaseServicePool implements ServicePool
      * Whether the coroutine that gave an instance back is still running - and is not the one asking, which may take
      * back what it gave.
      */
-    private function isStillEnding(int $coroutineId): bool
+    private function isStillEnding(int $givenBackBy, int $cId): bool
     {
-        return $coroutineId > 0
-            && $coroutineId !== $this->getCoroutineId()
-            && $this->swoole->getCoroutineContext($coroutineId) !== null;
+        return $givenBackBy > 0
+            && $givenBackBy !== $cId
+            && $this->swoole->getCoroutineContext($givenBackBy) !== null;
     }
 
     private function getCoroutineId(): int
@@ -297,11 +318,6 @@ abstract class BaseServicePool implements ServicePool
     private function isServiceStable(object $service): bool
     {
         return $this->stabilityChecker === null || $this->stabilityChecker->isStable($service);
-    }
-
-    private function isFreePoolFull(): bool
-    {
-        return $this->idleLimit !== null && count($this->freePool) >= $this->idleLimit;
     }
 
     /**
