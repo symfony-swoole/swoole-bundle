@@ -187,9 +187,7 @@ The value of `swoole.task_worker.settings.worker_count` decides how many task wo
 | not set | One task worker for each group. |
 | lower than the number of groups | Configuration error. Every group needs a task worker of its own. |
 | higher than the number of groups | The extra task workers run no commands. They stay ordinary task workers, for example for the [task transport](swoole-task-symfony-messenger-transport.md). |
-
-Set `worker_count` to a number, or leave it out. The value `auto`, which works for the task transport
-alone, makes the container build fail when you configure commands.
+| `auto` or an env placeholder | The number of CPU cores, or the value of the variable. The server checks it against the number of groups when it starts, and does not start if it is lower. |
 
 ### Run several consumers of one queue
 
