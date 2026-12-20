@@ -45,6 +45,7 @@ final class SwooleCommandsRegisteredTest extends ServerTestCase
     {
         self::assertStringContainsString('swoole:server:profile', $output);
         self::assertStringContainsString('swoole:server:reload', $output);
+        self::assertStringContainsString('swoole:server:restart', $output);
         self::assertStringContainsString('swoole:server:run', $output);
         self::assertStringContainsString('swoole:server:start', $output);
         self::assertStringContainsString('swoole:server:stop', $output);

@@ -39,6 +39,7 @@ abstract class ServerTestCase extends KernelTestCase
      */
     private const array PID_FILE_AWARE_COMMANDS = [
         'swoole:server:start',
+        'swoole:server:restart',
         'swoole:server:stop',
         'swoole:server:reload',
     ];

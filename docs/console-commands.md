@@ -36,6 +36,7 @@ running inside a long-lived process rather than a request that ends.
 | [`swoole:server:start`](#swooleserverstart) | Runs the server as a daemon | a writable pid file |
 | [`swoole:server:stop`](#swooleserverstop) | Shuts a daemonized server down | the pid file |
 | [`swoole:server:reload`](#swooleserverreload) | Reloads a daemonized server's workers | the pid file |
+| [`swoole:server:restart`](#swooleserverrestart) | Replaces a daemonized server with a new one | a writable pid file |
 | [`swoole:server:status`](#swooleserverstatus) | Prints a running server's status and metrics | the API server |
 | [`swoole:server:profile`](#swooleserverprofile) | Serves N requests, then stops | - |
 | [`swoole:server:watch`](#swooleserverwatch) | Dev supervisor, restarts on file changes | - |
@@ -107,9 +108,60 @@ pid file rules as `swoole:server:stop`.
 the master had already loaded is already in the worker's memory, and PHP cannot redeclare a class it
 holds. Only files that were *not* loaded before the server initialized are picked up. For local
 development where you want an edit to take effect regardless, use
-[`swoole:server:watch`](#swooleserverwatch), which restarts the server outright.
+[`swoole:server:watch`](#swooleserverwatch), which restarts the server outright. To put a new
+release in production, use [`swoole:server:restart`](#swooleserverrestart).
 
-### Options shared by `run`, `start` and `profile`
+### `swoole:server:restart`
+
+```bash
+bin/console swoole:server:restart --pid-file=/srv/app/shared/var/swoole.pid
+bin/console swoole:server:restart --stop-timeout=30
+```
+
+Replaces a daemonized server with a new one, started from the code of the `bin/console` it is run
+from. This is the command for a deploy: a reload cannot pick up a new release, because its workers are
+forked from the master that is already running, and that master runs from the directory it was started
+in. After a deploy that switches a `current` symlink to a new release, that directory is still the old
+release, and so is every worker a reload forks.
+
+The restart is done in this order:
+
+1. **Check.** The command's own process boots the kernel - container compiled, bundles configured -
+   and resolves the server's configuration from the options given. Its pid file has to be writable, or
+   its directory has to be. A release that fails any of this fails the command, and the running server
+   is not touched.
+2. **Stop.** The running server, found through the pid file, is asked to shut down gracefully, as
+   `swoole:server:stop` does, and its master, manager and workers are all given `--stop-timeout`
+   (15 seconds by default) to go. What is still running then is killed, with a warning to raise the
+   timeout above `worker_max_wait_time`.
+3. **Start.** The same process goes on to start the new server in the background, exactly as
+   `swoole:server:start` does.
+
+With no server running, it skips the stop and starts one.
+
+What it cannot do is keep the port open in between. The new server binds its port as it is created,
+which it can only do once the old one is gone, so connections are refused for the time it takes the
+old server to stop and the new one to start. Whether a request still in flight gets to finish depends on
+the extension: OpenSwoole lets it, within `worker_max_wait_time`, while on Swoole 6.3 its connection was
+seen reset. The stop is the same SIGTERM that `swoole:server:stop` sends. If the start fails after the stop - the
+port taken by something else, a service that throws as the server boots - nothing is serving until it
+is fixed. A syntax error in a class that is first loaded by a request is not caught by the check
+either: like `swoole:server:start`, the command loads only what booting needs.
+
+The restart takes the same options as `swoole:server:start`, and only those given: nothing is carried
+over from the server being replaced, so pass the options it was started with.
+
+**Keep the pid file outside the release directory.** `--pid-file` defaults to
+`%kernel.project_dir%/var/swoole.pid`, and with a release per directory that is a pid file per release:
+run from the new release, the command would find no server running, and the start would fail on the
+port the old one still holds. Point `--pid-file` at a shared directory, the same for every release,
+and pass it to `start`, `stop` and `reload` too: their own default is the same per-release path, which
+`--pid-file` replaces even where `swoole.http_server.settings.pid_file` is configured.
+
+On Linux the server's processes are read from `/proc`. Without it, only the master named in the pid
+file is known, and the command waits for that one alone.
+
+### Options shared by `run`, `start`, `restart` and `profile`
 
 | Option | Default | Meaning |
 | --- | --- | --- |

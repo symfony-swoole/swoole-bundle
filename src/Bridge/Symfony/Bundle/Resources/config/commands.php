@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command\ServerProfileCommand;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command\ServerReloadCommand;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command\ServerRestartCommand;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command\ServerRunCommand;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command\ServerStartCommand;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command\ServerStatusCommand;
@@ -97,6 +98,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->arg('$bootManager', service(Bootable::class))
         ->tag('console.command', [
             'command' => 'swoole:server:start',
+        ]);
+
+    // Daemonizes like swoole:server:start, so no $taskWorkerFailure either.
+    $services->set(ServerRestartCommand::class)
+        ->arg('$httpServerFactory', service(HttpServerFactory::class))
+        ->arg('$server', service(HttpServer::class))
+        ->arg('$serverConfiguration', service(HttpServerConfiguration::class))
+        ->arg('$serverConfigurator', service('swoole_bundle.server.http_server.configurator.for_server_start_command'))
+        ->arg('$parameterBag', service('parameter_bag'))
+        ->arg('$bootManager', service(Bootable::class))
+        ->tag('console.command', [
+            'command' => 'swoole:server:restart',
         ]);
 
     $services->set(
