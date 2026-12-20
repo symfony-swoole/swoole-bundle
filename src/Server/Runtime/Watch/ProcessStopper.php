@@ -28,6 +28,12 @@ final readonly class ProcessStopper
 
     private const int SIGNAL_KILL = 9;
 
+    private const int SIGNAL_TERMINATE = 15;
+
+    private const int SIGNAL_EXISTENCE = 0;
+
+    private const int POLL_US = 50_000;
+
     public function __construct(private ProcessTree $tree = new ProcessTree()) {}
 
     /**
@@ -55,21 +61,83 @@ final readonly class ProcessStopper
     }
 
     /**
+     * Stops a process this one did not start, together with everything below it: a daemonized server,
+     * found through its pid file, that is about to be replaced.
+     *
+     * The tree is read before the master is signalled, for the reason stop() reads it first. The master
+     * is then asked to stop, and the whole tree - not only the master - is given the timeout to go: the
+     * server that replaces it binds the same port, and a manager or worker still on its way out holds
+     * it until it is gone. Whatever is still there at the end is killed.
+     *
+     * The tree comes from /proc. Where there is none, the master is all that is known, and the only
+     * thing that can be asked about it is whether a signal still reaches it. Signals are sent with
+     * ext-posix, which the caller has to make sure of: without it nothing is signalled at all.
+     *
+     * @param float $timeout seconds the server is given before it is taken apart by force
+     * @return list<int> pids that outlived the timeout and were killed
+     */
+    public function stopPid(int $pid, float $timeout): array
+    {
+        $tree = $this->tree->of($pid);
+        $procReadable = $this->tree->stateOf($pid) !== null;
+
+        $this->signal($pid, self::SIGNAL_TERMINATE);
+
+        $deadline = microtime(true) + $timeout;
+
+        while ($this->anyAlive($tree, $procReadable)) {
+            if (microtime(true) >= $deadline) {
+                $killed = $this->tree->kill($tree, self::SIGNAL_KILL);
+
+                if (!$procReadable && $this->signal($pid, self::SIGNAL_EXISTENCE)) {
+                    $this->signal($pid, self::SIGNAL_KILL);
+                    $killed = [$pid];
+                }
+
+                $this->awaitGone($killed, $procReadable);
+
+                return $killed;
+            }
+
+            usleep(self::POLL_US);
+        }
+
+        return [];
+    }
+
+    /**
      * Nothing may take the port until these are gone, so the caller waits for them rather than racing
      * them.
      *
      * @param list<int> $pids
      */
-    private function awaitGone(array $pids): void
+    private function awaitGone(array $pids, bool $procReadable = true): void
     {
         $deadline = microtime(true) + self::REAP_TIMEOUT_S;
 
         while (microtime(true) < $deadline) {
-            if (array_filter($pids, $this->tree->isRunning(...)) === []) {
+            if (!$this->anyAlive($pids, $procReadable)) {
                 return;
             }
 
-            usleep(50_000);
+            usleep(self::POLL_US);
         }
+    }
+
+    /**
+     * @param list<int> $pids
+     */
+    private function anyAlive(array $pids, bool $procReadable): bool
+    {
+        if (!$procReadable) {
+            return array_filter($pids, fn(int $pid): bool => $this->signal($pid, self::SIGNAL_EXISTENCE)) !== [];
+        }
+
+        return array_filter($pids, $this->tree->isRunning(...)) !== [];
+    }
+
+    private function signal(int $pid, int $signal): bool
+    {
+        return function_exists('posix_kill') && @posix_kill($pid, $signal);
     }
 }

@@ -145,7 +145,7 @@ abstract class ServerExecutionCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $this->prepareServerConfiguration($this->serverConfiguration, $input);
 
-        if ($this->server->isRunning()) {
+        if ($this->server->isRunning() && !$this->stopRunningServer($this->serverConfiguration, $io)) {
             $io->error('Swoole HTTP Server is already running');
             exit(1);
         }
@@ -321,6 +321,19 @@ abstract class ServerExecutionCommand extends Command
         }
 
         return $rows;
+    }
+
+    /**
+     * Whether a server that is already running - the configured pid file names a live process - has been
+     * stopped to make way for this one. By default it is left alone, and the command refuses to start
+     * rather than fight it for the port.
+     *
+     * Called once this command's configuration has been resolved, and before anything of the new server
+     * exists: the swoole server binds its port as it is constructed, so the old one has to be gone first.
+     */
+    protected function stopRunningServer(HttpServerConfiguration $serverConfiguration, SymfonyStyle $io): bool
+    {
+        return false;
     }
 
     protected function startServer(

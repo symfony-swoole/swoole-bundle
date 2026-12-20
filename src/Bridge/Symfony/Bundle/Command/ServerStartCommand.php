@@ -5,27 +5,20 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Command;
 
 use Override;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Exception\CouldNotCreatePidFileException;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\Exception\PidFileNotAccessibleException;
 use SwooleBundle\SwooleBundle\Server\HttpServer;
 use SwooleBundle\SwooleBundle\Server\HttpServerConfiguration;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 final class ServerStartCommand extends ServerExecutionCommand
 {
+    use RunsServerInBackground;
+
     #[Override]
     protected function configure(): void
     {
-        $this->setDescription('Run Swoole HTTP server in the background.')
-            ->addOption(
-                'pid-file',
-                null,
-                InputOption::VALUE_REQUIRED,
-                'Pid file',
-                $this->getProjectDirectory() . '/var/swoole.pid'
-            );
+        $this->setDescription('Run Swoole HTTP server in the background.');
+        $this->addPidFileOption();
 
         parent::configure();
     }
@@ -35,9 +28,7 @@ final class ServerStartCommand extends ServerExecutionCommand
         HttpServerConfiguration $serverConfiguration,
         InputInterface $input,
     ): void {
-        /** @var string|null $pidFile */
-        $pidFile = $input->getOption('pid-file');
-        $serverConfiguration->daemonize($pidFile);
+        $this->daemonize($serverConfiguration, $input);
 
         parent::prepareServerConfiguration($serverConfiguration, $input);
     }
@@ -48,16 +39,6 @@ final class ServerStartCommand extends ServerExecutionCommand
         HttpServer $server,
         SymfonyStyle $io,
     ): void {
-        $pidFile = $serverConfiguration->getPidFile();
-
-        if (!touch($pidFile)) {
-            throw PidFileNotAccessibleException::forFile($pidFile);
-        }
-
-        if (!is_writable($pidFile)) {
-            throw CouldNotCreatePidFileException::forPath($pidFile);
-        }
-
-        $server->start();
+        $this->startInBackground($serverConfiguration, $server);
     }
 }

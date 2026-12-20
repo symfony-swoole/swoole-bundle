@@ -99,6 +99,67 @@ final class ProcessStopperTest extends TestCase
     }
 
     /**
+     * A daemonized server is stopped by its pid, not through a Process this one started.
+     */
+    public function testThatAServerStoppedByItsPidWhichStopsOnItsOwnIsNotKilled(): void
+    {
+        $process = $this->startTree(ignoresTermination: false);
+        $pid = $process->getPid();
+        self::assertIsInt($pid);
+        $tree = new ProcessTree()->of($pid);
+
+        $killed = new ProcessStopper()->stopPid($pid, 5.0);
+
+        self::assertSame([], $killed, 'It stopped when it was asked to, so nothing needed killing.');
+        self::assertSame([], array_values(array_filter($tree, new ProcessTree()->isRunning(...))));
+    }
+
+    /**
+     * What a restart binds the port after: nothing of the old tree may be left holding it.
+     */
+    public function testThatAServerStoppedByItsPidIsTakenApartWhenItWillNotStop(): void
+    {
+        $process = $this->startTree(ignoresTermination: true);
+        $pid = $process->getPid();
+        self::assertIsInt($pid);
+        $tree = new ProcessTree()->of($pid);
+
+        $killed = new ProcessStopper()->stopPid($pid, 1.0);
+
+        self::assertContains($pid, $killed, 'A process ignoring SIGTERM has to be killed.');
+        self::assertSame(
+            [],
+            array_values(array_filter($tree, new ProcessTree()->isRunning(...))),
+            'Part of the tree outlived the stop, and would hold the port the next server binds.',
+        );
+    }
+
+    /**
+     * Without /proc nothing is known of the tree but the master, and whether a signal still reaches it.
+     * That is waited for, and the master killed when it does not go.
+     */
+    public function testThatWithoutProcTheMasterIsStillWaitedForAndKilled(): void
+    {
+        $process = $this->startTree(ignoresTermination: true);
+        $pid = $process->getPid();
+        self::assertIsInt($pid);
+
+        // Read through the real /proc, so that the child the stopper cannot know of is not left behind:
+        // tearDown() would look for it under a master that is gone.
+        $tree = new ProcessTree()->of($pid);
+
+        $started = microtime(true);
+        $killed = new ProcessStopper(new ProcessTree($this->directory . '/no-proc'))->stopPid($pid, 1.0);
+        $stopped = microtime(true) - $started;
+
+        new ProcessTree()->kill($tree, 9);
+
+        self::assertGreaterThanOrEqual(1.0, $stopped, 'The master was not waited for.');
+        self::assertSame([$pid], $killed);
+        self::assertFalse(new ProcessTree()->isRunning($pid), 'The master outlived the stop.');
+    }
+
+    /**
      * Builds a parent with one child. The parent optionally ignores SIGTERM, which is what makes
      * Process::stop() fall through to SIGKILL - the signal the parent cannot pass on.
      */
@@ -123,7 +184,15 @@ final class ProcessStopperTest extends TestCase
 
             pcntl_async_signals(true);
             pcntl_signal(SIGTERM, {$onTermination});
-            sleep(120);
+            touch(__FILE__ . '.ready');
+
+            // A signal that is handled cuts sleep() short, so a parent that slept once would leave as soon
+            // as it had ignored the signal.
+            \$deadline = time() + 120;
+
+            while (time() < \$deadline) {
+                sleep(1);
+            }
             PHP);
 
         $process = new Process([PHP_BINARY, $script]);
@@ -131,12 +200,16 @@ final class ProcessStopperTest extends TestCase
         $process->start();
         $this->started[] = $process;
 
-        $this->awaitChild($process);
+        $this->awaitChild($process, $script . '.ready');
 
         return $process;
     }
 
-    private function awaitChild(Process $process): void
+    /**
+     * Until the child exists and the parent has its SIGTERM handler: a signal sent before then meets the
+     * default action, and a parent meant to ignore it dies of it instead.
+     */
+    private function awaitChild(Process $process, string $readyFile): void
     {
         $tree = new ProcessTree();
         $deadline = microtime(true) + 5.0;
@@ -144,7 +217,7 @@ final class ProcessStopperTest extends TestCase
         while (microtime(true) < $deadline) {
             $pid = $process->getPid();
 
-            if ($pid !== null && count($tree->of($pid)) > 1) {
+            if ($pid !== null && count($tree->of($pid)) > 1 && file_exists($readyFile)) {
                 return;
             }
 
