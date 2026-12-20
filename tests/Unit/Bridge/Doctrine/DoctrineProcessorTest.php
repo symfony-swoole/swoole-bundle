@@ -13,6 +13,7 @@ use SwooleBundle\ResetterBundle\DBAL\Connection\OptimizedDBALAliveKeeper;
 use SwooleBundle\ResetterBundle\DBAL\Connection\PingingDBALAliveKeeper;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\CoroutinesOptimizedDBALAliveKeeper;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DoctrineProcessor;
+use SwooleBundle\SwooleBundle\Bridge\Doctrine\Exception\ResetterBundleMissing;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\ServiceProxifier;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyGhostExample;
@@ -192,6 +193,30 @@ final class DoctrineProcessorTest extends TestCase
         $proxifier->expects(self::never())->method('proxifyService');
 
         new DoctrineProcessor()->process($container, $proxifier);
+    }
+
+    /**
+     * Without the resetter bundle, Symfony would only report its alive keeper as a service it cannot find.
+     */
+    public function testTheResetterBundleMissingIsReportedAsSuch(): void
+    {
+        $container = $this->containerWithOneConnection();
+        $container->removeDefinition(DBALPlatformAliveKeeper::class);
+
+        $this->expectException(ResetterBundleMissing::class);
+        $this->expectExceptionMessage('composer require swoole-bundle/resetter-bundle');
+
+        $this->process($container);
+    }
+
+    public function testNothingIsAskedOfAnAppWithoutDoctrine(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.bundles', []);
+
+        $this->process($container);
+
+        self::assertFalse($container->hasDefinition('doctrine'));
     }
 
     private function process(ContainerBuilder $container): void

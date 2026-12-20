@@ -9,6 +9,7 @@ use SwooleBundle\ResetterBundle\DBAL\Connection\DBALPlatformAliveKeeper;
 use SwooleBundle\ResetterBundle\DBAL\Connection\OptimizedDBALAliveKeeper;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\ConnectionKeepAliveInitializer;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\CoroutinesOptimizedDBALAliveKeeper;
+use SwooleBundle\SwooleBundle\Bridge\Doctrine\Exception\ResetterBundleMissing;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\ORM\EntityManagerResetter;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\CompileProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\ServiceProxifier;
@@ -33,6 +34,10 @@ final class DoctrineProcessor implements CompileProcessor
 
         if (!isset($bundles['DoctrineBundle'])) {
             return;
+        }
+
+        if (!$container->has(DBALPlatformAliveKeeper::class)) {
+            throw ResetterBundleMissing::forCoroutines();
         }
 
         $doctrineDef = $container->findDefinition('doctrine');
