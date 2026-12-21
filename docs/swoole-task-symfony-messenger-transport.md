@@ -114,14 +114,11 @@ message to the task transport. The limit applies in these cases:
 - A [long-running command in a task worker](swoole-task-worker-commands.md) that dispatches such a
   message.
 
-The sender doesn't check where it runs. Swoole refuses the call with the warning
-`Server->task() cannot use in the task-worker`. What happens next depends on
-`framework.php_errors.throw`, which defaults to the value of `kernel.debug`:
-
-- If PHP warnings are thrown, Symfony turns the warning into an `ErrorException`, and Messenger wraps it
-  in a `HandlerFailedException`. The outer handler fails, and the bundle logs it as a task worker
-  exception.
-- If PHP warnings are only logged, the nested message is never sent, and nothing fails.
+The sender checks where it runs and throws a `CannotSendFromTaskWorkerException` instead of calling
+`Server->task()`. The exception says what happened and points at the alternatives below. Before that
+check, Swoole refused the call with the warning `Server->task() cannot use in the task-worker`: Symfony
+could turn the warning into an `ErrorException` that Messenger wrapped in a `HandlerFailedException`,
+or the warning was only logged and the nested message was never sent.
 
 To send a message from a task worker, use one of these workarounds:
 
@@ -130,9 +127,8 @@ To send a message from a task worker, use one of these workarounds:
 - Call the code that the nested handler runs directly, instead of dispatching a message.
 
 Issue [#266](https://github.com/symfony-swoole/swoole-bundle/issues/266) discusses support for nested
-messages, by forwarding them to an HTTP worker. Issue
-[#501](https://github.com/symfony-swoole/swoole-bundle/issues/501) tracks a clear exception in place of
-the Swoole warning.
+messages, by forwarding them to an HTTP worker. Until that exists, the sender fails with the clear
+exception described above.
 
 ## Related pages
 

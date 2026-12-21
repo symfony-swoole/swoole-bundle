@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger;
 
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\Exception\CannotSendFromTaskWorkerException;
 use SwooleBundle\SwooleBundle\Server\HttpServer;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -16,6 +17,10 @@ final readonly class SwooleServerTaskSender implements SenderInterface
 
     public function send(Envelope $envelope): Envelope
     {
+        if ($this->httpServer->getServer()->taskworker) {
+            throw CannotSendFromTaskWorkerException::make();
+        }
+
         /** @var SentStamp|null $sentStamp */
         $sentStamp = $envelope->last(SentStamp::class);
         $alias = $sentStamp === null ? 'swoole-task' : $sentStamp->getSenderAlias() ?? $sentStamp->getSenderClass();
