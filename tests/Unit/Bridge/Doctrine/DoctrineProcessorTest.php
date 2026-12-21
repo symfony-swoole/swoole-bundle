@@ -4,20 +4,27 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Doctrine;
 
+use Doctrine\Bundle\DoctrineBundle\Mapping\ClassMetadataFactory;
 use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Configuration;
+use Doctrine\ORM\EntityManager;
+use Doctrine\Persistence\Mapping\Driver\MappingDriverChain;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use SwooleBundle\ResetterBundle\DBAL\Connection\DBALPlatformAliveKeeper;
 use SwooleBundle\ResetterBundle\DBAL\Connection\OptimizedDBALAliveKeeper;
 use SwooleBundle\ResetterBundle\DBAL\Connection\PingingDBALAliveKeeper;
+use SwooleBundle\SwooleBundle\Bridge\Doctrine\CoroutinesRegistry;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\CoroutinesOptimizedDBALAliveKeeper;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DoctrineProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\Exception\ResetterBundleMissing;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\ServiceProxifier;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\LazyGhostExample;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\NoAutowiring\ResetCountingRegistry;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetter;
@@ -219,6 +226,100 @@ final class DoctrineProcessorTest extends TestCase
         self::assertFalse($container->hasDefinition('doctrine'));
     }
 
+    /**
+     * DoctrineBundle's registry finds the entity manager of a class by asking each manager's metadata factory,
+     * which takes a pooled entity manager for the rest of the request. Symfony's EntityValueResolver asks about
+     * every class-typed controller argument.
+     */
+    public function testDoctrineBundlesRegistryIsReplacedByOneThatAsksTheMappingDrivers(): void
+    {
+        $container = $this->containerWithOneEntityManager();
+
+        $this->process($container);
+
+        $registryDef = $container->getDefinition('doctrine');
+
+        self::assertSame(CoroutinesRegistry::class, $registryDef->getClass());
+        self::assertEquals(
+            [['setMappingDrivers', [$this->mappingDrivers()]]],
+            $registryDef->getMethodCalls(),
+        );
+    }
+
+    public function testARegistryExtendingCoroutinesRegistryKeepsItsClassAndGetsTheMappingDrivers(): void
+    {
+        $container = $this->containerWithOneEntityManager();
+        $container->getDefinition('doctrine')->setClass(ResetCountingRegistry::class);
+
+        $this->process($container);
+
+        $registryDef = $container->getDefinition('doctrine');
+
+        self::assertSame(ResetCountingRegistry::class, $registryDef->getClass());
+        self::assertEquals(
+            [['setMappingDrivers', [$this->mappingDrivers()]]],
+            $registryDef->getMethodCalls(),
+        );
+    }
+
+    /**
+     * DoctrineBundle decorates each mapping driver, which leaves the driver's id an alias. By now the references to
+     * aliases are resolved and the private aliases are about to be removed, so a reference to the alias would
+     * point at nothing.
+     */
+    public function testAMappingDriverBehindAnAliasIsReferencedByTheServiceTheAliasNames(): void
+    {
+        $container = $this->containerWithOneEntityManager();
+        $container->removeDefinition('doctrine.orm.default_metadata_driver');
+        $container->register('.doctrine.orm.default_metadata_driver', MappingDriverChain::class);
+        $container->setAlias('doctrine.orm.default_metadata_driver', '.doctrine.orm.default_metadata_driver');
+
+        $this->process($container);
+
+        self::assertEquals(
+            [[
+                'setMappingDrivers',
+                [new ServiceLocatorArgument(['default' => new Reference('.doctrine.orm.default_metadata_driver')])],
+            ]],
+            $container->getDefinition('doctrine')->getMethodCalls(),
+        );
+    }
+
+    /**
+     * A metadata factory of the application's own might decide otherwise than the mapping driver which classes are
+     * entities. DoctrineBundle does not ask the driver then either.
+     */
+    public function testAMetadataFactoryOfTheApplicationsOwnKeepsDoctrineBundlesRegistry(): void
+    {
+        $container = $this->containerWithOneEntityManager();
+        $container->getDefinition('doctrine.orm.default_configuration')
+            ->removeMethodCall('setClassMetadataFactoryName')
+            ->addMethodCall('setClassMetadataFactoryName', ['App\\Doctrine\\ClassMetadataFactory']);
+
+        $this->process($container);
+
+        $registryDef = $container->getDefinition('doctrine');
+
+        self::assertSame('Doctrine\Bundle\DoctrineBundle\Registry', $registryDef->getClass());
+        self::assertSame([], $registryDef->getMethodCalls());
+    }
+
+    /**
+     * Replacing it would drop whatever the application's registry does.
+     */
+    public function testARegistryOfTheApplicationsOwnIsLeftAlone(): void
+    {
+        $container = $this->containerWithOneEntityManager();
+        $container->getDefinition('doctrine')->setClass('App\\Doctrine\\Registry');
+
+        $this->process($container);
+
+        $registryDef = $container->getDefinition('doctrine');
+
+        self::assertSame('App\\Doctrine\\Registry', $registryDef->getClass());
+        self::assertSame([], $registryDef->getMethodCalls());
+    }
+
     private function process(ContainerBuilder $container): void
     {
         // A double, not the real Proxifier: proxifying reads the class through z-engine, which
@@ -226,6 +327,26 @@ final class DoctrineProcessorTest extends TestCase
         // one. What the processor does to the container is the whole subject here; that the proxy
         // itself works is what tests/Feature is for.
         new DoctrineProcessor()->process($container, $this->createStub(ServiceProxifier::class));
+    }
+
+    private function containerWithOneEntityManager(): ContainerBuilder
+    {
+        $container = $this->containerWithOneConnection();
+        $container->setParameter('doctrine.entity_managers', ['default' => 'doctrine.orm.default_entity_manager']);
+        $container->register('doctrine.orm.default_entity_manager', EntityManager::class)
+            ->setArgument(0, new Reference(self::CONNECTION_SVC_ID))
+            ->setConfigurator([new Reference('doctrine.orm.default_manager_configurator'), 'configure']);
+        $container->register('doctrine.orm.default_configuration', Configuration::class)
+            ->addMethodCall('setRepositoryFactory', [new Reference('doctrine.orm.container_repository_factory')])
+            ->addMethodCall('setClassMetadataFactoryName', [ClassMetadataFactory::class]);
+        $container->register('doctrine.orm.default_metadata_driver', MappingDriverChain::class);
+
+        return $container;
+    }
+
+    private function mappingDrivers(): ServiceLocatorArgument
+    {
+        return new ServiceLocatorArgument(['default' => new Reference('doctrine.orm.default_metadata_driver')]);
     }
 
     private function containerWithOneConnection(): ContainerBuilder

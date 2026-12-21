@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Bridge\Doctrine;
 
 use Assert\Assertion;
+use Doctrine\Bundle\DoctrineBundle\Mapping\ClassMetadataFactory;
+use Doctrine\Bundle\DoctrineBundle\Registry;
+use Doctrine\ORM\Mapping\ClassMetadataFactory as OrmClassMetadataFactory;
 use SwooleBundle\ResetterBundle\DBAL\Connection\DBALPlatformAliveKeeper;
 use SwooleBundle\ResetterBundle\DBAL\Connection\OptimizedDBALAliveKeeper;
 use SwooleBundle\SwooleBundle\Bridge\Doctrine\DBAL\ConnectionKeepAliveInitializer;
@@ -15,6 +18,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\StatefulServices\ServiceProxifier;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -56,6 +60,7 @@ final class DoctrineProcessor implements CompileProcessor
         }
 
         $this->createEntityManagerResetterDefinition($container);
+        $this->findManagersByMappingDriver($container, $doctrineDef, array_keys($entityManagers));
         $this->replaceOptimizedAliveKeepers($container);
         $this->prepareConnectionsForProxification($container, $connectionSvcIds);
 
@@ -75,6 +80,87 @@ final class DoctrineProcessor implements CompileProcessor
         }
 
         $this->fixDebugDataHolderResetter($container);
+    }
+
+    /**
+     * Puts CoroutinesRegistry in place of DoctrineBundle's registry, so that finding the entity manager of a class
+     * takes no entity manager from the pool. A registry of the application's own is left alone, unless it extends
+     * CoroutinesRegistry: then it only gets the mapping drivers. A metadata factory of the application's own might
+     * not ask the mapping driver which classes are entities, so with one nothing changes, as in DoctrineBundle.
+     *
+     * @param list<int|string> $entityManagerNames
+     */
+    private function findManagersByMappingDriver(
+        ContainerBuilder $container,
+        Definition $registryDef,
+        array $entityManagerNames,
+    ): void {
+        $registryClass = $container->getParameterBag()->resolveValue($registryDef->getClass());
+        $isDoctrineBundlesOwn = $registryClass === Registry::class;
+
+        if (
+            !$isDoctrineBundlesOwn
+            && (!is_string($registryClass) || !is_a($registryClass, CoroutinesRegistry::class, true))
+        ) {
+            return;
+        }
+
+        $mappingDrivers = [];
+
+        foreach ($entityManagerNames as $emName) {
+            if (!$this->hasDoctrinesMetadataFactory($container, (string) $emName)) {
+                return;
+            }
+
+            $driverSvcId = $this->resolveAlias($container, sprintf('doctrine.orm.%s_metadata_driver', $emName));
+
+            if (!$container->hasDefinition($driverSvcId)) {
+                return;
+            }
+
+            $mappingDrivers[$emName] = new Reference($driverSvcId);
+        }
+
+        if ($isDoctrineBundlesOwn) {
+            $registryDef->setClass(CoroutinesRegistry::class);
+        }
+
+        $registryDef->addMethodCall('setMappingDrivers', [new ServiceLocatorArgument($mappingDrivers)]);
+    }
+
+    private function hasDoctrinesMetadataFactory(ContainerBuilder $container, string $emName): bool
+    {
+        $configurationSvcId = sprintf('doctrine.orm.%s_configuration', $emName);
+
+        if (!$container->hasDefinition($configurationSvcId)) {
+            return false;
+        }
+
+        foreach ($container->getDefinition($configurationSvcId)->getMethodCalls() as [$method, $arguments]) {
+            if ($method !== 'setClassMetadataFactoryName') {
+                continue;
+            }
+
+            $factoryClass = $container->getParameterBag()->resolveValue($arguments[0] ?? null);
+
+            return in_array($factoryClass, [ClassMetadataFactory::class, OrmClassMetadataFactory::class], true);
+        }
+
+        return true;
+    }
+
+    /**
+     * This runs after the references to aliases are resolved and before the private aliases are removed, so a
+     * reference to an alias added now would point at nothing. DoctrineBundle decorates each mapping driver,
+     * which turns the driver's id into such an alias.
+     */
+    private function resolveAlias(ContainerBuilder $container, string $svcId): string
+    {
+        while ($container->hasAlias($svcId)) {
+            $svcId = (string) $container->getAlias($svcId);
+        }
+
+        return $svcId;
     }
 
     private function createEntityManagerResetterDefinition(ContainerBuilder $container): void

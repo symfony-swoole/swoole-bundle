@@ -29,6 +29,9 @@ Doctrine for concurrent requests:
 - Each coroutine gets its own DBAL connection and its own entity manager from a service pool. The event manager of
   each connection is pooled too.
 - The repositories that an entity manager creates use the entity manager of the calling coroutine.
+- The `doctrine` registry finds the entity manager of a class through the entity managers' mapping drivers, so a
+  request that does not use Doctrine takes no entity manager from the pool. Symfony's `EntityValueResolver` asks the
+  registry about each service argument of a controller.
 - When a coroutine ends, the pool clears its entity manager before another coroutine can take it.
 - The pool drops an entity manager that an exception closed, and a connection that is still inside a transaction. The
   next coroutine gets a new one.
@@ -120,6 +123,14 @@ coroutine that needs one waits until another coroutine gives one back.
 A pool keeps the connections that coroutines give back, and each one keeps a session open on the database server. To
 close the extra connections after a burst of requests, set `swoole.platform.coroutines.max_idle_service_instances`.
 [Limit idle instances](coroutines-setup.md#limit-idle-instances-and-dispose-of-dropped-ones) describes it.
+
+### A registry class of your own
+
+With coroutines, the bundle replaces the class of DoctrineBundle's `doctrine` registry with
+[`CoroutinesRegistry`](../src/Bridge/Doctrine/CoroutinesRegistry.php). If your application gives the registry a
+class of its own, extend `CoroutinesRegistry` instead of DoctrineBundle's `Registry`. Otherwise the bundle leaves your
+class in place, and every request whose controller has a service argument holds an entity manager from the pool until
+the request ends. The pool's limit then caps the concurrency of the whole application.
 
 ### Messenger consumers
 

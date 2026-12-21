@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Service\NoAutowiring;
 
-use Doctrine\Bundle\DoctrineBundle\Registry;
 use Override;
+use SwooleBundle\SwooleBundle\Bridge\Doctrine\CoroutinesRegistry;
 
-final class ResetCountingRegistry extends Registry
+final class ResetCountingRegistry extends CoroutinesRegistry
 {
     private int $resetCount = 0;
 
