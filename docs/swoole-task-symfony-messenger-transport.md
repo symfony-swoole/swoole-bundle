@@ -104,35 +104,26 @@ Use a queue transport instead in these cases:
   Nothing writes it to disk, so a crash or a forced stop loses it.
 - A message needs retries or a failure transport.
 
-## Known limitation: a task worker can't send to the task transport
+## Send messages from a task worker
 
-Swoole allows `Server::task()` only in an HTTP worker, so code that runs in a task worker can't send a
-message to the task transport. The limit applies in these cases:
+Swoole allows `Server::task()` only in an HTTP worker, but message handlers of this transport, and
+[long-running commands in a task worker](swoole-task-worker-commands.md), run in task workers. When code
+in a task worker dispatches a message routed to `swoole://task`, the sender doesn't call `Server::task()`.
+It wraps the envelope and sends it to a randomly chosen HTTP worker with `Server::sendMessage()`. The
+HTTP worker receives it in the `pipeMessage` event and creates the task from there.
 
-- A message handler that the task transport runs, which dispatches another message routed to
-  `swoole://task`.
-- A [long-running command in a task worker](swoole-task-worker-commands.md) that dispatches such a
-  message.
+The nested message stays asynchronous, with these differences from a message dispatched in an HTTP
+worker:
 
-The sender doesn't check where it runs. Swoole refuses the call with the warning
-`Server->task() cannot use in the task-worker`. What happens next depends on
-`framework.php_errors.throw`, which defaults to the value of `kernel.debug`:
+- A different task worker may take it than the one that dispatched it.
+- It doesn't run inside the context of the handler that dispatched it, so it doesn't share that
+  handler's transaction or middleware state.
+- If Swoole can't deliver the message to the HTTP worker, the sender throws
+  `TaskForwardingFailedException`, and the dispatching handler fails.
 
-- If PHP warnings are thrown, Symfony turns the warning into an `ErrorException`, and Messenger wraps it
-  in a `HandlerFailedException`. The outer handler fails, and the bundle logs it as a task worker
-  exception.
-- If PHP warnings are only logged, the nested message is never sent, and nothing fails.
-
-To send a message from a task worker, use one of these workarounds:
-
-- Route the nested message to another transport: `sync://` to handle it at once in the same task
-  worker, or a queue transport.
-- Call the code that the nested handler runs directly, instead of dispatching a message.
-
-Issue [#266](https://github.com/symfony-swoole/swoole-bundle/issues/266) discusses support for nested
-messages, by forwarding them to an HTTP worker. Issue
-[#501](https://github.com/symfony-swoole/swoole-bundle/issues/501) tracks a clear exception in place of
-the Swoole warning.
+The bundle registers the `pipeMessage` event only when task workers are enabled. To handle your own pipe
+messages, decorate the `SwooleBundle\SwooleBundle\Server\PipeMessageHandler\PipeMessageHandler` service
+and pass messages you don't recognise to the decorated handler.
 
 ## Related pages
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Controller\TaskController;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Message\CreateFileMessage;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Message\DispatchCreateFileMessage;
 use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\MessageHandler\CreateFileMessageHandler;
+use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\MessageHandler\DispatchCreateFileMessageHandler;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
@@ -16,6 +18,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ],
             'routing' => [
                 CreateFileMessage::class => 'swoole',
+                DispatchCreateFileMessage::class => 'swoole',
             ],
         ],
     ]);
@@ -38,5 +41,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('controller.service_arguments');
 
     $services->set(CreateFileMessageHandler::class)
+        ->tag('messenger.message_handler');
+
+    $services->set(DispatchCreateFileMessageHandler::class)
         ->tag('messenger.message_handler');
 };
