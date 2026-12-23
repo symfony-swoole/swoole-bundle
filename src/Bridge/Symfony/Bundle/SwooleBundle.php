@@ -10,6 +10,7 @@ use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\{
     BlackfireMonitoringPass,
     CacheWarmupFixerPass,
+    ConcurrentMessengerConsumerPass,
     ControllerResolverPass,
     DebugContainerRedumpPass,
     DebugHandlersListenerPass,
@@ -45,6 +46,12 @@ final class SwooleBundle extends Bundle
         $container->addCompilerPass(new RouterOptimizerPass());
         $container->addCompilerPass(new HealthCheckPass());
         $container->addCompilerPass(new ControllerResolverPass());
+        // below MessengerPass, which fills in the arguments it copies
+        $container->addCompilerPass(
+            new ConcurrentMessengerConsumerPass(),
+            PassConfig::TYPE_BEFORE_OPTIMIZATION,
+            -100,
+        );
         $container->addCompilerPass(new StatefulServicesPass(), PassConfig::TYPE_BEFORE_REMOVING, -10000);
         // below StatefulServicesPass, so that what it rewrites is the container with the pools in it
         $container->addCompilerPass(new DebugContainerRedumpPass(), PassConfig::TYPE_BEFORE_REMOVING, -20000);

@@ -264,6 +264,58 @@ framework:
 > at least one connection for each consumer in the group. Otherwise the consumers wait for each other's
 > connections and take turns instead of running at once.
 
+### Handle many messages at once in one consumer
+
+A consumer handles one message at a time. While a handler waits for a slow API, every message behind it waits too.
+With Symfony 8.2 or later and coroutines on, one consumer can handle many messages at once. Set the limit with the
+`--concurrency` option of `messenger:consume`:
+
+```yaml
+swoole:
+    platform:
+        coroutines:
+            enabled: true
+    task_worker:
+        commands:
+            - 'messenger:consume default --concurrency=40 --memory-limit=512M'
+```
+
+Each message is handled in a coroutine of its own. A handler that waits for I/O lets the other messages run, so a few
+slow messages don't hold up the rest. At 40 messages in progress, the consumer stops fetching until one of them ends.
+
+The consumer itself stays in one coroutine. It fetches the messages, acknowledges, rejects and retries them there, and
+dispatches Messenger's worker events there.
+
+The option comes from Symfony, which handles the messages in child processes and needs `amphp/parallel` for that. In a
+task worker with coroutines on, the bundle replaces the child processes with coroutines, and you need no extra
+package. Everywhere else, such as in a terminal, `--concurrency` keeps working the way Symfony documents it.
+
+Compared with [listing the same consumer several times](#run-several-consumers-of-one-queue):
+
+| | `--concurrency=40` | The same consumer listed 40 times |
+| --- | --- | --- |
+| Symfony version | 8.2 or later | Any that the bundle supports |
+| Loops that poll the queue | 1 | 40 |
+| Connections that poll the queue | 1 | Up to 40 |
+
+Before you raise the concurrency, check these points:
+
+- **Allow enough service instances.** Each message in progress takes its own instance of every stateful service it
+  uses, such as a Doctrine connection. With a Doctrine transport on the same connection, the consumer takes one more.
+  If you limit instances with `max_service_instances` or `doctrine_processor_config`, set the limits to at least the
+  concurrency plus one. With a lower limit, handlers wait for each other's instances.
+- **Allow enough database connections.** `--concurrency=40` can open 41 connections in each task worker that runs the
+  consumer. Compare that, times the number of replicas, with the limit of your database server.
+- **On OpenSwoole, keep `swoole.platform.coroutines.max_concurrency` above the concurrency**, if you set it. In task
+  workers it is OpenSwoole's own limit on coroutines.
+- **Only waiting is concurrent.** A handler that computes, or that calls a function Swoole doesn't hook, blocks every
+  other message of the task worker.
+- **Messages finish in any order.** Don't use the option for a queue whose messages depend on their order.
+- **Every message in progress is finished on a stop.** Set `worker_max_wait_time` high enough for the slowest one.
+- **`--fetch-size` is 1 unless you set it.** Symfony's own default is the concurrency. A message that is fetched and
+  not started when the consumer stops stays marked as delivered, and a Doctrine transport hands it out again only
+  after `redeliver_timeout`, one hour by default. Raise the value if fetching is what slows the consumer down.
+
 ## How the two modes differ
 
 Whether `swoole.platform.coroutines.enabled` is on decides how the bundle runs the commands:

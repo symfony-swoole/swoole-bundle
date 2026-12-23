@@ -23,6 +23,11 @@ parameters:
         # (Internal error: Undefined constant "ITIMER_REAL")
         - src/Server/Configurator/WithHealthProcess.php
         - src/Server/Configurator/WithHealthEvaluatorProcess.php
+        # Written against what messenger has from Symfony 8.1 and 8.2 on, and composer.lock is on 7.4
+        # (Internal error: Interface "MessageExecutionStrategyInterface" not found)
+        - src/Bridge/Symfony/Messenger/ConcurrentWorker.php
+        - src/Bridge/Symfony/Messenger/ConcurrentWorkerFactory.php
+        - src/Bridge/Symfony/Messenger/CoroutineMessageExecutionStrategy.php
     ignoreErrors:
         # Put false positives here
         - '#PHPDoc tag @var for variable \$row contains unresolvable type#'
