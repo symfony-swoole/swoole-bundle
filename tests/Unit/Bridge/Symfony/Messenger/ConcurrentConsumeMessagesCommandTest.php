@@ -246,8 +246,7 @@ final class ConcurrentConsumeMessagesCommandTest extends TestCase
     private function command(array $receivers): ConcurrentConsumeMessagesCommand
     {
         $swoole = SwooleFactoryFactory::newInstance();
-        $servicePools = new ServicePoolContainer([], $swoole);
-        new CoWrapper($servicePools);
+        new CoWrapper(new ServicePoolContainer([], $swoole));
         $bus = new RoutableMessageBus(new ServiceLocator([]), new MessageBus([
             new HandleMessageMiddleware(new HandlersLocator([stdClass::class => [$this->handle(...)]])),
         ]));
@@ -260,7 +259,7 @@ final class ConcurrentConsumeMessagesCommandTest extends TestCase
 
         $command = new ConcurrentConsumeMessagesCommand($bus, $locator, $dispatcher, null, $names);
         $command->setConcurrentWorkerFactory(
-            new ConcurrentWorkerFactory($servicePools, $bus, $locator, $dispatcher, null, $names),
+            new ConcurrentWorkerFactory($bus, $locator, $dispatcher, null, $names),
             $swoole,
         );
 

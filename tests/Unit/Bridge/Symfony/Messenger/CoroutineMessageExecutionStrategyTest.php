@@ -14,18 +14,15 @@ use stdClass;
 use Swoole\Coroutine;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoWrapper;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolEntry;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\ConcurrentWorker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\CoroutineMessageExecutionStrategy;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\WaitingBatchMessage;
 use SwooleBundle\SwooleBundle\Coroutine\CoroutinePool;
 use SwooleBundle\SwooleBundle\Tests\Helper\CoroutinePause;
 use SwooleBundle\SwooleBundle\Tests\Helper\SwooleFactoryFactory;
-use SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Symfony\Container\ServicePool\ServicePoolSpy;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
-use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\Messenger\Execution\ParallelExecutionStrategy;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
@@ -234,34 +231,10 @@ final class CoroutineMessageExecutionStrategyTest extends TestCase
             $steps['first message ended'] = true;
         };
 
-        $this->consume($receiver, 4, $handler, null, null, $handlerBesides);
+        $this->consume($receiver, 4, $handler, null, $handlerBesides);
 
         self::assertSame([3, 1], $handler->batchSizes());
         self::assertEqualsCanonicalizing(self::ids(4), $receiver->acknowledged());
-    }
-
-    /**
-     * The next message starts as soon as the worker hears about this one, and can need an instance from a pool
-     * that is at its limit.
-     */
-    public function testTheServicesOfAMessageAreGivenBackBeforeTheNextOneStarts(): void
-    {
-        $pool = new ServicePoolSpy();
-        /** @var ArrayObject<int, bool> $releasedBefore */
-        $releasedBefore = new ArrayObject();
-        $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(
-            WorkerMessageReceivedEvent::class,
-            static function () use ($pool, $releasedBefore): void {
-                $releasedBefore->append($pool->releaseFromCoroutineCallCount() > 0);
-            },
-        );
-
-        $this->consume(new RecordingReceiver(self::ids(3)), 1, static function (): void {
-            CoroutinePause::seconds(0.002);
-        }, $dispatcher, $pool);
-
-        self::assertSame([false, true, true], $releasedBefore->getArrayCopy());
     }
 
     /**
@@ -272,20 +245,15 @@ final class CoroutineMessageExecutionStrategyTest extends TestCase
         int $concurrency,
         callable $handler,
         ?EventDispatcher $dispatcher = null,
-        ?ServicePoolSpy $pool = null,
         callable ...$moreHandlers,
     ): void {
-        $servicePools = new ServicePoolContainer(
-            $pool === null ? [] : [new ServicePoolEntry($pool)],
-            SwooleFactoryFactory::newInstance(),
-        );
-        new CoWrapper($servicePools);
+        new CoWrapper(new ServicePoolContainer([], SwooleFactoryFactory::newInstance()));
         $bus = new MessageBus([
             new HandleMessageMiddleware(new HandlersLocator([stdClass::class => [$handler, ...$moreHandlers]])),
         ]);
 
-        $consume = static function () use ($receiver, $concurrency, $bus, $servicePools, $dispatcher): void {
-            $strategy = new CoroutineMessageExecutionStrategy($bus, $servicePools, $concurrency);
+        $consume = static function () use ($receiver, $concurrency, $bus, $dispatcher): void {
+            $strategy = new CoroutineMessageExecutionStrategy($bus, $concurrency);
             $worker = new Worker(
                 ['queue' => $receiver],
                 $bus,

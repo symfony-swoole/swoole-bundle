@@ -6,7 +6,6 @@ namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger;
 
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Exception\RuntimeException;
@@ -43,7 +42,6 @@ final readonly class ConcurrentWorkerFactory
      * @param list<string> $receiverNames
      */
     public function __construct(
-        private ServicePoolContainer $servicePools,
         private RoutableMessageBus $routableBus,
         private ContainerInterface $receiverLocator,
         private EventDispatcherInterface&ListenerIntrospectionInterface $eventDispatcher,
@@ -60,7 +58,6 @@ final readonly class ConcurrentWorkerFactory
         $busName = self::stringOption($input, 'bus');
         $strategy = new CoroutineMessageExecutionStrategy(
             $busName === null ? $this->routableBus : $this->routableBus->getMessageBus($busName),
-            $this->servicePools,
             (int) self::stringOption($input, 'concurrency'),
         );
         /** @var array<string, CooldownStrategyInterface> $cooldownStrategies */

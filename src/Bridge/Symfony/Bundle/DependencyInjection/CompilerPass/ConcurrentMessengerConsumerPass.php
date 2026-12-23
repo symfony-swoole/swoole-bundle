@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass;
 
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\ConcurrentConsumeMessagesCommand;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\ConcurrentWorkerFactory;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
@@ -61,8 +60,7 @@ final class ConcurrentMessengerConsumerPass implements CompilerPassInterface
             return;
         }
 
-        $factory = new Definition(ConcurrentWorkerFactory::class)
-            ->setArgument('$servicePools', new Reference(ServicePoolContainer::class));
+        $factory = new Definition(ConcurrentWorkerFactory::class);
 
         foreach (self::SHARED_ARGUMENTS as $name => $index) {
             $factory->setArgument($name, $definition->getArgument($index));

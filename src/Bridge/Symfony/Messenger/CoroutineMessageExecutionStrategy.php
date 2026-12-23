@@ -8,7 +8,6 @@ use Closure;
 use Override;
 use Swoole\Coroutine\Channel;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoWrapper;
-use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Execution\MessageExecutionCallback;
 use Symfony\Component\Messenger\Execution\MessageExecutionStrategyInterface;
@@ -56,7 +55,6 @@ final class CoroutineMessageExecutionStrategy implements MessageExecutionStrateg
 
     public function __construct(
         private readonly MessageBusInterface $bus,
-        private readonly ServicePoolContainer $servicePools,
         private readonly int $concurrency,
     ) {
         $this->outcomes = new Channel($concurrency);
@@ -68,11 +66,7 @@ final class CoroutineMessageExecutionStrategy implements MessageExecutionStrateg
         ++$this->inFlight;
 
         CoWrapper::go(function () use ($envelope, $transportName, $onHandled): void {
-            $outcome = $this->handle($envelope, $transportName, $onHandled);
-            // Given back here and not left to the end of the coroutine: the push below switches to the worker there
-            // and then, and the message it starts next would find these instances still taken.
-            $this->servicePools->releaseFromCoroutine();
-            $this->outcomes->push($outcome);
+            $this->outcomes->push($this->handle($envelope, $transportName, $onHandled));
         });
     }
 
