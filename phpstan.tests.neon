@@ -16,6 +16,8 @@ parameters:
         - tests/Unit/Common/System/SystemTest.php
         - tests/Unit/Common/System/VersionTest.php
         - tests/Fixtures/Symfony/app/config/reference.php (?)
+        # Written against what messenger has from Symfony 8.2 on, and composer.lock is on 7.4
+        - tests/Unit/Bridge/Symfony/Messenger/CoroutineMessageExecutionStrategyTest.php
     ignoreErrors:
         # Put false positives here
         # Symfony configuration files

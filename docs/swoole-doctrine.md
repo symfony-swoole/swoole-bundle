@@ -137,3 +137,7 @@ the request ends. The pool's limit then caps the concurrency of the whole applic
 A `messenger:consume` loop handles many messages in one coroutine. The bundle runs the pool's resetters and stability
 checks before each message, and drops broken instances as soon as a message fails. A message that closed the entity
 manager or left a transaction open does not break the messages after it.
+
+With `--concurrency`, one consumer handles many messages at once, each in a coroutine and with a connection of its own.
+[Handle many messages at once in one consumer](swoole-task-worker-commands.md#handle-many-messages-at-once-in-one-consumer)
+describes the limits it needs.

@@ -430,6 +430,8 @@ jobs:
           no_output_timeout: 25m
           command: |
             # --ulimit memlock: see the note in the grumphp job above.
+            # The unit tests run a second time on Symfony 8.2: composer.lock is on 7.4, where the tests of what
+            # needs 8.2 are skipped. Only symfony/* is updated, so the coverage files stay of one PHPUnit version.
             docker run --rm \
               --privileged \
               --security-opt seccomp=unconfined \
@@ -446,7 +448,10 @@ jobs:
               docker.io/symfonywithswoole/swoole-bundle-coverage-pcov:<< parameters.php-version >>-<< parameters.swoole >>-$CIRCLE_SHA1 \
               -c "
                 composer install --no-progress --no-interaction --ansi && \
-                composer run unit-code-coverage && composer run feature-code-coverage
+                composer run unit-code-coverage && composer run feature-code-coverage && \
+                composer config extra.symfony.require '8.2.*' && \
+                composer update 'symfony/*' --with-all-dependencies --no-progress --no-interaction --ansi && \
+                SWOOLE=<< parameters.swoole >>-symfony-8.2 composer run unit-code-coverage
               "
       - run:
           name: Copy coverage files from container
