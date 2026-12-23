@@ -312,9 +312,33 @@ Before you raise the concurrency, check these points:
   other message of the task worker.
 - **Messages finish in any order.** Don't use the option for a queue whose messages depend on their order.
 - **Every message in progress is finished on a stop.** Set `worker_max_wait_time` high enough for the slowest one.
-- **`--fetch-size` is 1 unless you set it.** Symfony's own default is the concurrency. A message that is fetched and
-  not started when the consumer stops stays marked as delivered, and a Doctrine transport hands it out again only
-  after `redeliver_timeout`, one hour by default. Raise the value if fetching is what slows the consumer down.
+- **`--fetch-size` is 1 unless you set it.** See [Fetch more messages at once](#fetch-more-messages-at-once).
+
+#### Fetch more messages at once
+
+`--fetch-size` is the number of messages that the consumer asks the transport for in one call. Symfony's own default
+is the concurrency. In a task worker with coroutines on, the default is 1, whatever the transport.
+
+The consumer takes a new message as soon as there is room for one, so a fetch size of 1 doesn't limit how many
+messages run at once. It limits how many messages the consumer holds without working on them. No other consumer can
+take those, and what happens to them when the consumer stops depends on the transport:
+
+| Transport | Messages fetched and not started when the consumer stops | A higher `--fetch-size` |
+| --- | --- | --- |
+| Doctrine | Wait for `redeliver_timeout`, one hour by default | Saves queries |
+| Redis | Come back at once to a consumer with the same `consumer` name. Any other consumer waits for `redeliver_timeout`, one hour by default | Saves round trips |
+| AMQP | Go back to the queue when the connection closes | Has an effect only with `prefetch_count` |
+| Amazon SQS | Wait for the visibility timeout | Rarely helps, since the transport already fetches 9 messages at a time and gives back the ones it still holds |
+| Beanstalkd | None, it always fetches one | Has no effect |
+
+Raise the value for a queue of many short messages, where fetching takes a large part of the time:
+
+```yaml
+swoole:
+    task_worker:
+        commands:
+            - 'messenger:consume redis --concurrency=40 --fetch-size=20 --memory-limit=512M'
+```
 
 ## How the two modes differ
 

@@ -30,7 +30,7 @@ use Throwable;
  * retry, every worker event - happens in the coroutine the worker runs in, when it calls wait() or flush(): the
  * transport is only ever used from there, which a transport acknowledging on the channel it received from needs.
  *
- * Needs Symfony 8.1 or later, where the worker leaves the handling to a strategy.
+ * Needs Symfony 8.2 or later. In 8.1 the worker leaves the handling to a strategy too, but acknowledges in another way.
  */
 final class CoroutineMessageExecutionStrategy implements MessageExecutionStrategyInterface
 {

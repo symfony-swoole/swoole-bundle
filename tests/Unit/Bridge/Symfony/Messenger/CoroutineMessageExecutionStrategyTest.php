@@ -17,6 +17,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolCo
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolEntry;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\ConcurrentWorker;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\CoroutineMessageExecutionStrategy;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\WaitingBatchMessage;
 use SwooleBundle\SwooleBundle\Coroutine\CoroutinePool;
 use SwooleBundle\SwooleBundle\Tests\Helper\CoroutinePause;
 use SwooleBundle\SwooleBundle\Tests\Helper\SwooleFactoryFactory;
@@ -26,7 +27,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
-use Symfony\Component\Messenger\Execution\MessageExecutionStrategyInterface;
+use Symfony\Component\Messenger\Execution\ParallelExecutionStrategy;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
@@ -36,6 +37,7 @@ use Symfony\Component\Messenger\Worker;
  * Run through messenger's own Worker, since what it makes of the strategy's answers is what matters.
  */
 #[CoversClass(CoroutineMessageExecutionStrategy::class)]
+#[CoversClass(WaitingBatchMessage::class)]
 final class CoroutineMessageExecutionStrategyTest extends TestCase
 {
     private const float STUCK_SECONDS = 0.3;
@@ -43,11 +45,11 @@ final class CoroutineMessageExecutionStrategyTest extends TestCase
     #[Override]
     protected function setUp(): void
     {
-        if (interface_exists(MessageExecutionStrategyInterface::class)) {
+        if (class_exists(ParallelExecutionStrategy::class)) {
             return;
         }
 
-        self::markTestSkipped('Messenger leaves the handling of messages to a strategy from Symfony 8.1 on.');
+        self::markTestSkipped('The strategy is written against the messenger of Symfony 8.2.');
     }
 
     public function testMessagesStuckOnIoDoNotHoldUpTheOthers(): void
