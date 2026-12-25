@@ -574,9 +574,9 @@ With coroutines on, a task worker that runs commands still serves tasks. The
 > blocks its task worker, which never reads its task queue. Swoole still sends tasks to that worker. The
 > messages wait, and run only when the command returns, if it ever does.
 
-A command in a task worker can't send a message to the task transport, in either mode. Swoole allows
-`Server::task()` only in an HTTP worker. See
-[the known limitation](swoole-task-symfony-messenger-transport.md#known-limitation-a-task-worker-cant-send-to-the-task-transport).
+A command in a task worker can send a message to the task transport. Swoole allows `Server::task()` only
+in an HTTP worker, so the bundle forwards the message to an HTTP worker, which creates the task. See
+[sending messages from a task worker](swoole-task-symfony-messenger-transport.md#send-messages-from-a-task-worker).
 
 ## Output, logs and other settings
 

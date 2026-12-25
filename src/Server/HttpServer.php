@@ -138,6 +138,24 @@ final class HttpServer
     }
 
     /**
+     * Whether the current process is a task worker (tasks cannot be created there, only in event workers).
+     */
+    public function isTaskWorker(): bool
+    {
+        return $this->server instanceof Server && $this->server->taskworker === true;
+    }
+
+    public function getRandomEventWorkerId(): int
+    {
+        return random_int(0, max(1, $this->configuration->getWorkerCount()) - 1);
+    }
+
+    public function sendMessageToWorker(mixed $message, int $workerId): bool
+    {
+        return $this->getServer()->sendMessage($message, $workerId);
+    }
+
+    /**
      * @return array<Listener>
      */
     public function getListeners(): array

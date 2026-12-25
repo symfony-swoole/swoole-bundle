@@ -79,6 +79,7 @@ use SwooleBundle\SwooleBundle\Server\Api\WithApiServerConfiguration;
 use SwooleBundle\SwooleBundle\Server\Config\Sockets;
 use SwooleBundle\SwooleBundle\Server\Configurator\CallableChainConfiguratorFactory;
 use SwooleBundle\SwooleBundle\Server\Configurator\WithHttpServerConfiguration;
+use SwooleBundle\SwooleBundle\Server\Configurator\WithPipeMessageHandler;
 use SwooleBundle\SwooleBundle\Server\Configurator\WithRequestHandler;
 use SwooleBundle\SwooleBundle\Server\Configurator\WithServerManagerStartHandler;
 use SwooleBundle\SwooleBundle\Server\Configurator\WithServerManagerStopHandler;
@@ -103,6 +104,8 @@ use SwooleBundle\SwooleBundle\Server\LifecycleHandler\ServerManagerStopHandler;
 use SwooleBundle\SwooleBundle\Server\LifecycleHandler\ServerShutdownHandler;
 use SwooleBundle\SwooleBundle\Server\LifecycleHandler\ServerStartHandler;
 use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareInjector;
+use SwooleBundle\SwooleBundle\Server\PipeMessageHandler\NoOpPipeMessageHandler;
+use SwooleBundle\SwooleBundle\Server\PipeMessageHandler\PipeMessageHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\ExceptionHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\JsonExceptionHandler;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\ExceptionHandler\ProductionExceptionHandler;
@@ -312,6 +315,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             'channel' => 'swoole',
         ]);
 
+    $services->set(PipeMessageHandler::class, NoOpPipeMessageHandler::class);
+
     $services->set(ServiceResettingTransportHandler::class)
         ->arg('$decorated', null)
         ->arg('$resetter', service('services_resetter'));
@@ -370,6 +375,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(WithTaskHandler::class)
         ->arg('$handler', service(TaskHandler::class))
+        ->arg('$configuration', service(HttpServerConfiguration::class))
+        ->tag('swoole_bundle.server_configurator');
+
+    $services->set(WithPipeMessageHandler::class)
+        ->arg('$handler', service(PipeMessageHandler::class))
         ->arg('$configuration', service(HttpServerConfiguration::class))
         ->tag('swoole_bundle.server_configurator');
 

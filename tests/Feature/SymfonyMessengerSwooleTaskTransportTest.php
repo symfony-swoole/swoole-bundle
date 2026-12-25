@@ -22,6 +22,16 @@ final class SymfonyMessengerSwooleTaskTransportTest extends ServerTestCase
 
     public function testStartServerDispatchMessage(): void
     {
+        $this->assertMessageDispatchedViaEndpoint('/message/dispatch');
+    }
+
+    public function testStartServerDispatchMessageFromWithinTaskWorker(): void
+    {
+        $this->assertMessageDispatchedViaEndpoint('/message/dispatch-nested');
+    }
+
+    private function assertMessageDispatchedViaEndpoint(string $endpoint): void
+    {
         $testFile = $this->generateNotExistingCustomTestFile();
         $testFilePath = self::FIXTURE_RESOURCES_DIR . DIRECTORY_SEPARATOR . $testFile;
         $testFileContent = $this->generateUniqueHash(16);
@@ -37,11 +47,11 @@ final class SymfonyMessengerSwooleTaskTransportTest extends ServerTestCase
         $serverRun->setTimeout(10);
         $serverRun->start();
 
-        $this->runAsCoroutineAndWait(function () use ($testFile, $testFileContent): void {
+        $this->runAsCoroutineAndWait(function () use ($endpoint, $testFile, $testFileContent): void {
             $client = HttpClient::fromDomain('localhost', self::port(), false);
             $this->assertTrue($client->connect(self::connectTimeout(), 1, true));
 
-            $response = $client->send('/message/dispatch', Http::METHOD_POST, [
+            $response = $client->send($endpoint, Http::METHOD_POST, [
                 'Content-Type' => 'application/x-www-form-urlencoded',
             ], http_build_query([
                 'content' => $testFileContent,
