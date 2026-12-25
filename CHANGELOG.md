@@ -1,3 +1,11 @@
+# [0.39.0](https://github.com/symfony-swoole/swoole-bundle/compare/v0.38.0...v0.39.0) (2026-12-23)
+
+[Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.38.0...v0.39.0)
+
+### Features
+
+* **messenger:** messenger:consume --concurrency handles messages in coroutines ([#549](https://github.com/symfony-swoole/swoole-bundle/issues/549)) ([eefc85b](https://github.com/symfony-swoole/swoole-bundle/commit/eefc85b8551823980f7c55646edd9ccfb6e69e95))
+
 # [0.38.0](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.1...v0.38.0) (2026-12-21)
 
 [Full changelog](https://github.com/symfony-swoole/swoole-bundle/compare/v0.37.1...v0.38.0)
