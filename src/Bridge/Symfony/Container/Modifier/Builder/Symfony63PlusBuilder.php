@@ -30,11 +30,10 @@ final class Symfony63PlusBuilder implements Builder
      */
     private const int CLASS_DECLARATION_LOOKAHEAD_BYTES = 2048;
 
-    public function overrideGeneratedContainer(ReflectionClass $reflContainer, string $cacheDir, bool $isDebug): void
+    public function overrideGeneratedContainer(ReflectionClass $reflContainer, bool $isDebug): void
     {
         $fs = new Filesystem();
 
-        $cacheDir = $this->getRealCacheDir($fs, $cacheDir);
         $containerFqcn = $reflContainer->getName();
         $overriddenFqcn = $containerFqcn . '_Overridden';
         $classParts = explode('\\', $containerFqcn);
@@ -43,6 +42,7 @@ final class Symfony63PlusBuilder implements Builder
         $containerFile = $reflContainer->getFileName();
 
         Assertion::string($containerFile, 'Could not get container file name from reflection.');
+        $cacheDir = $this->getCacheDir($reflContainer);
 
         $overriddenFile = $cacheDir . DIRECTORY_SEPARATOR . str_replace(
             '\\',
@@ -146,10 +146,10 @@ final class Symfony63PlusBuilder implements Builder
         $this->overrideCachedEntrypoint($fs, $cacheDir, $containerClass, $overriddenFqcn, $isDebug);
     }
 
-    public function overrideGeneratedContainerGetters(ReflectionClass $reflContainer, string $cacheDir): void
+    public function overrideGeneratedContainerGetters(ReflectionClass $reflContainer): void
     {
         $fs = new Filesystem();
-        $cacheDir = $this->getRealCacheDir($fs, $cacheDir);
+        $cacheDir = $this->getCacheDir($reflContainer);
         $containerNamespace = $reflContainer->getNamespaceName();
         $containerDirectory = $cacheDir . DIRECTORY_SEPARATOR . $containerNamespace;
         $files = scandir($containerDirectory);
@@ -674,14 +674,20 @@ final class Symfony63PlusBuilder implements Builder
         return array_flip($getters);
     }
 
-    private function getRealCacheDir(Filesystem $fs, string $cacheDir): string
+    /**
+     * The directory the container was loaded from, which holds its entry point and the directory of its files.
+     *
+     * Asked of the container and not of the kernel, whose answer is another one during cache:clear: that boots
+     * the kernel into a directory beside the cache, named like it but for a last character of `_`, and renames
+     * it into place. Whether that directory exists says nothing. The cache pools of the command save what they
+     * hold when it ends, after the rename, into the directory they were made for - which makes it anew, with
+     * nothing in it but their files, and there it stays.
+     */
+    private function getCacheDir(ReflectionClass $reflContainer): string
     {
-        $cacheDirTmp = substr($cacheDir, 0, -1) . '_';
+        $containerFile = $reflContainer->getFileName();
+        Assertion::string($containerFile, 'Could not get container file name from reflection.');
 
-        if ($fs->exists($cacheDirTmp)) {
-            $cacheDir = $cacheDirTmp;
-        }
-
-        return $cacheDir;
+        return dirname($containerFile, substr_count($reflContainer->getName(), '\\') + 1);
     }
 }

@@ -47,7 +47,7 @@ final class Symfony63PlusBuilderEntryPointTest extends TestCase
     {
         $container = $this->writeContainer();
 
-        new Symfony63PlusBuilder()->overrideGeneratedContainer($container, $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($container, false);
 
         self::assertFileExists($this->overriddenFile());
         self::assertStringContainsString('extends ' . $this->class . '_Overridden', $this->containerSource());
@@ -63,11 +63,11 @@ final class Symfony63PlusBuilderEntryPointTest extends TestCase
     {
         $container = $this->writeContainer();
         $builder = new Symfony63PlusBuilder();
-        $builder->overrideGeneratedContainer($container, $this->cacheDir, false);
+        $builder->overrideGeneratedContainer($container, false);
         file_put_contents($this->entryPoint(), $this->plainEntryPoint());
         self::assertSame(0, $this->requireCount($this->entryPoint()));
 
-        $builder->overrideGeneratedContainer($container, $this->cacheDir, false);
+        $builder->overrideGeneratedContainer($container, false);
 
         self::assertSame(1, $this->requireCount($this->entryPoint()));
         self::assertStringContainsString('return new', (string) file_get_contents($this->entryPoint()));
@@ -81,13 +81,37 @@ final class Symfony63PlusBuilderEntryPointTest extends TestCase
     {
         $container = $this->writeContainer();
         $builder = new Symfony63PlusBuilder();
-        $builder->overrideGeneratedContainer($container, $this->cacheDir, false);
+        $builder->overrideGeneratedContainer($container, false);
         $before = (string) file_get_contents($this->entryPoint());
 
-        $builder->overrideGeneratedContainer($container, $this->cacheDir, false);
-        $builder->overrideGeneratedContainer($container, $this->cacheDir, false);
+        $builder->overrideGeneratedContainer($container, false);
+        $builder->overrideGeneratedContainer($container, false);
 
         self::assertSame($before, (string) file_get_contents($this->entryPoint()));
+        self::assertSame(1, $this->requireCount($this->entryPoint()));
+    }
+
+    /**
+     * cache:clear warms up in a directory beside the cache, named like it but for a last character of `_`, and
+     * the cache pools of that command make it anew once it was renamed into place. It holds no container.
+     */
+    public function testAWarmupDirectoryLeftBehindIsNotTakenForTheCache(): void
+    {
+        $leftBehind = substr($this->cacheDir, 0, -1) . '_';
+        $container = $this->writeContainer();
+        new Filesystem()->mkdir($leftBehind);
+
+        try {
+            $builder = new Symfony63PlusBuilder();
+            $builder->overrideGeneratedContainer($container, false);
+            $builder->overrideGeneratedContainerGetters($container);
+
+            self::assertSame(['.', '..'], scandir($leftBehind));
+        } finally {
+            new Filesystem()->remove($leftBehind);
+        }
+
+        self::assertFileExists($this->overriddenFile());
         self::assertSame(1, $this->requireCount($this->entryPoint()));
     }
 
