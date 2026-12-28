@@ -55,11 +55,10 @@ trait CoroutinesSupportingKernel
      */
     protected function initializeContainer(): void
     {
-        $cacheDir = $this->getCacheDir();
         $swooleFactory = SystemSwooleFactory::newFactoryInstance();
         BlockingContainer::initializeMutex($swooleFactory->newInstance());
 
-        $this->initializeAndModifyContainerExclusively($cacheDir);
+        $this->initializeAndModifyContainerExclusively();
 
         if (!$this->areCoroutinesEnabled()) {
             return;
@@ -92,10 +91,10 @@ trait CoroutinesSupportingKernel
      * A lock that cannot be taken is not a reason to refuse to boot - the work goes ahead unlocked, the way
      * it always did.
      */
-    private function initializeAndModifyContainerExclusively(string $cacheDir): void
+    private function initializeAndModifyContainerExclusively(): void
     {
         if (!$this->containerNeedsExclusiveInitialization()) {
-            $this->initializeAndModifyContainer($cacheDir);
+            $this->initializeAndModifyContainer();
 
             return;
         }
@@ -113,7 +112,7 @@ trait CoroutinesSupportingKernel
         $lock = @fopen($lockPath, 'c+');
 
         if ($lock === false) {
-            $this->initializeAndModifyContainer($cacheDir);
+            $this->initializeAndModifyContainer();
 
             return;
         }
@@ -121,14 +120,14 @@ trait CoroutinesSupportingKernel
         try {
             @flock($lock, LOCK_EX);
 
-            $this->initializeAndModifyContainer($cacheDir);
+            $this->initializeAndModifyContainer();
         } finally {
             @flock($lock, LOCK_UN);
             fclose($lock);
         }
     }
 
-    private function initializeAndModifyContainer(string $cacheDir): void
+    private function initializeAndModifyContainer(): void
     {
         // Before the container is compiled, if this boot compiles it: the compile strips `final` from what it
         // proxies, through z-engine, and records the classes in the container it builds. z-engine boots from
@@ -146,7 +145,7 @@ trait CoroutinesSupportingKernel
 
         $this->removeFinalFlagsFromProxiedClasses();
 
-        Modifier::modifyContainer($this->container, $cacheDir, $this->isDebug());
+        Modifier::modifyContainer($this->container, $this->isDebug());
 
         if (is_file($this->coroutinesMarkerPath())) {
             return;

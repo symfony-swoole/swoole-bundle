@@ -8,7 +8,7 @@ use ZEngine\Reflection\ReflectionClass;
 
 interface Builder
 {
-    public function overrideGeneratedContainer(ReflectionClass $reflContainer, string $cacheDir, bool $isDebug): void;
+    public function overrideGeneratedContainer(ReflectionClass $reflContainer, bool $isDebug): void;
 
-    public function overrideGeneratedContainerGetters(ReflectionClass $reflContainer, string $cacheDir): void;
+    public function overrideGeneratedContainerGetters(ReflectionClass $reflContainer): void;
 }

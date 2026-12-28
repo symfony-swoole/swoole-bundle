@@ -26,6 +26,8 @@ final class SymfonyCacheWarmingWithCoroutinesTest extends ServerTestCase
     public function testCacheClearTwiceAndWarmupSucceed(array $envs, array $commandArgs): void
     {
         $this->runConsoleCommandSuccessfully(array_merge(['cache:clear'], $commandArgs), $envs);
+        // A container made in the second the command started in is fresh to it, and it would clear nothing.
+        usleep(1_100_000);
         $this->runConsoleCommandSuccessfully(array_merge(['cache:clear'], $commandArgs), $envs);
         $this->runConsoleCommandSuccessfully(array_merge(['cache:warmup'], $commandArgs), $envs);
     }

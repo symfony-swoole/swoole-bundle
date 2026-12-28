@@ -17,7 +17,7 @@ final class Modifier
      */
     private static array $alreadyOverridden = [];
 
-    public static function modifyContainer(BlockingContainer $container, string $cacheDir, bool $isDebug): void
+    public static function modifyContainer(BlockingContainer $container, bool $isDebug): void
     {
         $reflContainer = new ReflectionClass($container);
         BlockingContainer::setBuildContainerNs($reflContainer->getNamespaceName());
@@ -29,8 +29,8 @@ final class Modifier
         $realVersion = InstalledVersions::getVersion('symfony/dependency-injection');
         Assertion::string($realVersion);
         $builder = new Symfony63PlusBuilder();
-        $builder->overrideGeneratedContainer($reflContainer, $cacheDir, $isDebug);
-        $builder->overrideGeneratedContainerGetters($reflContainer, $cacheDir);
+        $builder->overrideGeneratedContainer($reflContainer, $isDebug);
+        $builder->overrideGeneratedContainerGetters($reflContainer);
         self::$alreadyOverridden[$reflContainer->getName()] = true;
     }
 }

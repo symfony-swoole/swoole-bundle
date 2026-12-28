@@ -50,7 +50,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
      */
     public function testTheGettersOfTheCopyCallOneAnotherThroughTheWrappers(): void
     {
-        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), false);
 
         $copy = $this->read($this->class . '_Overridden.php');
 
@@ -65,7 +65,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
      */
     public function testTheWrappersFindWhatIsBuiltOnTheContainerTheyAreGiven(): void
     {
-        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), false);
 
         $wrapper = $this->read($this->class . '.php');
 
@@ -81,7 +81,7 @@ final class Symfony63PlusBuilderInlineGettersTest extends TestCase
      */
     public function testOnlyTheGetterOfALazyServiceInitializesIt(): void
     {
-        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), $this->cacheDir, false);
+        new Symfony63PlusBuilder()->overrideGeneratedContainer($this->writeContainer(), false);
 
         $wrapper = $this->read($this->class . '.php');
 
