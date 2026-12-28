@@ -34,8 +34,18 @@ final class ConsumerRetention
      */
     private array $queues = [];
 
+    /**
+     * Loads what queues push into their channels as well. Loading a class reads a file, which hands over to other
+     * coroutines, and PHP tells those asking for the same class meanwhile that there is none. A worker on its way
+     * out wakes all its consumers at once, so without this the first of them would be loading while the second
+     * failed the exit.
+     */
     public function retain(): void
     {
+        foreach ([DrainMarker::class, TaskMarker::class, WakeMarker::class] as $marker) {
+            class_exists($marker);
+        }
+
         $this->retaining = true;
     }
 
