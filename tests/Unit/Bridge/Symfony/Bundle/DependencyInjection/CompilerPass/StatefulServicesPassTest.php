@@ -239,6 +239,42 @@ final class StatefulServicesPassTest extends TestCase
     }
 
     /**
+     * A loop that stays in one coroutine gives nothing back to a pool until it ends, so services_resetter has to reach
+     * every pooled service, whatever its tag says. A shared one that did not ask for it stays out: other coroutines
+     * are using it.
+     *
+     * @param callable(ContainerBuilder): void $writeServicesResetter
+     */
+    #[DataProvider('provideServicesResetterShapes')]
+    public function testEveryServicePooledWithAResetterIsResetWhereAssigned(callable $writeServicesResetter): void
+    {
+        $container = $this->process(
+            $writeServicesResetter,
+            static function (ContainerBuilder $container): void {
+                $container->register('app.shared', LazyGhostExample::class)
+                    ->addTag(ContainerConstants::TAG_SAFE_STATEFUL_SERVICE);
+                $resetter = $container->getDefinition('services_resetter');
+                $services = $resetter->getArgument(0);
+                self::assertInstanceOf(IteratorArgument::class, $services);
+                $services->setValues([...$services->getValues(), 'app.shared' => new Reference('app.shared')]);
+                $resetter->setArgument(1, [...$resetter->getArgument(1), 'app.shared' => ['reset']]);
+            },
+        );
+
+        $pooled = $container->getDefinition('swoole_bundle.pooled_services_resetter')->getArgument(0);
+        self::assertIsArray($pooled);
+        $poolIds = array_map(static fn(array $entry): string => (string) $entry[0], $pooled);
+
+        self::assertContains('app.resettable.swoole_coop.service_pool', $poolIds);
+        self::assertContains('app.optional.swoole_coop.service_pool', $poolIds);
+        self::assertContains('app.several.swoole_coop.service_pool', $poolIds);
+        self::assertSame(
+            ['swoole_bundle.pooled_services_resetter' => ['reset']],
+            $container->getDefinition('services_resetter')->getArgument(1),
+        );
+    }
+
+    /**
      * Symfony 8.2 resets every instance of a non-shared service on each request - in any coroutine, while others use
      * theirs. With coroutines, none is tracked for reset, as before 8.2.
      */

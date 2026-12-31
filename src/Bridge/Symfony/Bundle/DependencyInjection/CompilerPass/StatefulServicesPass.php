@@ -300,7 +300,7 @@ final class StatefulServicesPass implements CompilerPassInterface
         $this->proxifyKnownStatefulServices($container, $proxifier, $resetters);
         $this->proxifyUnmanagedFactories($container, $modificationProcessor, $resetters);
         $this->makeLazyHandlesOfPooledServicesEager($container);
-        $this->reduceServiceResetters($container);
+        $this->reduceServiceResetters($container, $proxifier);
         $this->configureServicePoolContainer($container, $proxifier);
         $this->resetPooledServicesWhereAssigned($container, $proxifier);
         $this->untrackNonSharedServicesForReset($container);
@@ -671,7 +671,18 @@ final class StatefulServicesPass implements CompilerPassInterface
         return $resetters;
     }
 
-    private function reduceServiceResetters(ContainerBuilder $container): void
+    /**
+     * Leaves in services_resetter what can be reset while other coroutines run: the services pooled with a resetter,
+     * which resetPooledServicesWhereAssigned() has reset in the calling coroutine only, and the shared ones whose tag
+     * asks for it (reset_on_each_request). Any other shared service is in use by other coroutines, so it goes.
+     *
+     * The pooled ones stay whatever their tag says. At the start of a request the coroutine holds none of them, so
+     * it costs nothing there. A loop that stays in one coroutine - a messenger consumer, or a worker of the
+     * application's own that calls services_resetter between its iterations - gives nothing back to a pool until it
+     * ends, so services_resetter is all that resets what it holds. Without them, a stopwatch or a debug log processor
+     * keeps every event of every iteration for as long as the process lives.
+     */
+    private function reduceServiceResetters(ContainerBuilder $container, Proxifier $proxifier): void
     {
         $resetterDef = $container->findDefinition('services_resetter');
         /** @var IteratorArgument $resetters */
@@ -687,7 +698,7 @@ final class StatefulServicesPass implements CompilerPassInterface
             $classString = $valueDef->getClass();
             $tags = new Tags($classString, $valueDef->getTags());
 
-            if (!$tags->resetOnEachRequest()) {
+            if (!$tags->resetOnEachRequest() && $proxifier->getPoolWithResetter((string) $value) === null) {
                 continue;
             }
 

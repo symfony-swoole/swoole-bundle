@@ -46,6 +46,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             __DIR__ . '/../../TestBundle/Command/TwigProfileProxyCheckCommand.php',
             // depends on doctrine.debug_data_holder, which only exists where profiling is on.
             __DIR__ . '/../../TestBundle/Command/DoctrineQueryLogResetCheckCommand.php',
+            // asks for a LeakyResource only the coroutines_profiler environment registers.
+            __DIR__ . '/../../TestBundle/Command/PooledServicesResetCheckCommand.php',
             // same story for data_collector.messenger.
             __DIR__ . '/../../TestBundle/Command/MessengerTraceableBusProxyCheckCommand.php',
             // asks for one named messenger transport, which only the task_worker_messenger environment

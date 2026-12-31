@@ -12,9 +12,8 @@ use SwooleBundle\SwooleBundle\Tests\Fixtures\Symfony\TestBundle\Test\ServerTestC
  *
  * With profiling on, BacktraceDebugDataHolder records every query it has seen plus a full
  * debug_backtrace() with each one, and only reset() empties it. DoctrineProcessor puts it into
- * Symfony's services_resetter for exactly that reason - and StatefulServicesPass runs the compile
- * processors and then reduces the resetter down to the services whose tag asks to be reset on each
- * request, so without that tag the processor's work is undone a few lines after it is done.
+ * Symfony's services_resetter for exactly that reason, and tags it to be pooled: StatefulServicesPass
+ * then keeps it there, and drops the services that are neither pooled nor ask to be reset on each request.
  *
  * Nothing about that is visible in a container assertion: the definitions look right at the moment the
  * processor finishes. It only shows up once the whole container has been compiled and something asks
