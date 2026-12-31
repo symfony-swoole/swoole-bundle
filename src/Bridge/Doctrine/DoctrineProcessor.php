@@ -79,7 +79,44 @@ final class DoctrineProcessor implements CompileProcessor
             $this->decorateRepositoryFactory($container, $emName, $emSvcId);
         }
 
+        $this->resetEntityManagersInPlaceOfRegistry($container, $entityManagers);
         $this->fixDebugDataHolderResetter($container);
+    }
+
+    /**
+     * Has services_resetter clear the entity managers the calling coroutine holds.
+     *
+     * Without coroutines that is what the registry's reset does, but here the registry is shared: its reset would go
+     * through every entity manager's proxy and take an instance of each out of its pool at the start of every
+     * request, so StatefulServicesPass drops it from services_resetter. A loop that stays in one coroutine would then
+     * keep every entity it ever loaded. Listed on their own, the entity managers are pooled services like any other:
+     * PooledServicesResetter clears those the coroutine holds and takes none out of a pool.
+     *
+     * @param array<string> $entityManagers
+     */
+    private function resetEntityManagersInPlaceOfRegistry(ContainerBuilder $container, array $entityManagers): void
+    {
+        if (!$container->hasDefinition('services_resetter')) {
+            return;
+        }
+
+        $resetterDef = $container->getDefinition('services_resetter');
+        $resetters = $resetterDef->getArgument(0);
+        $resetMethods = $resetterDef->getArgument(1);
+
+        if (!$resetters instanceof IteratorArgument || !is_array($resetMethods) || !isset($resetMethods['doctrine'])) {
+            return;
+        }
+
+        $resetterValues = $resetters->getValues();
+
+        foreach ($entityManagers as $emSvcId) {
+            $resetterValues[$emSvcId] = new Reference($emSvcId);
+            $resetMethods[$emSvcId] = ['clear'];
+        }
+
+        $resetters->setValues($resetterValues);
+        $resetterDef->setArgument(1, $resetMethods);
     }
 
     /**
@@ -259,13 +296,9 @@ final class DoctrineProcessor implements CompileProcessor
      * With profiling on, BacktraceDebugDataHolder keeps every query it has seen plus a full
      * debug_backtrace() with each of them, and only reset() empties it.
      *
-     * The tag is the whole point and has to be added whatever else the log is tagged with, because
-     * StatefulServicesPass calls reduceServiceResetters() right after the compile processors have run,
-     * and that keeps only the services asking to be reset on each request. Everything else leaves
-     * services_resetter - a kernel.reset tag included, which is how DoctrineBundle registers the log
-     * from 2.14 on. Without this the log is emptied by nobody: measured at ~10 MiB/min in a worker,
-     * until the PHP memory limit killed the process and its read models stopped updating with no
-     * outward sign.
+     * The tag is what pools it, whatever else the log is tagged with, and StatefulServicesPass keeps a pooled
+     * service in services_resetter. A log nobody empties grows by ~10 MiB/min in a worker, until the PHP memory
+     * limit kills the process.
      *
      * What follows the tag is only for the older shape, where the log carries no kernel.reset tag and
      * so is not in services_resetter to begin with. There is nothing to add when it already is.

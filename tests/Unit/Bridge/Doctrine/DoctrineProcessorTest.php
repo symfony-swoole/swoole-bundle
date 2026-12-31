@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Unit\Bridge\Doctrine;
 
+use Doctrine\Bundle\DoctrineBundle\ManagerConfigurator;
 use Doctrine\Bundle\DoctrineBundle\Mapping\ClassMetadataFactory;
 use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Connection;
@@ -33,6 +34,7 @@ use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetter;
 final class DoctrineProcessorTest extends TestCase
 {
     private const string CONNECTION_SVC_ID = 'doctrine.dbal.default_connection';
+    private const string ENTITY_MANAGER_SVC_ID = 'doctrine.orm.default_entity_manager';
     private const string ALIVE_KEEPER_SVC_ID = 'swoole_bundle_resetter.alive_keeper.dbal.default';
 
     /**
@@ -101,10 +103,43 @@ final class DoctrineProcessorTest extends TestCase
     }
 
     /**
-     * Adding the query log back to services_resetter is undone moments later without this tag:
-     * StatefulServicesPass runs the compile processors and then calls reduceServiceResetters(), which
-     * keeps only the services whose tag asks to be reset on each request. Missing it, the log is emptied
-     * by nobody and grows for as long as the process lives - measured at ~10 MiB/min in a worker.
+     * The registry's reset clears the entity managers without coroutines, and is dropped with them - so the entity
+     * managers are listed themselves, or a loop in one coroutine keeps every entity it ever loaded.
+     */
+    public function testTheEntityManagersAreRegisteredWithTheResetterInPlaceOfTheRegistry(): void
+    {
+        $container = $this->containerWithOneConnection();
+        $container->setParameter('doctrine.entity_managers', ['default' => self::ENTITY_MANAGER_SVC_ID]);
+        $container->register('doctrine.orm.default_configuration', Configuration::class);
+        $container->register('doctrine.orm.default_manager_configurator', ManagerConfigurator::class);
+        $container->register(self::ENTITY_MANAGER_SVC_ID, EntityManager::class)
+            ->setArguments([
+                new Reference(self::CONNECTION_SVC_ID),
+                new Reference('doctrine.orm.default_configuration'),
+            ])
+            ->setConfigurator([new Reference('doctrine.orm.default_manager_configurator'), 'configure']);
+        $container->register('services_resetter', ServicesResetter::class)
+            ->setArguments([
+                new IteratorArgument(['doctrine' => new Reference('doctrine')]),
+                ['doctrine' => ['reset']],
+            ]);
+
+        $this->process($container);
+
+        $resetterDef = $container->getDefinition('services_resetter');
+        /** @var IteratorArgument $resetters */
+        $resetters = $resetterDef->getArgument(0);
+
+        self::assertEquals(
+            new Reference(self::ENTITY_MANAGER_SVC_ID),
+            $resetters->getValues()[self::ENTITY_MANAGER_SVC_ID] ?? null,
+        );
+        self::assertSame(['clear'], $resetterDef->getArgument(1)[self::ENTITY_MANAGER_SVC_ID] ?? null);
+    }
+
+    /**
+     * The tag is what pools the log, and a log that is not pooled is dropped from services_resetter again: it
+     * would be emptied by nobody and grow for as long as the process lives - ~10 MiB/min in a worker.
      */
     public function testTheQueryLogAsksToBeResetOnEachRequestSoTheReducerKeepsIt(): void
     {
@@ -143,9 +178,7 @@ final class DoctrineProcessorTest extends TestCase
     }
 
     /**
-     * A kernel.reset tag is how DoctrineBundle registers the log from 2.14 on, and it buys nothing on
-     * its own: reduceServiceResetters() drops everything that is not asking to be reset on each
-     * request, that tag included. Leaving such a log alone is what let it grow unchecked.
+     * DoctrineBundle tags the log kernel.reset itself from 2.14 on. It gets the bundle's tag all the same.
      */
     public function testAQueryLogAlreadyTaggedKernelResetStillAsksToBeResetOnEachRequest(): void
     {

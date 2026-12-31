@@ -123,7 +123,7 @@ The tag takes these attributes:
 | `idle_limit` | How many free instances the pool keeps. The default is `max_idle_service_instances`. |
 | `resetter` | The id of a service that resets an instance. See [Reset pooled services](#reset-pooled-services). |
 | `initializer` | The id of a service that prepares an instance each time the pool assigns it to a coroutine. |
-| `reset_on_each_request` | Keeps the service in Symfony's own reset at the start of each request. |
+| `reset_on_each_request` | Keeps a service without a pool in Symfony's own reset. See [Reset pooled services](#reset-pooled-services). |
 
 ### Mark them from a compile processor
 
@@ -309,7 +309,7 @@ services:
 
   some_stateful_service:
     class: My\Stateful\ServiceClass
-    tags: [{ name: swoole_bundle.stateful_service, resetter: my_custom_resetter, reset_on_each_request: true }]
+    tags: [{ name: swoole_bundle.stateful_service, resetter: my_custom_resetter }]
 
   some_safe_stateful_service:
     class: My\Stateful\SafeServiceClass
@@ -320,12 +320,26 @@ services:
     tags: [{ name: swoole_bundle.unmanaged_factory, factoryMethod: create, resetter: my_custom_resetter }]
 ```
 
-Set `reset_on_each_request: true` to keep a service in Symfony's `services_resetter`, which the kernel runs at the
-start of each request:
+### Reset services in a loop
 
-- A service tagged `swoole_bundle.safe_stateful_service` has no pool. Without the attribute, nothing resets it.
-- For a pooled service, the reset at the start of a request reaches only an instance that the coroutine already holds.
-  That happens in a loop that handles many units of work in one coroutine, such as `messenger:consume`.
+A pool resets an instance when the coroutine that holds it ends. A loop that handles many units of work in one
+coroutine, such as `messenger:consume` or a worker of your own, ends only when the process stops. Symfony's
+`services_resetter` resets such a loop's services between the units of work:
+
+- `messenger:consume` calls it after each message.
+- In a worker of your own, inject `services_resetter` and call its `reset()` method after each unit of work.
+  Otherwise debug services such as the stopwatch keep every event for as long as the process lives.
+
+With coroutines, `services_resetter` resets these services:
+
+- The pooled services, but only the instances that the calling coroutine holds. Instances of other coroutines stay as
+  they are. This includes the entity managers, which it clears.
+- A shared service without a pool, only if you set `reset_on_each_request: true` on its
+  `swoole_bundle.safe_stateful_service` tag. Other coroutines can be using a shared service at that moment, so set it
+  only on a service that can be reset at any time.
+
+The kernel also calls `services_resetter` at the start of each request, when the request's coroutine holds no pooled
+service yet.
 
 ### Prepare instances with an initializer
 

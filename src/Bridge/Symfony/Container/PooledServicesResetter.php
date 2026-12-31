@@ -18,8 +18,11 @@ use Throwable;
  * request took one more instance out (and released it again at the end) for nothing: every instance in the
  * free pool was already reset when the coroutine before it let it go.
  *
- * Here a pooled service is reset only when the calling coroutine holds an instance of it - a messenger loop
- * that keeps one coroutine across messages, for one - and that instance is reached in the pool directly.
+ * Here a pooled service is reset only when the calling coroutine holds an instance of it, and that instance is
+ * reached in the pool directly. That is what a loop that stays in one coroutine needs - a messenger consumer, or
+ * any worker that calls services_resetter between its iterations: its instances go back to their pools, and are
+ * reset there, only once it ends.
+ *
  * services_resetter itself stays Symfony's: it resets everything that is not pooled, and this service as one
  * of them.
  */
@@ -35,8 +38,13 @@ final readonly class PooledServicesResetter implements ResetInterface
 
     public function reset(): void
     {
-        $throwable = null;
         $cId = $this->swoole->getCoroutineId();
+
+        if (BaseServicePool::touchedIn($cId) === []) {
+            return;
+        }
+
+        $throwable = null;
 
         foreach ($this->pooled as [$pool, $methods]) {
             $instance = $pool->getAssignedTo($cId);
