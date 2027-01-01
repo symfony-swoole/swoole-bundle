@@ -137,7 +137,7 @@ Codespaces.
   put together.
 - Issues labelled [good first issue](https://github.com/symfony-swoole/swoole-bundle/labels/good%20first%20issue) are a
   good place to start.
-- [Discussions](https://github.com/symfony-swoole/swoole-bundle/discussions) is the place for questions and ideas.
+- [Discussions](https://github.com/orgs/symfony-swoole/discussions) is the place for questions and ideas.
 
 ## Sponsors
 
