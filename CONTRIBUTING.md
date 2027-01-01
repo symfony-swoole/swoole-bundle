@@ -195,5 +195,5 @@ sidebar, in `docs/.vitepress/config.mts`.
 
 Not sure where to start? Issues labelled
 [good first issue](https://github.com/symfony-swoole/swoole-bundle/labels/good%20first%20issue) are small and
-self-contained, and [Discussions](https://github.com/symfony-swoole/swoole-bundle/discussions) is the place for
+self-contained, and [Discussions](https://github.com/orgs/symfony-swoole/discussions) is the place for
 questions.
