@@ -182,6 +182,131 @@ final readonly class Configuration implements ConfigurationInterface
                                 ->end()
                             ->end()
                         ->end()
+                        ->arrayNode('websocket')
+                            ->info(
+                                'WebSocket connections on a port of their own, handled by services of the '
+                                . 'application, a handler per path. The handshake goes through the kernel.'
+                            )
+                            ->addDefaultsIfNotSet()
+                            ->canBeEnabled()
+                            ->children()
+                                ->scalarNode('host')
+                                    ->cannotBeEmpty()
+                                    ->defaultValue('0.0.0.0')
+                                ->end()
+                                ->scalarNode('port')
+                                    ->info('Never the port of the HTTP server, the API server or the healthcheck.')
+                                    ->cannotBeEmpty()
+                                    ->defaultValue(9502)
+                                ->end()
+                                ->arrayNode('handlers')
+                                    ->info(
+                                        'Path => id of a service implementing WebSocketHandler. A handler with '
+                                        . 'the #[AsWebSocketHandler] attribute needs no entry here.'
+                                    )
+                                    ->useAttributeAsKey('path')
+                                    ->normalizeKeys(false)
+                                    ->arrayPrototype()
+                                        ->beforeNormalization()
+                                            ->ifString()
+                                            ->then(static fn(string $service): array => ['service' => $service])
+                                        ->end()
+                                        ->children()
+                                            ->scalarNode('service')
+                                                ->isRequired()
+                                                ->cannotBeEmpty()
+                                            ->end()
+                                            ->booleanNode('concurrent')
+                                                ->info(
+                                                    'Lets the messages of one connection be handled side by side '
+                                                    . 'instead of one after another.'
+                                                )
+                                                ->defaultFalse()
+                                            ->end()
+                                        ->end()
+                                    ->end()
+                                    ->validate()
+                                        ->ifTrue(static function (array $handlers): bool {
+                                            foreach (array_keys($handlers) as $path) {
+                                                if (!self::isWebSocketPath($path)) {
+                                                    return true;
+                                                }
+                                            }
+
+                                            return false;
+                                        })
+                                        ->thenInvalid(
+                                            'A WebSocket handler path starts with a slash and has neither a '
+                                            . 'query string nor a placeholder, got %s.'
+                                        )
+                                    ->end()
+                                ->end()
+                                ->arrayNode('settings')
+                                    ->addDefaultsIfNotSet()
+                                    ->children()
+                                        ->integerNode('max_frame_size')
+                                            ->info('Bytes. A longer message closes the connection with 1009.')
+                                            ->min(1)
+                                            ->defaultValue(262_144)
+                                        ->end()
+                                        ->integerNode('ping_interval')
+                                            ->info('Seconds between the pings the server sends; 0 sends none.')
+                                            ->min(0)
+                                            ->defaultValue(25)
+                                        ->end()
+                                        ->integerNode('idle_timeout')
+                                            ->info(
+                                                'Seconds without a frame from the client - a pong counts - before '
+                                                . 'the server closes the connection with 1001; 0 never does.'
+                                            )
+                                            ->min(0)
+                                            ->defaultValue(60)
+                                        ->end()
+                                        ->arrayNode('subprotocols')
+                                            ->info('Offered at the handshake, in order of preference.')
+                                            ->scalarPrototype()
+                                                ->cannotBeEmpty()
+                                            ->end()
+                                        ->end()
+                                        ->integerNode('buffer_high_watermark')
+                                            ->info('Bytes queued for a connection from which push() answers false.')
+                                            ->min(1)
+                                            ->defaultValue(1_048_576)
+                                        ->end()
+                                        ->integerNode('buffer_low_watermark')
+                                            ->info('Bytes queued down to which it drains before onWritable().')
+                                            ->min(0)
+                                            ->defaultValue(65_536)
+                                        ->end()
+                                        ->integerNode('max_connections')
+                                            ->info(
+                                                'Open WebSocket connections the server keeps track of, in memory '
+                                                . 'allocated at start. A handshake over it is answered 503.'
+                                            )
+                                            ->min(1)
+                                            ->defaultValue(10_000)
+                                        ->end()
+                                        ->integerNode('max_pending_messages')
+                                            ->info(
+                                                'Messages of one connection that may wait for its handler to '
+                                                . 'return. One more closes the connection with 1013.'
+                                            )
+                                            ->min(1)
+                                            ->defaultValue(1024)
+                                        ->end()
+                                    ->end()
+                                    ->validate()
+                                        ->ifTrue(
+                                            static fn(array $v): bool
+                                                => $v['buffer_low_watermark'] >= $v['buffer_high_watermark']
+                                        )
+                                        ->thenInvalid(
+                                            'buffer_low_watermark must be below buffer_high_watermark, got %s.'
+                                        )
+                                    ->end()
+                                ->end()
+                            ->end()
+                        ->end() // end websocket
                         ->arrayNode('static')
                             ->addDefaultsIfNotSet()
                             ->beforeNormalization()
@@ -690,5 +815,13 @@ final readonly class Configuration implements ConfigurationInterface
     public static function fromTreeBuilder(): self
     {
         return new self(new TreeBuilder(self::CONFIG_NAME));
+    }
+
+    /**
+     * A handler's path is matched as it is: the whole path of the upgrade request, nothing else.
+     */
+    public static function isWebSocketPath(mixed $path): bool
+    {
+        return is_string($path) && preg_match('#^/[^?\#{}\s]*$#', $path) === 1;
     }
 }

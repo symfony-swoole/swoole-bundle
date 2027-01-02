@@ -41,5 +41,12 @@ interface ContainerConstants
 
     public const string TAG_HEALTH_CHECK = 'swoole_bundle.health_check';
 
+    public const string TAG_WEBSOCKET_HANDLER = 'swoole_bundle.websocket_handler';
+
+    /**
+     * The paths that have a WebSocket handler, which are the paths of the handshake routes.
+     */
+    public const string PARAM_WEBSOCKET_PATHS = 'swoole_bundle.websocket.paths';
+
     public const string PARAM_BLACKFIRE_MONITORING_ENABLED = 'swoole_bundle.blackfire_monitoring.enabled';
 }

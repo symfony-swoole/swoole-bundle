@@ -26,6 +26,7 @@ use SwooleBundle\SwooleBundle\Metrics\MetricsProvider as CommonMetricsProvider;
  * }
  * @phpstan-type OpenSwooleMetricsShape = array{
  *   date: string,
+ *   websocket?: array<string, mixed>,
  *   server: OpenSwooleServerMetricsShape,
  * }
  */

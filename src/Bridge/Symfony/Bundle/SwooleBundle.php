@@ -24,7 +24,8 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
     SessionHandlerStorageConfiguratorPass,
     StatefulServicesPass,
     StreamedResponseListenerPass,
-    SwooleTableStorageConfiguratorPass
+    SwooleTableStorageConfiguratorPass,
+    WebSocketHandlersPass
 };
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\ErrorHandler\ContextualErrorHandler;
@@ -61,6 +62,7 @@ final class SwooleBundle extends Bundle
         $container->addCompilerPass(new PdoSessionKeepAlivePass());
         $container->addCompilerPass(new SecureSessionCookiePass());
         $container->addCompilerPass(new CacheWarmupFixerPass());
+        $container->addCompilerPass(new WebSocketHandlersPass());
     }
 
     /**

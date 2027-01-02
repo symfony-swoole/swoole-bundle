@@ -108,7 +108,86 @@ final readonly class OpenMetricsFormatter implements MetricsFormatter
             ),
         ];
 
-        return implode('', $lines) . "# EOF\n";
+        return implode('', [...$lines, ...self::webSocket($metricsData['websocket'] ?? null)]) . "# EOF\n";
+    }
+
+    /**
+     * The WebSocket port's numbers, where the server has one.
+     *
+     * @param array<string, mixed>|null $webSocket
+     * @return array<string>
+     */
+    private static function webSocket(?array $webSocket): array
+    {
+        if ($webSocket === null) {
+            return [];
+        }
+
+        $value = static fn(string $key): int => is_int($webSocket[$key] ?? null) ? $webSocket[$key] : 0;
+        $lines = [
+            ...self::gauge(
+                'swoole_websocket_connections_open',
+                'Number of currently open WebSocket connections.',
+                $value('connections_open'),
+            ),
+            ...self::counter(
+                'swoole_websocket_connections_opened',
+                'Number of WebSocket connections opened.',
+                $value('connections_opened'),
+            ),
+            sprintf("# TYPE %s counter\n", 'swoole_websocket_connections_closed'),
+            sprintf(
+                "# HELP %s %s\n",
+                'swoole_websocket_connections_closed',
+                'Number of WebSocket connections closed, by close code.'
+            ),
+        ];
+
+        $closedByCode = is_array($webSocket['connections_closed_by_code'] ?? null)
+            ? $webSocket['connections_closed_by_code']
+            : [];
+
+        foreach ($closedByCode as $code => $count) {
+            $lines[] = sprintf(
+                "swoole_websocket_connections_closed_total{code=\"%d\"} %d\n",
+                (int) $code,
+                is_int($count) ? $count : 0,
+            );
+        }
+
+        return [
+            ...$lines,
+            ...self::counter(
+                'swoole_websocket_handshakes_refused',
+                'Number of requests on the WebSocket port that opened no connection.',
+                $value('handshakes_refused'),
+            ),
+            ...self::counter(
+                'swoole_websocket_frames_received',
+                'Number of messages received from WebSocket clients.',
+                $value('frames_in'),
+            ),
+            ...self::counter(
+                'swoole_websocket_frames_sent',
+                'Number of messages sent to WebSocket clients.',
+                $value('frames_out'),
+            ),
+            ...self::counter(
+                'swoole_websocket_bytes_received',
+                'Payload bytes received from WebSocket clients.',
+                $value('bytes_in'),
+            ),
+            ...self::counter(
+                'swoole_websocket_bytes_sent',
+                'Payload bytes sent to WebSocket clients.',
+                $value('bytes_out'),
+            ),
+            ...self::counter(
+                'swoole_websocket_pushes_refused',
+                'Number of pushes refused: the connection was gone or its send buffer full.',
+                $value('pushes_refused'),
+            ),
+        ];
     }
 
     /**
