@@ -60,6 +60,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             // MercureBundle in this app, so nowhere else has a HubInterface to autowire.
             __DIR__ . '/../../TestBundle/Command/MercureTraceableHubReportCommand.php',
             __DIR__ . '/../../TestBundle/HealthCheck',
+            // ask for the server-wide connection list, which only exists where the WebSocket port is on: the
+            // websocket environments register them.
+            __DIR__ . '/../../TestBundle/WebSocket',
             // decorates a specific handler and is registered explicitly by the coroutines environment.
             // Auto-registering it would make autoconfiguration tag it as a bootable service and autowire
             // $decorated to the outermost RequestHandler, in every environment.
