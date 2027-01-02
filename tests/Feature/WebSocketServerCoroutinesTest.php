@@ -42,7 +42,7 @@ final class WebSocketServerCoroutinesTest extends ServerTestCase
 
     public function testTheMessagesOfAConnectionAreHandledInOrderUnlessItsHandlerIsConcurrent(): void
     {
-        $envs = $this->startWebSocketServer(self::ENVIRONMENT);
+        $envs = $this->startWebSocketServer(self::ENVIRONMENT, workers: 1);
 
         $this->runAsCoroutineAndWait(function () use ($envs): void {
             $this->deferServerStop([], $envs);
@@ -91,7 +91,7 @@ final class WebSocketServerCoroutinesTest extends ServerTestCase
 
     public function testAFirewallAuthorizesTheHandshakeAndItsUserIsOnTheConnection(): void
     {
-        $envs = $this->startWebSocketServer(self::ENVIRONMENT);
+        $envs = $this->startWebSocketServer(self::ENVIRONMENT, workers: 1);
 
         $this->runAsCoroutineAndWait(function () use ($envs): void {
             $this->deferServerStop([], $envs);
@@ -117,7 +117,7 @@ final class WebSocketServerCoroutinesTest extends ServerTestCase
 
     public function testAPooledServiceUsedByAMessageIsGivenBackAfterIt(): void
     {
-        $envs = $this->startWebSocketServer(self::ENVIRONMENT);
+        $envs = $this->startWebSocketServer(self::ENVIRONMENT, workers: 1);
 
         $this->runAsCoroutineAndWait(function () use ($envs): void {
             $this->deferServerStop([], $envs);
@@ -153,7 +153,7 @@ final class WebSocketServerCoroutinesTest extends ServerTestCase
 
     public function testAReloadClosesEveryConnectionWith1012AndTellsItsHandlerOnce(): void
     {
-        $envs = $this->startWebSocketServer(self::ENVIRONMENT);
+        $envs = $this->startWebSocketServer(self::ENVIRONMENT, workers: 1);
 
         $this->runAsCoroutineAndWait(function () use ($envs): void {
             $this->deferServerStop([], $envs);
@@ -168,8 +168,8 @@ final class WebSocketServerCoroutinesTest extends ServerTestCase
             $reload->run();
             $this->assertProcessSucceeded($reload);
 
-            $this->assertSame(1012, $first->receiveCloseCode(10));
-            $this->assertSame(1012, $second->receiveCloseCode(10));
+            $this->assertSame(1012, $first->receiveCloseCode());
+            $this->assertSame(1012, $second->receiveCloseCode());
 
             $expected = array_map(
                 static fn(int $id): string => sprintf('close /ws/echo %d 1012 server closed', $id),

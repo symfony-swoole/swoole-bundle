@@ -28,13 +28,19 @@ trait WebSocketServer
 
     /**
      * @param array<string, string> $envs
+     * @param int<1, max> $workers how many workers the server has. Said here and not left to the environment: with
+     *                             coverage on, the fixture's coverage configuration gives every server one worker
+     *                             unless COVERAGE_WORKER_COUNT says otherwise, and the tests about connections of
+     *                             different workers need two then as well.
      * @return array<string, string> the environment of the server, for the commands that follow it
      */
-    protected function startWebSocketServer(string $environment, array $envs = []): array
+    protected function startWebSocketServer(string $environment, array $envs = [], int $workers = 2): array
     {
         $envs += [
             'APP_ENV' => self::resolveEnvironment($environment),
             'WEBSOCKET_PORT' => (string) self::webSocketPort(),
+            'WORKER_COUNT' => (string) $workers,
+            'COVERAGE_WORKER_COUNT' => (string) $workers,
         ];
 
         $clearCache = $this->createConsoleProcess(['cache:clear'], $envs);
@@ -85,7 +91,6 @@ trait WebSocketServer
             $path,
             $headers,
             $settings,
-            (float) self::connectTimeout(5),
         );
     }
 
@@ -204,7 +209,11 @@ trait WebSocketServer
      */
     protected function awaitJournal(int $count, string ...$startingWith): array
     {
-        CoroutinePause::until(fn(): bool => count($this->journal(...$startingWith)) >= $count);
+        $deadline = microtime(true) + WebSocketTestClient::patience();
+
+        while (count($this->journal(...$startingWith)) < $count && microtime(true) < $deadline) {
+            CoroutinePause::seconds(0.01);
+        }
 
         return $this->journal(...$startingWith);
     }

@@ -269,12 +269,20 @@ final class WebSocketServerTest extends ServerTestCase
 
             $received = 0;
             $writableNotices = [];
+            $deadline = microtime(true) + WebSocketTestClient::patience();
 
-            while (true) {
-                $frame = $client->receive(2);
+            // Everything that was taken, and the notice that follows the buffer draining; then a moment more, for
+            // what must not come: a refused frame, or a second notice.
+            while (microtime(true) < $deadline) {
+                $complete = $received >= 64 && $writableNotices !== [];
+                $frame = $client->receive($complete ? 1.0 : 0.5);
 
                 if ($frame === null) {
-                    break;
+                    if ($complete) {
+                        break;
+                    }
+
+                    continue;
                 }
 
                 if ($frame->opcode === WebSocketTestClient::OPCODE_BINARY) {
@@ -356,8 +364,8 @@ final class WebSocketServerTest extends ServerTestCase
             $reload->run();
             $this->assertProcessSucceeded($reload);
 
-            $this->assertSame(1012, $first->receiveCloseCode(10));
-            $this->assertSame(1012, $second->receiveCloseCode(10));
+            $this->assertSame(1012, $first->receiveCloseCode());
+            $this->assertSame(1012, $second->receiveCloseCode());
 
             $expected = array_map(
                 static fn(int $id): string => sprintf('close /ws/echo %d 1012 server closed', $id),
@@ -447,7 +455,7 @@ final class WebSocketServerTest extends ServerTestCase
 
             $this->killProcessUsingSignal($dying['pid'], SIGKILL);
 
-            $this->assertSame(1012, $orphan->receiveCloseCode(10));
+            $this->assertSame(1012, $orphan->receiveCloseCode());
 
             // the other worker's connection is not touched, and the new worker takes connections
             $other->send('hello');

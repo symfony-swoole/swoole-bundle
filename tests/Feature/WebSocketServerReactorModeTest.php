@@ -133,7 +133,7 @@ final class WebSocketServerReactorModeTest extends ServerTestCase
             $closedWith1012 = 0;
 
             foreach ($clients as $id => $client) {
-                $code = $client->receiveCloseCode(10);
+                $code = $client->receiveCloseCode();
 
                 if (System::create()->extension()->isSwoole()) {
                     $this->assertSame(1012, $code);

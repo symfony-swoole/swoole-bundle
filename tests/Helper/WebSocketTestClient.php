@@ -21,6 +21,18 @@ final readonly class WebSocketTestClient
     public const int OPCODE_PING = 9;
     public const int OPCODE_PONG = 10;
 
+    /**
+     * How long an answer of the server is waited for, in seconds. A wait ends as soon as the answer is there, so
+     * these only say when to give up.
+     */
+    private const float PATIENCE = 5.0;
+
+    /**
+     * With coverage on, a server writes what it measured when a request ends, and the handshake is a request: its
+     * connection opens once that is written, which takes seconds under Xdebug and longer on a busy machine.
+     */
+    private const float PATIENCE_WITH_COVERAGE = 120.0;
+
     private function __construct(
         private Client $client,
         private bool $upgraded,
@@ -35,11 +47,11 @@ final readonly class WebSocketTestClient
         string $path,
         array $headers = [],
         array $settings = [],
-        float $timeout = 5.0,
+        ?float $timeout = null,
     ): self {
         $client = new Client('localhost', $port);
         $client->set($settings + [
-            'timeout' => $timeout,
+            'timeout' => $timeout ?? self::patience(),
             'open_websocket_close_frame' => true,
             'open_websocket_ping_frame' => true,
             'open_websocket_pong_frame' => true,
@@ -50,6 +62,16 @@ final readonly class WebSocketTestClient
         }
 
         return new self($client, $client->upgrade($path));
+    }
+
+    /**
+     * How long to wait for something the server is about to send before giving up on it.
+     */
+    public static function patience(): float
+    {
+        return getenv('COVERAGE') !== false
+            ? self::PATIENCE_WITH_COVERAGE
+            : self::PATIENCE * TestToken::timeoutFactor();
     }
 
     /**
@@ -97,9 +119,9 @@ final readonly class WebSocketTestClient
     /**
      * The next frame, or null where none came in time or the connection is gone.
      */
-    public function receive(float $timeout = 5.0): ?Frame
+    public function receive(?float $timeout = null): ?Frame
     {
-        $frame = $this->client->recv($timeout);
+        $frame = $this->client->recv($timeout ?? self::patience());
 
         return $frame instanceof Frame ? $frame : null;
     }
@@ -107,9 +129,9 @@ final readonly class WebSocketTestClient
     /**
      * The next text or binary frame's data; pings and pongs on the way are skipped.
      */
-    public function receiveData(float $timeout = 5.0): string
+    public function receiveData(?float $timeout = null): string
     {
-        $deadline = microtime(true) + $timeout;
+        $deadline = microtime(true) + ($timeout ?? self::patience());
 
         do {
             $frame = $this->receive(max(0.01, $deadline - microtime(true)));
@@ -130,9 +152,9 @@ final readonly class WebSocketTestClient
      * Waits for the server's close frame, skipping anything sent before it, and answers its status code - or null
      * where the connection went without one.
      */
-    public function receiveCloseCode(float $timeout = 5.0): ?int
+    public function receiveCloseCode(?float $timeout = null): ?int
     {
-        $deadline = microtime(true) + $timeout;
+        $deadline = microtime(true) + ($timeout ?? self::patience());
 
         while (microtime(true) < $deadline) {
             $frame = $this->receive(max(0.01, $deadline - microtime(true)));
