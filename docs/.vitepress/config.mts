@@ -105,6 +105,7 @@ export default withMermaid(defineConfig({
                     { text: 'Tune OPcache, the JIT and io_uring', link: '/performance-settings' },
                     { text: 'Hot module reload', link: '/hot-module-reload' },
                     { text: 'Liveness endpoint', link: '/swoole-health' },
+                    { text: 'WebSocket server', link: '/websocket' },
                     { text: 'Sessions in shared memory', link: '/swoole-session' },
                     { text: 'Doctrine', link: '/swoole-doctrine' },
                 ],

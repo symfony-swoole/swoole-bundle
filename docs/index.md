@@ -34,6 +34,9 @@ features:
   - title: Hot module reload (alpha)
     details: Workers reload when your code changes, and swoole:server:watch restarts the server for changes a reload can't apply.
     link: /hot-module-reload
+  - title: WebSocket server
+    details: WebSocket connections on a port of their own, a handler per path. The handshake goes through your kernel, so your firewalls decide who connects.
+    link: /websocket
   - title: Liveness endpoint
     details: Answers on a port of its own from a dedicated process, so it keeps answering while every worker is busy. Add your own checks.
     link: /swoole-health

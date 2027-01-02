@@ -29,6 +29,9 @@ server in front of it.
   afford to lose. With the experimental
   [commands in task workers](https://symfony-swoole.github.io/swoole-bundle/swoole-task-worker-commands), one server
   also runs your `messenger:consume` consumers, and keeps answering health checks while they work.
+- **Take WebSocket connections.** A [WebSocket port](https://symfony-swoole.github.io/swoole-bundle/websocket) beside
+  the HTTP server hands connections to your services, a handler per path. The handshake goes through your kernel, so
+  your firewalls decide who connects, and the user stays with the connection.
 - **Operate it in production.** The bundle gives you:
   - A [liveness endpoint](https://symfony-swoole.github.io/swoole-bundle/swoole-health) that answers from a process
     of its own while every worker is busy.
