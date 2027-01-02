@@ -238,7 +238,9 @@ tagged `swoole_bundle.stateful_service`. This behaviour can change in later rele
 ### Safe stateful services
 
 Tag a service `swoole_bundle.safe_stateful_service` when it implements `ResetInterface` but is safe to share between
-coroutines, so it does not need a proxy. The bundle's Doctrine integration tags the `doctrine` registry this way.
+coroutines, so it does not need a proxy. The bundle's Doctrine integration tags the `doctrine` registry this way, and
+its Monolog integration the `stream` and `rotating_file` handlers: a worker has one of each, and a queue writes its
+lines one at a time. To get one per coroutine instead, list the handler in `stateful_services`.
 
 ### Factories that create objects at runtime
 

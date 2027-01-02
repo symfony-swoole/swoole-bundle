@@ -14,10 +14,10 @@ use SwooleBundle\SwooleBundle\Component\Concurrency\SerialQueue;
 /**
  * Makes a Monolog stream based handler safe to share between coroutines.
  *
- * Monolog handlers are registered as shared services, so a single instance is used by every coroutine of a
- * worker. Its stream handling is not built for that: the resource is opened with a check-then-open which
- * two coroutines can pass at the same time, and the state used to detect write failures and log rotation
- * is overwritten across the yields happening inside fopen()/fwrite().
+ * A single instance is used by every coroutine of a worker: {@see MonologProcessor} keeps these handlers out of the
+ * service pools, which their `kernel.reset` tag would put them in. Monolog's stream handling is not built for that:
+ * the resource is opened with a check-then-open which two coroutines can pass at the same time, and the state used
+ * to detect write failures and log rotation is overwritten across the yields happening inside fopen()/fwrite().
  *
  * Instead of locking around all of that, every write is handed to a {@see SerialQueue}, which replays them
  * one at a time in a single consumer coroutine. Only one coroutine is ever inside the original write(), so
