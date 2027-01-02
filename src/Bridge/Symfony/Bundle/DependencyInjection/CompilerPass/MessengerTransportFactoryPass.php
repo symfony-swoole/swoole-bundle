@@ -9,7 +9,9 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoWrapper;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\ContextReleasingTransportHandler;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\SwooleServerTaskTransportFactory;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\SwooleServerTaskTransportHandler;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Messenger\TaskForwardingPipeMessageHandler;
 use SwooleBundle\SwooleBundle\Server\HttpServer;
+use SwooleBundle\SwooleBundle\Server\PipeMessageHandler\PipeMessageHandler;
 use SwooleBundle\SwooleBundle\Server\TaskHandler\TaskHandler;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -35,6 +37,15 @@ final class MessengerTransportFactoryPass implements CompilerPassInterface
         $transportHandler->setArgument('$decorated', new Reference(SwooleServerTaskTransportHandler::class . '.inner'));
         $transportHandler->setDecoratedService(TaskHandler::class, null, -10);
         $container->setDefinition(SwooleServerTaskTransportHandler::class, $transportHandler);
+
+        // forwards messages sent from task workers to event workers, where tasks can be created
+        $forwardingHandler = new Definition(TaskForwardingPipeMessageHandler::class);
+        $forwardingHandler->setArgument(
+            '$decorated',
+            new Reference(TaskForwardingPipeMessageHandler::class . '.inner')
+        );
+        $forwardingHandler->setDecoratedService(PipeMessageHandler::class, null, -10);
+        $container->setDefinition(TaskForwardingPipeMessageHandler::class, $forwardingHandler);
 
         if ((bool) $container->getParameter(ContainerConstants::PARAM_COROUTINES_ENABLED) === false) {
             return;
