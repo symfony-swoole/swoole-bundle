@@ -176,6 +176,12 @@ abstract class ServerExecutionCommand extends Command
         if ($sockets->hasApiSocket()) {
             $io->success(sprintf('API Server started on http://%s', $sockets->getApiSocket()->addressPort()));
         }
+        if ($sockets->hasWebSocketSocket()) {
+            $io->success(sprintf(
+                'WebSocket Server started on ws://%s',
+                $sockets->getWebSocketSocket()->addressPort(),
+            ));
+        }
         $io->table(
             ['Configuration', 'Values'],
             $this->prepareConfigurationRowsToPrint($this->serverConfiguration, $runtimeConfiguration)
@@ -378,7 +384,7 @@ abstract class ServerExecutionCommand extends Command
         return $this->httpServerFactory->make(
             $serverSocket,
             $this->serverConfiguration->getRunningMode(),
-            ...($sockets->hasApiSocket() ? [$sockets->getApiSocket()] : [])
+            ...$sockets->getListenerSockets()
         );
     }
 

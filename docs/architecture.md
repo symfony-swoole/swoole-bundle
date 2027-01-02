@@ -275,6 +275,12 @@ The server runs more than the workers:
   to the process in the pid file instead.
 - **The liveness endpoint** ([`src/Server/Health`](../src/Server/Health)) runs in a process of its own, which the bundle
   adds to the server. It answers while every worker is busy. Read [Liveness endpoint](swoole-health.md).
+- **The WebSocket port** ([`src/WebSocket`](../src/WebSocket)) is one more listener of the same server, which stays
+  the extension's HTTP server. The listener has callbacks of its own:
+  [`WebSocketServer`](../src/WebSocket/Server/WebSocketServer.php) sends an upgrade request through the same
+  `RequestHandler` chain as any request, keeps the connections of its worker, and calls the application's handlers.
+  Frames are sent with `Server::send()`, packed by the [`WebSocketFrames`](../src/Common/Adapter/WebSocketFrames.php)
+  adapter. Read [WebSocket server](websocket.md).
 - **Hot module reload** ([`src/Server/Runtime/HMR`](../src/Server/Runtime/HMR)) watches files from a worker, and
   reloads the workers when a file changes. **`swoole:server:watch`**
   ([`src/Server/Runtime/Watch`](../src/Server/Runtime/Watch)) restarts the whole server from outside instead. Read
@@ -295,6 +301,7 @@ The server runs more than the workers:
 | [`src/Bridge/Symfony/*`](../src/Bridge/Symfony), the rest | Integrations with one Symfony component each, such as Messenger, Twig, Security, Mailer, Cache and the web profiler. Most of them make the component safe with coroutines. |
 | [`src/Bridge/Doctrine`](../src/Bridge/Doctrine), [`src/Bridge/Monolog`](../src/Bridge/Monolog), [`src/Bridge/Log`](../src/Bridge/Log) | Doctrine with coroutines, the logging context, and the access log. |
 | [`src/Bridge/Blackfire`](../src/Bridge/Blackfire), [`src/Bridge/Tideways`](../src/Bridge/Tideways), [`src/Bridge/Xdebug`](../src/Bridge/Xdebug) | Profiling, APM and step debugging. |
+| [`src/WebSocket`](../src/WebSocket) | The WebSocket port: the handler interfaces an application implements, and in `Server` the port's callbacks, its connections and the table of them that the workers share. |
 | [`src/Component`](../src/Component), [`src/Coroutine`](../src/Coroutine) | Building blocks: mutexes and queues that work with coroutines, and a coroutine pool. |
 
 ## Tests

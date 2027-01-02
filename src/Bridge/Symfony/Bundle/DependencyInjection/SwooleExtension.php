@@ -17,11 +17,14 @@ use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\ProbeFactory;
 use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\Profiler as BlackfireProfilerInterface;
 use SwooleBundle\SwooleBundle\Bridge\Blackfire\Profiling\WithProfiler;
 use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemSwooleFactory;
+use SwooleBundle\SwooleBundle\Bridge\CommonSwoole\SystemWebSocketFrames;
 use SwooleBundle\SwooleBundle\Bridge\Log\AccessLogFormatter;
 use SwooleBundle\SwooleBundle\Bridge\Log\SimpleAccessLogFormatter;
 use SwooleBundle\SwooleBundle\Bridge\Monolog\WorkerContextProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Monolog\WorkerIdentity;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\CompilerPass\WebSocketHandlersPass;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\EventDispatcher\DebugClassLoaderOverridingWorkerStartHandler;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\CoWrapper;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\Disposer;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\DrainServicePoolsOnWorkerExit;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\Container\ServicePool\ServicePoolContainer;
@@ -62,6 +65,9 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\TaskWorkerFailure;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WithWorkerStopSignal;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WorkerRetirement;
 use SwooleBundle\SwooleBundle\Bridge\Symfony\TaskWorker\WorkerStopSignal;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\WebSocket\WebSocketRouteLoader;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\WebSocket\WebSocketUpgradeController;
+use SwooleBundle\SwooleBundle\Bridge\Symfony\WebSocket\WebSocketUpgradeResponseProcessor;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\Apm;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestDataProvider;
 use SwooleBundle\SwooleBundle\Bridge\Tideways\Apm\RequestProfiler;
@@ -74,6 +80,9 @@ use SwooleBundle\SwooleBundle\Bridge\Xdebug\NativeXdebugClient;
 use SwooleBundle\SwooleBundle\Bridge\Xdebug\RequestAttachMode;
 use SwooleBundle\SwooleBundle\Bridge\Xdebug\XdebugClient;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
+use SwooleBundle\SwooleBundle\Common\Adapter\WebSocketFrames;
+use SwooleBundle\SwooleBundle\Common\System\System;
+use SwooleBundle\SwooleBundle\Server\Api\Api;
 use SwooleBundle\SwooleBundle\Server\Config\Socket;
 use SwooleBundle\SwooleBundle\Server\Config\Sockets;
 use SwooleBundle\SwooleBundle\Server\Configurator\Configurator;
@@ -82,6 +91,7 @@ use SwooleBundle\SwooleBundle\Server\Configurator\WithHealthProcess;
 use SwooleBundle\SwooleBundle\Server\Health\HealthCheck;
 use SwooleBundle\SwooleBundle\Server\Health\HealthReporter;
 use SwooleBundle\SwooleBundle\Server\Health\HealthStatusTable;
+use SwooleBundle\SwooleBundle\Server\HttpServer;
 use SwooleBundle\SwooleBundle\Server\HttpServerConfiguration;
 use SwooleBundle\SwooleBundle\Server\Middleware\MiddlewareInjector;
 use SwooleBundle\SwooleBundle\Server\RequestHandler\AdvancedStaticFilesServer;
@@ -105,12 +115,30 @@ use SwooleBundle\SwooleBundle\Server\WorkerHandler\HMRWorkerExitHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\HMRWorkerStartHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\WorkerExitHandler;
 use SwooleBundle\SwooleBundle\Server\WorkerHandler\WorkerStartHandler;
+use SwooleBundle\SwooleBundle\Server\WorkerHandler\WorkerStopHandler;
+use SwooleBundle\SwooleBundle\WebSocket\AsWebSocketHandler;
+use SwooleBundle\SwooleBundle\WebSocket\Server\ConnectionLog;
+use SwooleBundle\SwooleBundle\WebSocket\Server\ConnectionTable;
+use SwooleBundle\SwooleBundle\WebSocket\Server\Handlers;
+use SwooleBundle\SwooleBundle\WebSocket\Server\Handshakes;
+use SwooleBundle\SwooleBundle\WebSocket\Server\SharedConnections;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WebSocketMetrics;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WebSocketMetricsApi;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WebSocketServer;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WebSocketSettings;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WebSocketWorkerExitHandler;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WebSocketWorkerStartHandler;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WebSocketWorkerStopHandler;
+use SwooleBundle\SwooleBundle\WebSocket\Server\WithWebSocketServer;
+use SwooleBundle\SwooleBundle\WebSocket\WebSocketConnections;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -141,6 +169,7 @@ use ZEngine\Core;
  *   http_compression: bool,
  *   http_compression_level: int,
  *   worker_max_request?: int|string,
+ *   dispatch_mode?: string|null,
  * }
  * @phpstan-type TaskWorkerServicesConfig = array{
  *   reset_handler: bool,
@@ -214,6 +243,22 @@ use ZEngine\Core;
  *     staleness_threshold: int,
  *   },
  * }
+ * @phpstan-type WebSocketConfig = array{
+ *   enabled: bool,
+ *   host: string,
+ *   port: int,
+ *   handlers: array<string, array{service: string, concurrent: bool}>,
+ *   settings: array{
+ *     max_frame_size: int,
+ *     ping_interval: int,
+ *     idle_timeout: int,
+ *     subprotocols: list<string>,
+ *     buffer_high_watermark: int,
+ *     buffer_low_watermark: int,
+ *     max_connections: int,
+ *     max_pending_messages: int,
+ *   },
+ * }
  * @phpstan-type HttpServerConfig = array{
  *   running_mode: string,
  *   api: array{
@@ -222,6 +267,7 @@ use ZEngine\Core;
  *     port: int,
  *   },
  *   healthcheck: HealthcheckConfig,
+ *   websocket: WebSocketConfig,
  *   hmr: HmrConfig,
  *   host: string,
  *   port: int,
@@ -734,6 +780,7 @@ final class SwooleExtension extends Extension
         }
 
         $this->configureHttpServerHMR($hmr, $container);
+        $this->configureWebSocket($config['websocket'], $config, $container);
 
         return $settings;
     }
@@ -762,6 +809,181 @@ final class SwooleExtension extends Extension
             ->setArgument('$reporter', new Reference(HealthReporter::class))
             ->setArgument('$path', $healthcheck['path'])
             ->addTag('swoole_bundle.server_configurator');
+    }
+
+    /**
+     * Registers the WebSocket port: its socket, the server behind it and the handshake's pieces in the kernel.
+     * The handlers themselves - from this configuration and from the #[AsWebSocketHandler] attribute - are put
+     * together by WebSocketHandlersPass, once every service of the application is known.
+     *
+     * @param WebSocketConfig $webSocket
+     * @param HttpServerConfig $httpServer
+     */
+    private function configureWebSocket(array $webSocket, array $httpServer, ContainerBuilder $container): void
+    {
+        $container->registerAttributeForAutoconfiguration(
+            AsWebSocketHandler::class,
+            static function (ChildDefinition $definition, AsWebSocketHandler $attribute): void {
+                $definition->addTag(ContainerConstants::TAG_WEBSOCKET_HANDLER, [
+                    'path' => $attribute->path,
+                    'concurrent' => $attribute->concurrent,
+                ]);
+            },
+        );
+        $container->setParameter(ContainerConstants::PARAM_WEBSOCKET_PATHS, []);
+
+        if (!$webSocket['enabled']) {
+            return;
+        }
+
+        // The events of a connection have to reach the worker that holds it. These two modes hand every request
+        // or frame to whichever worker is free.
+        $dispatchMode = $httpServer['settings']['dispatch_mode'] ?? null;
+        if (in_array($dispatchMode, ['round_robin', 'preemptive'], true)) {
+            throw new InvalidConfigurationException(sprintf(
+                'swoole.http_server.websocket cannot be used with swoole.http_server.settings.dispatch_mode "%s": '
+                . 'the frames of one connection would reach different workers. Use "fixed", "ip" or "uid".',
+                $dispatchMode,
+            ));
+        }
+
+        $settings = $webSocket['settings'];
+
+        $container->getDefinition(Sockets::class)
+            ->addMethodCall('changeWebSocketSocket', [
+                new Definition(Socket::class, [$webSocket['host'], $webSocket['port']]),
+            ]);
+
+        $container->register(WebSocketSettings::class)
+            ->setPublic(false)
+            ->setArgument('$maxFrameSize', $settings['max_frame_size'])
+            ->setArgument('$pingInterval', $settings['ping_interval'])
+            ->setArgument('$idleTimeout', $settings['idle_timeout'])
+            ->setArgument('$subprotocols', $settings['subprotocols'])
+            ->setArgument('$bufferHighWatermark', $settings['buffer_high_watermark'])
+            ->setArgument('$bufferLowWatermark', $settings['buffer_low_watermark'])
+            ->setArgument('$maxConnections', $settings['max_connections'])
+            ->setArgument('$maxPendingMessages', $settings['max_pending_messages']);
+
+        $container->register(WebSocketFrames::class)
+            ->setPublic(false)
+            ->setFactory([SystemWebSocketFrames::class, 'create'])
+            ->setArgument('$system', new Reference(System::class));
+
+        $container->register(Handshakes::class)
+            ->setPublic(false)
+            ->setArgument('$swoole', new Reference(Swoole::class));
+
+        $container->register(ConnectionTable::class)
+            ->setPublic(false)
+            ->setArgument('$maxConnections', $settings['max_connections']);
+
+        $container->register(WebSocketMetrics::class)
+            ->setPublic(false)
+            ->setArgument('$connections', new Reference(ConnectionTable::class));
+
+        // The locator and the paths are WebSocketHandlersPass's to fill in.
+        $container->register(Handlers::class)
+            ->setPublic(false)
+            ->setArgument('$locator', null)
+            ->setArgument('$concurrentByPath', []);
+        $container->setParameter(WebSocketHandlersPass::PARAM_CONFIGURED_HANDLERS, $webSocket['handlers']);
+
+        $webSocketServer = $container->register(WebSocketServer::class)
+            ->setPublic(false)
+            ->setArgument('$httpServer', new Reference(HttpServer::class))
+            ->setArgument('$swoole', new Reference(Swoole::class))
+            ->setArgument('$frames', new Reference(WebSocketFrames::class))
+            ->setArgument('$handshakes', new Reference(Handshakes::class))
+            ->setArgument('$handlers', new Reference(Handlers::class))
+            ->setArgument('$table', new Reference(ConnectionTable::class))
+            ->setArgument('$settings', new Reference(WebSocketSettings::class))
+            ->setArgument('$kernelRequestHandler', new Reference(RequestHandler::class))
+            ->setArgument('$coWrapper', new Reference(CoWrapper::class))
+            ->setArgument('$metrics', new Reference(WebSocketMetrics::class))
+            ->setArgument(
+                '$logger',
+                new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            )
+            ->addTag('monolog.logger', ['channel' => 'swoole']);
+
+        if ($httpServer['services']['access_log']['enabled']) {
+            $container->register(ConnectionLog::class)
+                ->setPublic(false)
+                ->setArgument('$accessLogLogger', new Reference('logger'))
+                ->addTag('monolog.logger', ['channel' => 'swoole.access_log']);
+            $webSocketServer->setArgument('$connectionLog', new Reference(ConnectionLog::class));
+        }
+
+        $container->register(SharedConnections::class)
+            ->setPublic(false)
+            ->setArgument('$httpServer', new Reference(HttpServer::class))
+            ->setArgument('$webSocketServer', new Reference(WebSocketServer::class))
+            ->setArgument('$table', new Reference(ConnectionTable::class))
+            ->setArgument('$handlers', new Reference(Handlers::class))
+            ->setArgument('$frames', new Reference(WebSocketFrames::class))
+            ->setArgument('$metrics', new Reference(WebSocketMetrics::class));
+        $container->setAlias(WebSocketConnections::class, SharedConnections::class)
+            ->setPublic(true);
+
+        $container->register(WithWebSocketServer::class)
+            ->setPublic(false)
+            ->setArgument('$sockets', new Reference(Sockets::class))
+            ->setArgument('$webSocketServer', new Reference(WebSocketServer::class))
+            ->setArgument('$settings', new Reference(WebSocketSettings::class))
+            ->setArgument('$table', new Reference(ConnectionTable::class))
+            ->setArgument('$metrics', new Reference(WebSocketMetrics::class))
+            ->addTag('swoole_bundle.server_configurator');
+
+        $container->register(WebSocketWorkerStartHandler::class)
+            ->setPublic(false)
+            ->setArgument('$webSocketServer', new Reference(WebSocketServer::class))
+            ->setArgument('$decorated', new Reference(WebSocketWorkerStartHandler::class . '.inner'))
+            ->setDecoratedService(WorkerStartHandler::class);
+
+        // Outermost of the worker exit handlers: the connections are closed and their handlers' onClose() started
+        // before the service pools are drained of what nobody holds.
+        $container->register(WebSocketWorkerExitHandler::class)
+            ->setPublic(false)
+            ->setArgument('$webSocketServer', new Reference(WebSocketServer::class))
+            ->setArgument('$decorated', new Reference(WebSocketWorkerExitHandler::class . '.inner'))
+            ->setDecoratedService(WorkerExitHandler::class, null, -100);
+
+        $container->register(WebSocketWorkerStopHandler::class)
+            ->setPublic(false)
+            ->setArgument('$webSocketServer', new Reference(WebSocketServer::class))
+            ->setArgument('$decorated', new Reference(WebSocketWorkerStopHandler::class . '.inner'))
+            ->setDecoratedService(WorkerStopHandler::class);
+
+        // The kernel's side of the handshake: the route of every path, its controller, and the hook that tells
+        // the server an upgrade response went out.
+        $container->register(WebSocketUpgradeController::class)
+            ->setPublic(true)
+            ->setArgument('$handshakes', new Reference(Handshakes::class))
+            ->setArgument(
+                '$tokenStorage',
+                new Reference('security.token_storage', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            )
+            ->setArgument('$subprotocols', $settings['subprotocols'])
+            ->addTag('controller.service_arguments');
+
+        $container->register(WebSocketUpgradeResponseProcessor::class)
+            ->setPublic(false)
+            ->setArgument('$decorated', new Reference(WebSocketUpgradeResponseProcessor::class . '.inner'))
+            ->setArgument('$handshakes', new Reference(Handshakes::class))
+            ->setDecoratedService(ResponseProcessor::class, null, -1000);
+
+        $container->register(WebSocketRouteLoader::class)
+            ->setPublic(false)
+            ->setArgument('$decorated', new Reference(WebSocketRouteLoader::class . '.inner'))
+            ->setArgument('$paths', '%' . ContainerConstants::PARAM_WEBSOCKET_PATHS . '%')
+            ->setDecoratedService('routing.loader', null, -100);
+
+        $container->register(WebSocketMetricsApi::class)
+            ->setPublic(false)
+            ->setArgument('$decorated', new Reference(WebSocketMetricsApi::class . '.inner'))
+            ->setArgument('$metrics', new Reference(WebSocketMetrics::class))
+            ->setDecoratedService(Api::class);
     }
 
     /**

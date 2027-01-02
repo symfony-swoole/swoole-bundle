@@ -62,6 +62,49 @@ swoole:
 
                 # Seconds after which a verdict no longer counts as current and the endpoint reports unhealthy.
                 staleness_threshold:  15
+
+        # WebSocket connections on a port of their own, handled by services of the application, a handler per path. The handshake goes through the kernel.
+        websocket:
+            enabled:              false
+            host:                 0.0.0.0
+
+            # Never the port of the HTTP server, the API server or the healthcheck.
+            port:                 9502
+
+            # Path => id of a service implementing WebSocketHandler. A handler with the #[AsWebSocketHandler] attribute needs no entry here.
+            handlers:
+
+                # Prototype
+                path:
+                    service:              ~ # Required
+
+                    # Lets the messages of one connection be handled side by side instead of one after another.
+                    concurrent:           false
+            settings:
+
+                # Bytes. A longer message closes the connection with 1009.
+                max_frame_size:       262144
+
+                # Seconds between the pings the server sends; 0 sends none.
+                ping_interval:        25
+
+                # Seconds without a frame from the client - a pong counts - before the server closes the connection with 1001; 0 never does.
+                idle_timeout:         60
+
+                # Offered at the handshake, in order of preference.
+                subprotocols:         []
+
+                # Bytes queued for a connection from which push() answers false.
+                buffer_high_watermark: 1048576
+
+                # Bytes queued down to which it drains before onWritable().
+                buffer_low_watermark: 65536
+
+                # Open WebSocket connections the server keeps track of, in memory allocated at start. A handshake over it is answered 503.
+                max_connections:      10000
+
+                # Messages of one connection that may wait for its handler to return. One more closes the connection with 1013.
+                max_pending_messages: 1024
         static:
             strategy:             auto # One of "off"; "default"; "advanced"; "auto"
             public_dir:           '%kernel.project_dir%/public'
@@ -224,6 +267,34 @@ the answers and how to add checks.
 | `swoole.http_server.healthcheck.path` | string that starts with `/` | `/healthz` | Path of the endpoint. |
 | `swoole.http_server.healthcheck.checks.interval` | integer, 1 or more, in seconds | `5` | Time between two runs of every health check that the project registers. Ignored when the project registers no check. |
 | `swoole.http_server.healthcheck.checks.staleness_threshold` | integer, 1 or more, in seconds, not lower than `interval` | `15` | Age after which the result of a check no longer counts, and the endpoint reports the server as unhealthy. Ignored when the project registers no check. |
+
+### WebSocket server
+
+`swoole.http_server.websocket` adds a port to the server that takes WebSocket connections and hands them to
+services of your application, a handler for each path. [WebSocket server](websocket.md) explains the handlers, the
+handshake and what each extension supports.
+
+`websocket: true` is a short form. It turns the port on with the default host, port and settings.
+
+| Key | Type and values | Default | Description |
+| --- | --- | --- | --- |
+| `swoole.http_server.websocket.enabled` | boolean | `false` | Turns the WebSocket port on. |
+| `swoole.http_server.websocket.host` | string, not empty | `0.0.0.0` | Address that the WebSocket port listens on. |
+| `swoole.http_server.websocket.port` | integer | `9502` | Port for WebSocket connections. It's a port of its own: never the port of the HTTP server, of the API server or of the liveness endpoint. |
+| `swoole.http_server.websocket.handlers` | map of path to service id, or to `service` and `concurrent` | `{}` | The handler of each path. A path starts with `/` and has no query string and no placeholder. A service with the `#[AsWebSocketHandler]` attribute needs no entry. A path has one handler. |
+| `swoole.http_server.websocket.handlers.<path>.service` | string, not empty | none, required | Id of a service that implements `WebSocketHandler`. |
+| `swoole.http_server.websocket.handlers.<path>.concurrent` | boolean | `false` | With `false`, the messages of one connection are handled one after another, in the order they arrived. `true` lets them run side by side. It only matters when callbacks run in coroutines. |
+| `swoole.http_server.websocket.settings.max_frame_size` | integer, 1 or more, in bytes | `262144` | Largest message the server takes. A longer one closes the connection with code 1009. A message longer than twice the limit is cut off by the extension, which drops the connection without a close frame. |
+| `swoole.http_server.websocket.settings.ping_interval` | integer, 0 or more, in seconds | `25` | Time between the pings that the server sends to each connection. `0` sends none. |
+| `swoole.http_server.websocket.settings.idle_timeout` | integer, 0 or more, in seconds | `60` | Time without any frame from the client, a pong included, after which the server closes the connection with code 1001. `0` never closes. Keep it above `ping_interval`. |
+| `swoole.http_server.websocket.settings.subprotocols` | list of strings | `[]` | Subprotocols that the server speaks, in order of preference. The handshake picks the first one that the client offers. |
+| `swoole.http_server.websocket.settings.buffer_high_watermark` | integer, 1 or more, in bytes | `1048576` | Amount of data queued for one connection from which `push()` answers `false`. |
+| `swoole.http_server.websocket.settings.buffer_low_watermark` | integer, below `buffer_high_watermark`, in bytes | `65536` | Amount of queued data down to which a full buffer drains before `onWritable()` is called. |
+| `swoole.http_server.websocket.settings.max_connections` | integer, 1 or more | `10000` | Number of open WebSocket connections that the server keeps track of, in shared memory that it allocates at start. A handshake over the limit is answered 503. |
+| `swoole.http_server.websocket.settings.max_pending_messages` | integer, 1 or more | `1024` | Number of messages of one connection that may wait for its handler to return. One more closes the connection with code 1013. |
+
+The bundle refuses `swoole.http_server.settings.dispatch_mode` `round_robin` and `preemptive` together with the
+WebSocket port. Those modes hand the frames of one connection to different workers.
 
 ### Static files
 

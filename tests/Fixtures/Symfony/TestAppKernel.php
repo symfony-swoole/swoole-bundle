@@ -83,6 +83,11 @@ final class TestAppKernel extends Kernel implements WarmableInterface
             $this->securityEnabled = true;
         }
 
+        // The websocket environments put a firewall over one of their handshake paths.
+        if (str_starts_with($environment, 'websocket')) {
+            $this->securityEnabled = true;
+        }
+
         $enableSessionCache = false;
 
         if (mb_substr($environment, -11, 11) === '_http_cache') {

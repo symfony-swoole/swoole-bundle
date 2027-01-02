@@ -118,6 +118,53 @@ final class OpenMetricsFormatterTest extends TestCase
         self::assertStringContainsString($expected, $output);
     }
 
+    public function testAddsTheWebSocketPortsNumbersWhereTheServerHasOne(): void
+    {
+        $formatter = new OpenMetricsFormatter($this->fixedMetricsProvider());
+
+        $without = $formatter->format(self::RAW_METRICS);
+        self::assertStringNotContainsString('swoole_websocket_', $without);
+
+        $with = $formatter->format(self::RAW_METRICS + ['websocket' => [
+            'connections_open' => 3,
+            'connections_opened' => 10,
+            'connections_closed' => 7,
+            'connections_closed_by_code' => [1000 => 5, 1012 => 2],
+            'handshakes_refused' => 4,
+            'frames_in' => 100,
+            'frames_out' => 200,
+            'bytes_in' => 1000,
+            'bytes_out' => 2000,
+            'pushes_refused' => 1,
+        ]]);
+
+        self::assertStringStartsWith(substr($without, 0, -strlen("# EOF\n")), $with);
+        self::assertStringEndsWith("swoole_websocket_pushes_refused_total 1\n# EOF\n", $with);
+
+        $expectedLines = [
+            '# TYPE swoole_websocket_connections_open gauge',
+            'swoole_websocket_connections_open 3',
+            '# TYPE swoole_websocket_connections_opened counter',
+            'swoole_websocket_connections_opened_total 10',
+            '# TYPE swoole_websocket_connections_closed counter',
+            '# HELP swoole_websocket_connections_closed Number of WebSocket connections closed, by close code.',
+            'swoole_websocket_connections_closed_total{code="1000"} 5',
+            'swoole_websocket_connections_closed_total{code="1012"} 2',
+            'swoole_websocket_handshakes_refused_total 4',
+            'swoole_websocket_frames_received_total 100',
+            'swoole_websocket_frames_sent_total 200',
+            'swoole_websocket_bytes_received_total 1000',
+            'swoole_websocket_bytes_sent_total 2000',
+        ];
+        $position = 0;
+
+        foreach ($expectedLines as $line) {
+            $found = strpos($with, $line . "\n", $position);
+            self::assertNotFalse($found, sprintf('"%s" is missing, or out of order.', $line));
+            $position = $found;
+        }
+    }
+
     private function fixedMetricsProvider(): MetricsProvider
     {
         return new class implements MetricsProvider {
