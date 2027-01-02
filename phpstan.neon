@@ -17,6 +17,8 @@ parameters:
         - src/Bridge/Swoole/WaitGroup.php
         - src/Common/System/System.php
         - src/Bridge/Swoole/Swoole.php
+        - src/Bridge/OpenSwoole/WebSocketFrames.php
+        - src/Bridge/Swoole/WebSocketFrames.php
         # remove after upgrade to PHP 8.2
         - src/Server/HttpServer.php
         # Same Swoole\Process reflection problem as HttpServer.php above
