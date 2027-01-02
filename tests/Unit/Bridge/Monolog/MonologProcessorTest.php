@@ -15,6 +15,7 @@ use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\Compiler
     ClassModificationProcessor,
     Proxifier,
 };
+use SwooleBundle\SwooleBundle\Bridge\Symfony\Bundle\DependencyInjection\ContainerConstants;
 use SwooleBundle\SwooleBundle\Common\Adapter\Swoole;
 use SwooleBundle\SwooleBundle\Component\Concurrency\ConsumerRetention;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -61,6 +62,60 @@ final class MonologProcessorTest extends TestCase
         self::assertEquals([new Reference(ConsumerRetention::class)], $methodCalls[1][1]);
     }
 
+    /**
+     * MonologBundle tags its handlers kernel.reset, which is what would have them pooled. A pool of handlers is a
+     * write queue, a consumer coroutine and an open stream for each, and nothing keeping their lines in order.
+     */
+    public function testReplacedHandlersAreSharedByCoroutinesAndResetOnEachRequest(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition(
+            'monolog.handler.main',
+            new Definition(OriginalStreamHandler::class)->addTag('kernel.reset', ['method' => 'reset']),
+        );
+        $proxifier = self::newProxifier($container);
+
+        new MonologProcessor()->process($container, $proxifier);
+        $proxifier->proxifyService('monolog.handler.main', 'reset');
+
+        $definition = $container->getDefinition('monolog.handler.main');
+
+        self::assertSame(StreamHandler::class, $definition->getClass());
+        self::assertSame(
+            [['reset_on_each_request' => true]],
+            $definition->getTag(ContainerConstants::TAG_SAFE_STATEFUL_SERVICE),
+        );
+        self::assertSame([], $proxifier->getProxifiedServicePoolEntryDefs());
+    }
+
+    public function testAHandlerTheApplicationTagsStatefulIsPooled(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition(
+            'monolog.handler.main',
+            new Definition(OriginalStreamHandler::class)->addTag(ContainerConstants::TAG_STATEFUL_SERVICE),
+        );
+
+        new MonologProcessor()->process($container, self::newProxifier($container));
+
+        self::assertFalse(
+            $container->getDefinition('monolog.handler.main')->hasTag(ContainerConstants::TAG_SAFE_STATEFUL_SERVICE),
+        );
+    }
+
+    public function testAHandlerTheApplicationListsAsStatefulIsPooled(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition('monolog.handler.main', new Definition(OriginalStreamHandler::class));
+        $container->setParameter(ContainerConstants::PARAM_COROUTINES_STATEFUL_SERVICES, ['monolog.handler.main']);
+
+        new MonologProcessor()->process($container, self::newProxifier($container));
+
+        self::assertFalse(
+            $container->getDefinition('monolog.handler.main')->hasTag(ContainerConstants::TAG_SAFE_STATEFUL_SERVICE),
+        );
+    }
+
     public function testHandlersWritingToNoSharedStreamAreLeftAlone(): void
     {
         $container = new ContainerBuilder();
@@ -72,6 +127,7 @@ final class MonologProcessorTest extends TestCase
 
         self::assertSame(TestHandler::class, $definition->getClass());
         self::assertSame([], $definition->getMethodCalls());
+        self::assertSame([], $definition->getTags());
     }
 
     /**

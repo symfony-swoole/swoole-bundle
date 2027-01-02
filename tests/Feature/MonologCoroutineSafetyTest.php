@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SwooleBundle\SwooleBundle\Tests\Feature;
 
+use ArrayObject;
 use Co;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,6 +42,8 @@ final class MonologCoroutineSafetyTest extends ServerTestCase
      * those streams, the second writes to whatever the reset left behind.
      */
     private const int WAVES = 2;
+
+    private const int CONCURRENT_REQUESTS = 5;
 
     private const string FINAL_MARKER = 'after-the-load';
 
@@ -119,6 +122,53 @@ final class MonologCoroutineSafetyTest extends ServerTestCase
 
         self::assertStringNotContainsString('Serially queued work failed', $serverLog);
         self::assertStringNotContainsString('abnormal exit', $serverLog);
+    }
+
+    /**
+     * The handler hands its writes to a queue, so coroutines can share it: one for every coroutine would be a queue,
+     * a consumer coroutine and an open stream for each, kept for as long as the worker runs.
+     */
+    public function testCoroutinesLoggingAtTheSameTimeShareOneHandler(): void
+    {
+        $envs = ['APP_ENV' => 'coroutines', 'APP_DEBUG' => '1', 'WORKER_COUNT' => '1', 'REACTOR_COUNT' => '1'];
+        $this->startServer($envs);
+
+        /** @var ArrayObject<int, string> $openLogFiles */
+        $openLogFiles = new ArrayObject();
+
+        $this->runAsCoroutineAndWait(function () use ($envs, $openLogFiles): void {
+            $this->deferServerStop([], $envs);
+
+            self::assertTrue($this->awaitHealthEndpoint(self::port(1)));
+
+            $waitGroup = $this->getSwoole()->waitGroup();
+
+            for ($request = 0; $request < self::CONCURRENT_REQUESTS; ++$request) {
+                go(static function () use ($waitGroup, $request): void {
+                    $waitGroup->add();
+
+                    $client = HttpClient::fromDomain('localhost', self::port(1), false);
+                    self::assertTrue($client->connect(self::connectTimeout(), waitIfNoConnection: true));
+                    $client->send(sprintf('/log-warning-and-wait/shared-%d', $request));
+
+                    $waitGroup->done();
+                });
+            }
+
+            $waitGroup->wait(20);
+
+            $client = HttpClient::fromDomain('localhost', self::port(1), false);
+            self::assertTrue($client->connect(self::connectTimeout(), 1, true));
+            $openLogFiles->append((string) $client->send('/log-file-descriptors')['response']['body']);
+        });
+
+        self::assertSame(['1'], $openLogFiles->getArrayCopy(), 'One worker has its log file open once.');
+
+        $log = $this->readApplicationLog($envs['APP_ENV']);
+
+        for ($request = 0; $request < self::CONCURRENT_REQUESTS; ++$request) {
+            self::assertStringContainsString(sprintf('Coroutine logging test: shared-%d', $request), $log);
+        }
     }
 
     /**
